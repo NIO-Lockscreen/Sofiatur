@@ -15,7 +15,7 @@ let arrivals=0,carColour='#14171c',behind='trail',ludvigUnlocked=false,duckUnloc
 let ducklingOn=false,ducklingFound=false; // the duckling of the double duck (7 October 2026): an easter egg for this visit to the game only, never saved (see ducklingHeard); found: honked for this visit, on: wanted behind the small duck (or Ludvig)
 // The duckling follows a friend that runs after the car: the small duck, or Ludvig (25 November 2026, so it can come into the house with him).
 const ducklingFollows=()=>ducklingOn&&duckUnlocked&&(behind==='duck'||behind==='ludvig'&&ludvigUnlocked);
-let ishallVisited=false,remaVisited=false,taxiSeen=false,pigUnlocked=false,beenInside=false,hoverSeen=false,hoverOn=true,spiderUnlocked=false; // the new unlocks (5 October 2026): places visited, the taxi and the hover car announced, the pig found, Sofia been inside, the hover mode on or off
+let ishallVisited=false,remaVisited=false,taxiSeen=false,pigUnlocked=false,beenInside=false,hoverSeen=false,hoverOn=true,spiderUnlocked=false,el6Unlocked=false,whiteRun=0; // el6Unlocked, whiteRun: the white NIO that grows into an EL6 (5 December 2026, whiteDrive). The new unlocks (5 October 2026): places visited, the taxi and the hover car announced, the pig found, Sofia been inside, the hover mode on or off
 const roundaboutKmh=45; // speed round the circle and into it
 // The car speeds up by ACCEL, brakes ahead of a slower stretch (a turn, a junction where it must stop) by DECEL, and by BRAKE at most when a new plan needs it at once.
 // Strong, like a toy car (30 September 2026; 7, 4.5 and 8 before), so it reaches 200 km/h on the longest stretches of the trip again; turns keep their gentle arcs (driving-line.js A_LAT).
@@ -55,7 +55,7 @@ function endDirection(e,start=true){const p=e.path.map(n=>data.nodes[n]),i=start
 function routeFrom(n){const route=[];const visited=new Set();while(n!==data.goal&&!visited.has(n)){visited.add(n);const e=optimal.get(n);if(!e)break;route.push(e);n=e.to;}return route;}
 function computeRoutes(){const reverse=incoming;for(const e of data.edges){if(!adjacency.has(e.from))adjacency.set(e.from,[]);adjacency.get(e.from).push(e);if(!reverse.has(e.to))reverse.set(e.to,[]);reverse.get(e.to).push(e);}distances.set(data.goal,0);const todo=[data.goal];while(todo.length){todo.sort((a,b)=>distances.get(b)-distances.get(a));const n=todo.pop(),d=distances.get(n);for(const e of reverse.get(n)||[]){const nd=d+(e.cost||e.length);if(nd<(distances.get(e.from)??Infinity)){distances.set(e.from,nd);optimal.set(e.from,e);if(!todo.includes(e.from))todo.push(e.from);}}}}
 function reset(){if(brushing)stopBrushing(true);clearInputs();tripBar(null);homeAt=0;$('freeControls').hidden=true;roundaboutUndo=null;queue=[];preview=null;picked=null;$('undoRoundabout').hidden=true;maxKmh=200;current=data.start;previous=null;lastEdge=null;active=null;distance=0;speed=0;travelled=0;turns=0;state='intro';position.copy(point(current));heading.copy(endDirection(optimal.get(current)));totalInitial=routeFrom(current).reduce((n,e)=>n+e.length,0);ui.welcome.hidden=false;ui.drive.hidden=true;ui.decision.hidden=true;ui.finish.hidden=true;document.body.classList.remove('choosing');document.body.classList.remove('arrived');world.resetCamera();clearWorldChoices();world.setTurnArrow(null);$('remaining').textContent='Herlofsons veg → Skjermvegen';newReward=null;place='home';visit=null;company={ludvig:false,duckling:false};$('visitLudvig').hidden=true;$('insideHud').hidden=true;sleepHud(false);$('goInside').hidden=false;hintTurn++;showRewards();}
-function start(){if(state!=='intro')return;$('goInside').hidden=true;$('hornHome').hidden=true;lakeVisit=false;if(sound&&musicOn)music.play();if(sound&&arrivals>=HORN_AT)music.preloadHorns?.();if(freeMode){startFree();return;}tripBar(0);ui.welcome.hidden=true;ui.drive.hidden=false;state='decision';const rexCarries=model==='trex'&&arrivals>=MODEL_AT.trex&&ludvigUnlocked&&behind==='ludvig'; // the easter egg (world.js)
+function start(){if(state!=='intro')return;whiteRun=0;$('goInside').hidden=true;$('hornHome').hidden=true;lakeVisit=false;if(sound&&musicOn)music.play();if(sound&&arrivals>=HORN_AT)music.preloadHorns?.();if(freeMode){startFree();return;}tripBar(0);ui.welcome.hidden=true;ui.drive.hidden=false;state='decision';const rexCarries=model==='trex'&&arrivals>=MODEL_AT.trex&&ludvigUnlocked&&behind==='ludvig'; // the easter egg (world.js)
  if(rexCarries)toast('🦖 Oi! T-rexen har tatt Ludvig i munnen!');say('Hei Sofia! Nå kjører vi til barnehagen. Ved hvert kryss velger du vei med en pil.'+(rexCarries?' Oi! T-rexen har tatt Ludvig i munnen!':''));leavingHome=true;showDecision();}
 // A roundabout exit's arrow shows where its road goes, seen from the circle (roundaboutLabels); without that, where its
 // road leaves the circle, seen from the car as it comes in. An exit that leads back to the junction the car came from
@@ -284,7 +284,7 @@ $('music').value=musicOn?'on':'off';$('deadEnds').value=showDeadEnds?'on':'off';
 // the car instead of the trail (since 2 October 2026). Trips and
 // choices are remembered on this device.
 // What the car can be, and after how many trips to the kindergarten (3 October 2026: the dog, the duck and the rocket after the fifth, sixth and seventh).
-const MODELS=['car','cat','dog','duck','rocket','unicorn','firetruck','balloon','trex','taxi','pig','spider'],MODEL_AT={car:0,cat:2,dog:5,duck:6,rocket:7,unicorn:8,firetruck:10,balloon:12,trex:13};
+const MODELS=['car','cat','dog','duck','rocket','unicorn','firetruck','balloon','trex','taxi','pig','spider','el6'],MODEL_AT={car:0,cat:2,dog:5,duck:6,rocket:7,unicorn:8,firetruck:10,balloon:12,trex:13};
 // Trips 8 to 13 (3 October 2026): the unicorn, soap bubbles behind the car (ninth), the fire engine, the rainbow car (eleventh), the hot-air balloon and last the T. rex.
 const BUBBLES_AT=9,HORN_AT=4,RAINBOW_AT=11,LAST_REWARD=13; // the horn and the rainbow car swapped places on 11 October 2026 (before: the rainbow car at 4, the horn at 11)
 const carColours=[['Svart','#14171c'],['Rød','#c62828'],['Rosa','#ec6aa8'],['Lilla','#7b4cc2'],['Blå','#1f63c6'],['Turkis','#17a2a0'],['Grønn','#3b9a43'],['Gul','#f3c531'],['Oransje','#f07b22'],['Hvit','#eef0ef'],['Grå','#9a9186']];
@@ -304,19 +304,21 @@ function nearestColour(hex){const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),
 // ishall, Rema 1000 and the kindergarten are all visited, the hover car once everything else on the podium (inside.js) is unlocked, and the pig, found inside the house.
 const taxiReady=()=>arrivals>=1&&kiwiUnlocked&&ludvigUnlocked&&ishallVisited&&remaVisited;
 const hoverReady=()=>arrivals>=LAST_REWARD&&kiwiUnlocked&&ludvigUnlocked&&duckUnlocked&&taxiReady()&&pigUnlocked;
-// The secrets (6 October 2026) are what is found by exploring, not by trips: the KIWI car, Ludvig, the running duck, the taxi, the pig and the hover car (the podium's last six, inside.js).
+// The secrets (6 October 2026) are what is found by exploring, not by trips: the KIWI car, Ludvig, the running duck, the taxi, the pig and the hover car (the podium's last six, inside.js),
+// then the spider (11 November 2026) and the EL6 (5 December 2026).
 // Once all 13 trips are made, the start card says how many are still missing.
 // Each has a hint for the start card (7 October 2026): a riddle about where or who, never what to do. The card shows one of the missing at a time and moves on to the next
 // each time Sofia comes home (hintTurn, counted at the start of reset(), so a redraw of the card keeps the hint).
 const SECRETS=[[()=>kiwiUnlocked,'En hemmelig bil gjemmer seg hos en grønn butikk i nabolaget.'],[()=>ludvigUnlocked,'En venn bor like ved barnehagen, litt bortgjemt. Han savner deg!'],
  [()=>duckUnlocked,'Ved et vann bor en kjempestor and. Den liker å høre fra en av sine egne.'],[taxiReady,'Taxien kommer til dem som har vært på mange andre steder enn barnehagen.'],
- [()=>pigUnlocked,'Noe rosa gjemmer seg inne i huset ditt. Se etter en krøllete hale!'],[hoverReady,'Noe fra fremtiden venter helt til slutt.'],[()=>spiderUnlocked,'Når bilen kan sveve, venter en venn med åtte bein ved barnehagen.']];
+ [()=>pigUnlocked,'Noe rosa gjemmer seg inne i huset ditt. Se etter en krøllete hale!'],[hoverReady,'Noe fra fremtiden venter helt til slutt.'],[()=>spiderUnlocked,'Når bilen kan sveve, venter en venn med åtte bein ved barnehagen.'],
+ [()=>el6Unlocked,'Når bilen er hvit som snø og kjører en tur, kan den vokse seg stor.']];
 const missingSecrets=()=>SECRETS.filter(([found])=>!found());let hintTurn=-1;
-function rideOK(m){return m==='taxi'?taxiReady():m==='pig'?pigUnlocked:m==='spider'?spiderUnlocked:arrivals>=(MODEL_AT[m]||0);}
-function snapshot(){return {arrivals,colour:carColour,trail:behind==='trail'?'on':'off',behind,kiwi:kiwiUnlocked?'on':'off',ludvig:ludvigUnlocked?'on':'off',duck:duckUnlocked?'on':'off',model,ishall:ishallVisited?'on':'off',rema:remaVisited?'on':'off',taxi:taxiSeen?'on':'off',pig:pigUnlocked?'on':'off',inside:beenInside?'on':'off',hoverSeen:hoverSeen?'on':'off',hover:hoverOn?'on':'off',spider:spiderUnlocked?'on':'off'};}
+function rideOK(m){return m==='taxi'?taxiReady():m==='pig'?pigUnlocked:m==='spider'?spiderUnlocked:m==='el6'?el6Unlocked:arrivals>=(MODEL_AT[m]||0);}
+function snapshot(){return {arrivals,colour:carColour,trail:behind==='trail'?'on':'off',behind,kiwi:kiwiUnlocked?'on':'off',ludvig:ludvigUnlocked?'on':'off',duck:duckUnlocked?'on':'off',model,ishall:ishallVisited?'on':'off',rema:remaVisited?'on':'off',taxi:taxiSeen?'on':'off',pig:pigUnlocked?'on':'off',inside:beenInside?'on':'off',hoverSeen:hoverSeen?'on':'off',hover:hoverOn?'on':'off',spider:spiderUnlocked?'on':'off',el6:el6Unlocked?'on':'off'};}
 function saveProgress(){try{localStorage.setItem('sofiatur.fremgang',JSON.stringify(snapshot()));}catch{}}
 // Sets the progress from a saved one (what snapshot() gives): anything missing or wrong is as in a new game. Used when the game starts and by RE-ward (and so by the rollback).
-function applySaved(saved){saved=saved&&typeof saved==='object'?saved:{};ducklingOn=ducklingFound=false;carColour='#14171c';arrivals=Math.max(0,Math.floor(Number(saved.arrivals))||0);kiwiUnlocked=saved.kiwi==='on';if(/^#[0-9a-f]{6}$/i.test(saved.colour))carColour=nearestColour(saved.colour);else if(saved.colour==='kiwi'&&kiwiUnlocked||saved.colour==='rainbow'&&arrivals>=RAINBOW_AT)carColour=saved.colour;ludvigUnlocked=saved.ludvig==='on';duckUnlocked=saved.duck==='on';ishallVisited=saved.ishall==='on';remaVisited=saved.rema==='on';taxiSeen=saved.taxi==='on';pigUnlocked=saved.pig==='on';beenInside=saved.inside==='on';hoverSeen=saved.hoverSeen==='on';hoverOn=saved.hover!=='off';spiderUnlocked=saved.spider==='on';behind=['trail','ludvig','duck','bubbles','none'].includes(saved.behind)?saved.behind:saved.trail==='off'?'none':'trail';if(behind==='ludvig'&&!ludvigUnlocked||behind==='duck'&&!duckUnlocked||behind==='bubbles'&&arrivals<BUBBLES_AT)behind='trail';model=MODELS.includes(saved.model)&&rideOK(saved.model)?saved.model:'car';}
+function applySaved(saved){saved=saved&&typeof saved==='object'?saved:{};ducklingOn=ducklingFound=false;carColour='#14171c';arrivals=Math.max(0,Math.floor(Number(saved.arrivals))||0);kiwiUnlocked=saved.kiwi==='on';if(/^#[0-9a-f]{6}$/i.test(saved.colour))carColour=nearestColour(saved.colour);else if(saved.colour==='kiwi'&&kiwiUnlocked||saved.colour==='rainbow'&&arrivals>=RAINBOW_AT)carColour=saved.colour;ludvigUnlocked=saved.ludvig==='on';duckUnlocked=saved.duck==='on';ishallVisited=saved.ishall==='on';remaVisited=saved.rema==='on';taxiSeen=saved.taxi==='on';pigUnlocked=saved.pig==='on';beenInside=saved.inside==='on';hoverSeen=saved.hoverSeen==='on';hoverOn=saved.hover!=='off';spiderUnlocked=saved.spider==='on';el6Unlocked=saved.el6==='on';behind=['trail','ludvig','duck','bubbles','none'].includes(saved.behind)?saved.behind:saved.trail==='off'?'none':'trail';if(behind==='ludvig'&&!ludvigUnlocked||behind==='duck'&&!duckUnlocked||behind==='bubbles'&&arrivals<BUBBLES_AT)behind='trail';model=MODELS.includes(saved.model)&&rideOK(saved.model)?saved.model:'car';}
 try{applySaved(JSON.parse(localStorage.getItem('sofiatur.fremgang')));}catch{}
 const swatches=carColours.map(([name,hex])=>{const b=document.createElement('button');b.type='button';b.className='swatch';b.title=name;b.setAttribute('aria-label',name);b.style.background=hex;b.onclick=()=>pickColour(hex);return b;});
 const kiwiSwatch=document.createElement('button');kiwiSwatch.type='button';kiwiSwatch.className='swatch kiwi';kiwiSwatch.title='KIWI';kiwiSwatch.setAttribute('aria-label','Hemmelig KIWI-bil');kiwiSwatch.textContent='K';kiwiSwatch.onclick=()=>pickColour('kiwi');
@@ -328,7 +330,7 @@ function applyRewards(){if(!world)return;const kiwi=carColour==='kiwi'&&kiwiUnlo
  world.setCarColour?.(kiwi?'#5fae36':arrivals>=1&&carColour!=='kiwi'?carColour:ride==='pig'?PIG_PINK:'#14171c'); // a pig found before the first trip (no colour picker yet) is pink
  world.setCarSkin?.(kiwi?'kiwi':null);world.setTrail?.(arrivals>=3&&behind==='trail');world.setBoy?.(ludvigUnlocked&&behind==='ludvig');world.setDuckRunner?.(duckUnlocked&&behind==='duck');world.setDuckling?.(ducklingFollows());world.setBubbles?.(arrivals>=BUBBLES_AT&&behind==='bubbles');$('horn').hidden=arrivals<HORN_AT;world.setCarModel?.(ride);world.setHover?.(hoverReady()&&hoverOn);world.setBalloonGirl?.(beenInside);}
 // Before the first trip to the kindergarten, a KIWI unlock shows only black and the KIWI car.
-function showRewards(){rideWords();$('rewards').hidden=arrivals<1&&!kiwiUnlocked&&!ludvigUnlocked&&!duckUnlocked&&!pigUnlocked;$('trailRow').hidden=arrivals<3;$('trail').checked=behind==='trail';$('ludvigRow').hidden=!ludvigUnlocked;$('ludvig').checked=behind==='ludvig';$('duckRunnerRow').hidden=!duckUnlocked;$('duckRunner').checked=behind==='duck';$('ducklingRow').hidden=!(ducklingFound&&duckUnlocked);$('duckling').checked=ducklingFollows();$('ducklingText').textContent=behind==='ludvig'&&ludvigUnlocked?'🐥 Gul andunge følger Ludvig':'🐥 Gul andunge følger anda';$('bubblesRow').hidden=arrivals<BUBBLES_AT;$('bubbles').checked=behind==='bubbles';$('modelRow').hidden=arrivals<2&&!taxiReady()&&!pigUnlocked;$('hoverRow').hidden=!hoverReady();$('hover').checked=hoverOn;for(const m of MODELS){$('model-'+m).hidden=!rideOK(m);$('model-'+m).classList.toggle('on',m===model);}
+function showRewards(){rideWords();$('rewards').hidden=arrivals<1&&!kiwiUnlocked&&!ludvigUnlocked&&!duckUnlocked&&!pigUnlocked;$('trailRow').hidden=arrivals<3;$('trail').checked=behind==='trail';$('ludvigRow').hidden=!ludvigUnlocked;$('ludvig').checked=behind==='ludvig';$('duckRunnerRow').hidden=!duckUnlocked;$('duckRunner').checked=behind==='duck';$('ducklingRow').hidden=!(ducklingFound&&duckUnlocked);$('duckling').checked=ducklingFollows();$('ducklingText').textContent=behind==='ludvig'&&ludvigUnlocked?'🐥 Gul andunge følger Ludvig':'🐥 Gul andunge følger anda';$('bubblesRow').hidden=arrivals<BUBBLES_AT;$('bubbles').checked=behind==='bubbles';$('modelRow').hidden=arrivals<2&&!taxiReady()&&!pigUnlocked&&!el6Unlocked;$('hoverRow').hidden=!hoverReady();$('hover').checked=hoverOn;for(const m of MODELS){$('model-'+m).hidden=!rideOK(m);$('model-'+m).classList.toggle('on',m===model);}
  swatches.forEach((b,i)=>{const on=carColours[i][1]===carColour||i===0&&carColour!=='kiwi'&&arrivals<1&&model!=='pig';b.hidden=arrivals<1&&i>0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
  rainbowSwatch.hidden=arrivals<RAINBOW_AT;rainbowSwatch.classList.toggle('on',carColour==='rainbow');rainbowSwatch.setAttribute('aria-pressed',carColour==='rainbow'?'true':'false');kiwiSwatch.hidden=!kiwiUnlocked;kiwiSwatch.classList.toggle('on',carColour==='kiwi');kiwiSwatch.setAttribute('aria-pressed',carColour==='kiwi'?'true':'false');
  const hints=missingSecrets(),missing=hints.length;$('rewardTeaser').hidden=arrivals>=LAST_REWARD&&!missing;$('rewardTeaser').textContent=arrivals>=LAST_REWARD?`🔎 ${missing} ${missing===1?'hemmelighet':'hemmeligheter'} mangler fortsatt`:arrivals<1?'🎁 Kom frem til barnehagen, så får du en overraskelse!':'🎁 Kjør til barnehagen én gang til for en ny overraskelse!';
@@ -340,7 +342,7 @@ function showRewards(){rideWords();$('rewards').hidden=arrivals<1&&!kiwiUnlocked
 // Going in for the first time is also what puts the girl in the hot-air balloon (applyRewards); that is no unlock, so it is never announced.
 let inside=null; // the house, built the first time Sofia goes in
 const ORD=['første','andre','tredje','fjerde','femte','sjette','sjuende','åttende','niende','tiende','ellevte','tolvte','trettende'];
-// The 20 places on the podium, in order: 13 by trips to the kindergarten, then KIWI, Ludvig, the running duck, the taxi, the pig, the hover car and the spider.
+// The 21 places on the podium, in order: 13 by trips to the kindergarten, then KIWI, Ludvig, the running duck, the taxi, the pig, the hover car, the spider and the EL6.
 // Locked ones show a question mark and a hint, unlocked ones the icon, the name and how they were unlocked.
 function podiumItems(){
  const trip=(id,icon,title,n)=>{const ok=arrivals>=n,r=n-arrivals;return {id,icon,title,unlocked:ok,text:ok?`Denne fikk du da du kom fram til barnehagen for ${ORD[n-1]} gang.`:`Hint: Kjør til barnehagen ${r===1?'én gang til':r+' ganger til'}.`};};
@@ -354,8 +356,9 @@ function podiumItems(){
   other('duckRunner','🦆','Anda som løper etter bilen',duckUnlocked,'Du kjørte som anda til Lianvannet og tutet til den store anda.','Hint: Den store anda i Lianvannet vil gjerne hilse på en annen and. Husk tuta!'),
   other('taxi','🚕','Taxien',taxiReady(),'Du besøkte KIWI, Ludvig, Dalgård ishall, Rema 1000 og barnehagen.',`Hint: Besøk alle stedene. Du mangler: ${list}.`),
   other('pig','🐷','Grisen',pigUnlocked,'Du fant grisen som gjemte seg bak sofaen.','Hint: Noe rosa gjemmer seg her i huset. Se etter en krøllete hale!'),
-  other('hover','⚡','Svevebilen',hoverReady(),'Du låste opp alt sammen! Der vi skal, trenger vi ikke veier.','Hint: Lås opp alt det andre på pallen først, så nær som én. Da skjer det noe fra fremtiden!'),
-  other('spider','🕷️','Edderkoppen',spiderUnlocked,'Du kjørte til barnehagen etter at du fikk svevebilen.','Hint: Når bilen kan sveve, kjører du til barnehagen én gang til. Da venter en venn med åtte bein!')];
+  other('hover','⚡','Svevebilen',hoverReady(),'Du låste opp alt sammen! Der vi skal, trenger vi ikke veier.','Hint: Lås opp alt det andre på pallen først, så nær som to. Da skjer det noe fra fremtiden!'),
+  other('spider','🕷️','Edderkoppen',spiderUnlocked,'Du kjørte til barnehagen etter at du fikk svevebilen.','Hint: Når bilen kan sveve, kjører du til barnehagen én gang til. Da venter en venn med åtte bein!'),
+  other('el6','🚙','NIO EL6',el6Unlocked,'Du kjørte den hvite NIO-bilen, og den vokste og ble en stor NIO EL6.','Hint: Hva skjer hvis NIO-bilen er hvit som snø når du kjører? Kanskje den vokser seg stor!')];
  return items.map(i=>i.unlocked?i:{...i,icon:'❓',title:'Hemmelig overraskelse'});}
 // Friends in the house (25 November 2026): whoever runs after the car comes in with Sofia, Ludvig and the little yellow duckling (inside.js, friends.js),
 // and they copy what she does. With a friend in, the sofa is always for jumping (houseTap). Visiting Ludvig, the room is his, and he is always there.
@@ -386,6 +389,15 @@ $('visitLudvig').onclick=goInLudvig;
 // The spider (11 November 2026): comes at an arrival at the kindergarten once the hover car is unlocked and announced (finish()), as the ride to choose on the start card.
 function unlockSpider(){spiderUnlocked=true;switchRide('spider');saveProgress();applyRewards();showRewards();}
 function findSpider(){if(spiderUnlocked)return;unlockSpider();fx('reward');toast('🕷️ En edderkopp! Nå kan du ri på en edderkopp');say('Se! En stor, snill edderkopp! Nå kan du ri på den. Du velger den på startskjermen.');} // the debug key (X) in the house; the real unlock is in finish()
+// The EL6 (5 December 2026, the user: "If you drive a white NIO car, turn it into an EL6 SUV. Secret unlock."): driving the car (the NIO ET5) in the white paint
+// ("Hvit") for EL6_AFTER metres, in the trip or in free driving, makes it grow into a NIO EL6 SUV while it drives (world.js morph), with a toast and the voice.
+// The EL6 is then a ride of its own on the start card, white to begin with. whiteRun counts the metres since the white car set off; any other paint or ride,
+// and every new start, counts from 0 again. It is a secret: counted on the start card, with a hint, and the podium's 21st place.
+const EL6_AFTER=60,EL6_WHITE='#eef0ef'; // m; the "Hvit" swatch (also EL6_WHITE in el6-model.js, kept here so the test harnesses, which strip game.js's imports, still have it)
+function whiteDrive(metres){if(el6Unlocked)return;if(model!=='car'||carColour!==EL6_WHITE){whiteRun=0;return;}if(state!=='driving'&&state!=='free')return;whiteRun+=metres;if(whiteRun>=EL6_AFTER)unlockEl6(true);}
+function unlockEl6(grow){if(el6Unlocked)return;el6Unlocked=true;whiteRun=0;const from=model;switchRide('el6');saveProgress();if(grow)world?.morph?.(from);applyRewards();showRewards();fx('reward');
+ if(grow){toast('🚙 Hemmelighet! Den hvite NIO-bilen ble til en NIO EL6!');say('Wow, se! Den hvite NIO-bilen vokser! Nå er den en stor NIO EL6! Du kan velge den på startskjermen.');}
+ else{toast('🚙 NIO EL6 låst opp!');say('Nå kan du kjøre en stor, hvit NIO EL6! Du velger den på startskjermen.');}}
 // The pig that hides behind the sofa: finding it (a tap on it) unlocks the pig as something to drive as, easy for a five-year-old.
 function findPig(){if(pigUnlocked)return;pigUnlocked=true;switchRide('pig');saveProgress();applyRewards();showRewards();inside?.refresh(podiumItems(),{pigHidden:false});
  const x=newUnlocks();fx('reward');toast('🐷 Du fant grisen! Nå kan du kjøre som en gris'+x.toast);say('Nøff nøff! Du fant grisen som gjemte seg! Nå kan du kjøre som en gris. Du velger hva du kjører som på startskjermen.'+x.say);}
@@ -397,17 +409,18 @@ function debugPodium(delta){if(place==='ludvig')return; // no podium at Ludvig's
  if(delta>0){const next=items.find(i=>!i.unlocked);if(!next){toast('🛠 Alt er låst opp');return;}
   if(ids.indexOf(next.id)<LAST_REWARD){debugArrivals(1);return;}
   if(next.id==='taxi'){for(const visit of [!ishallVisited&&parkAtIshall,!remaVisited&&parkAtRema])if(visit)visit();return;} // the last visit completes the taxi
-  ({kiwi:parkAtKiwi,ludvig:parkAtLudvig,duckRunner:duckHeard,pig:findPig,spider:findSpider})[next.id]?.();return;}
+  ({kiwi:parkAtKiwi,ludvig:parkAtLudvig,duckRunner:duckHeard,pig:findPig,spider:findSpider,el6:()=>unlockEl6(false)})[next.id]?.();return;}
  const last=[...items].reverse().find(i=>i.unlocked);if(!last){toast('🛠 Alt er låst');return;}
  if(ids.indexOf(last.id)<LAST_REWARD){debugArrivals(-1);return;}
  lockSecret(last);}
 function lockSecret({id,title}){
+ if(id==='el6'){el6Unlocked=false;if(model==='el6')switchRide('car');}else
  if(id==='spider'){spiderUnlocked=false;if(model==='spider')switchRide('car');}else
  if(id==='kiwi'){kiwiUnlocked=false;if(carColour==='kiwi')carColour='#14171c';}
  else if(id==='ludvig'){ludvigUnlocked=false;if(behind==='ludvig')behind='trail';}
  else if(id==='duckRunner'){duckUnlocked=false;ducklingOn=ducklingFound=false;if(behind==='duck')behind='trail';}
  else if(id==='taxi'){ishallVisited=remaVisited=false;}
- else pigUnlocked=false; // the pig, or the hover car that goes with it (the spider is above, and goes first)
+ else pigUnlocked=false; // the pig, or the hover car that goes with it (the EL6 and the spider are above, and go first)
  if(!taxiReady())taxiSeen=false;if(!hoverReady())hoverSeen=false; // announced again when it is unlocked again
  if(!rideOK(model))switchRide('car');
  saveProgress();applyRewards();showRewards();toast('🛠 '+(id==='hover'?'Grisen og svevebilen':title)+': låst igjen');}
@@ -565,10 +578,10 @@ $('goInside').onclick=goInside;$('goOut').onclick=goOutside;$('wakeUp').onclick=
 const STASH_KEY='sofiatur.re-ward';let stash=[],armed=null,armTimer=0;
 try{const raw=JSON.parse(localStorage.getItem(STASH_KEY));if(Array.isArray(raw?.saves))stash=raw.saves.filter(x=>x&&typeof x==='object').slice(-20);}catch{}
 function saveStash(){try{localStorage.setItem(STASH_KEY,JSON.stringify({v:1,saves:stash}));}catch{}}
-const hasProgress=()=>arrivals>=1||kiwiUnlocked||ludvigUnlocked||duckUnlocked||ishallVisited||remaVisited||pigUnlocked; // the places visited count too: they are what the taxi needs
+const hasProgress=()=>arrivals>=1||kiwiUnlocked||ludvigUnlocked||duckUnlocked||ishallVisited||remaVisited||pigUnlocked||el6Unlocked; // the places visited count too: they are what the taxi needs
 // "7 turer · KIWI · Ludvig · anda · taxi · gris · svevebil" for a saved game (the taxi and the hover car as the game works them out from what is saved).
 function describeSave(x){const trips=Math.max(0,Math.floor(Number(x.arrivals))||0),on=k=>x[k]==='on',taxi=trips>=1&&on('kiwi')&&on('ludvig')&&on('ishall')&&on('rema'),hover=trips>=LAST_REWARD&&on('kiwi')&&on('ludvig')&&on('duck')&&taxi&&on('pig');
- return [trips+(trips===1?' tur':' turer'),on('kiwi')&&'KIWI',on('ludvig')&&'Ludvig',on('duck')&&'anda',taxi&&'taxi',on('pig')&&'gris',hover&&'svevebil'].filter(Boolean).join(' · ');}
+ return [trips+(trips===1?' tur':' turer'),on('kiwi')&&'KIWI',on('ludvig')&&'Ludvig',on('duck')&&'anda',taxi&&'taxi',on('pig')&&'gris',hover&&'svevebil',on('el6')&&'EL6'].filter(Boolean).join(' · ');}
 function disarm(){clearTimeout(armTimer);armed=null;showReAward();}
 function arm(which){clearTimeout(armTimer);armed=which;armTimer=setTimeout(disarm,8000);showReAward();}
 function showReAward(){
@@ -602,7 +615,7 @@ function debugArrivals(delta){const before=arrivals;arrivals=Math.max(0,arrivals
 // Every ride comes in its own colour (4 November 2026): switching to another ride, with its button or because a new one is unlocked (or locked again with the
 // debug keys), always paints it that colour. Another colour, KIWI or the rainbow can then be picked, until the next switch. The taxi is yellow, the pig pink,
 // the duck its dark grey, the fire engine red, and the car and every other ride black, the first swatch, which the car has always started in.
-const rideColour=m=>({taxi:TAXI_YELLOW,pig:PIG_PINK,spider:SPIDER_PURPLE,duck:DUCK_PLUMAGE,firetruck:'#c62828'})[m]||'#14171c';
+const rideColour=m=>({taxi:TAXI_YELLOW,pig:PIG_PINK,spider:SPIDER_PURPLE,duck:DUCK_PLUMAGE,firetruck:'#c62828',el6:EL6_WHITE})[m]||'#14171c'; // the EL6 comes in white
 function switchRide(m){if(!m||m===model)return;model=m;carColour=rideColour(m);}
 // The word for what Sofia drives (24 November 2026): on the duck the voice and the texts say «anda» («en KIWI-and»), not «bilen». The start card's
 // words in <span class="ride-word"> follow (rideWords, from showRewards).
@@ -667,10 +680,10 @@ $('duckling').onchange=e=>{fx('pick');ducklingOn=!!e.target.checked;if(ducklingO
 $('bubbles').onchange=e=>{fx('pick');behind=e.target.checked?'bubbles':behind==='bubbles'?'none':behind;saveProgress();applyRewards();showRewards();};
 $('hover').onchange=e=>{fx('pick');hoverOn=e.target.checked;saveProgress();applyRewards();showRewards();};
 // The horn (the reward for the fourth trip): the button on the drive screen, or H. What you drive as says its own sound, and hops.
-const HONK={car:'Tut tut!',cat:'Mjau!',dog:'Voff voff!',duck:'Kvakk kvakk!',rocket:'Sjuuuuu!',unicorn:'Ihihihi!',firetruck:'Ba-bu, ba-bu!',balloon:'Fffff!',trex:'RAAAAWR!',taxi:'Tut tut! Taxi!',pig:'Nøff nøff!',spider:'Krible, krable!'}; // the spider has no recording (music.horn('spider') is false), so the voice says it
+const HONK={car:'Tut tut!',cat:'Mjau!',dog:'Voff voff!',duck:'Kvakk kvakk!',rocket:'Sjuuuuu!',unicorn:'Ihihihi!',firetruck:'Ba-bu, ba-bu!',balloon:'Fffff!',trex:'RAAAAWR!',taxi:'Tut tut! Taxi!',pig:'Nøff nøff!',spider:'Krible, krable!',el6:'Tut tut!'}; // the spider has no recording (music.horn('spider') is false), so the voice says it
 // The horn plays the ride's own sound (a real recording, music.js HORNS); while it is not loaded yet, the voice says it (HONK).
 function honk(){if(arrivals<HORN_AT||state==='inside')return; // also on the start screen (7 October 2026), to try each ride's horn while choosing
- world?.honk?.();const ride=rideOK(model)?model:'car';if(sound&&!music.horn?.(ride==='taxi'?'car':ride))say(HONK[ride]);if(ride==='duck')honkAtDuck();} // the taxi honks like the car (no recording of its own); the pig grunts (horn-pig.mp3), and the voice says "Nøff nøff!" only while that is not loaded
+ world?.honk?.();const ride=rideOK(model)?model:'car';if(sound&&!music.horn?.(ride==='taxi'||ride==='el6'?'car':ride))say(HONK[ride]);if(ride==='duck')honkAtDuck();} // the taxi and the EL6 honk like the car (no recording of their own; the EL6 flashes its lights); the pig grunts (horn-pig.mp3), and the voice says "Nøff nøff!" only while that is not loaded
 $('horn').onclick=honk;$('hornHome').onclick=honk;
 // An easter egg (4 October 2026): visit the big duck in Lianvannet driving as the duck, and honk, and a duck runs after the car (duck-runner.js), one more
 // alternative behind it on the start screen. It must be a visit (parkAtLake) and the horn must sound by the water (within 30 m of the turning circle, as in free
@@ -720,6 +733,7 @@ function introShift(){const card=state==='intro'?ui.welcome:state==='finished'?u
  if(r.right<w*.7)return [r.right/2,0];const top=80;return r.top-top>200?[0,h/2-(top+r.top)/2]:[0,0];}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.045,Math.max(0,(now-lastTime)/1000));lastTime=now;time+=dt;if(!world)return;
  if(state==='inside'){if(!brushing){inside.update(dt,time);if(inside.meal?.active)tummyHud();}return;} // the world is not drawn while Sofia is inside the house
+ const travelledBefore=travelled;
  if(state==='free'){if(!homeAt)travelled+=free.step(dt,freeInput());const c=free.car;speed=c.speed;position.set(c.x,free.altitude,c.z);const hx=Math.sin(c.yaw),hz=-Math.cos(c.yaw),slope=(carHeight(c.x+hx,c.z+hz)-carHeight(c.x-hx,c.z-hz))/2;heading.set(hx,slope,hz).normalize();$('freeDrift').classList.toggle('held',c.drifting);if(!homeAt)freeVisits();}
  if(state==='driving'&&active){const remaining=active.len-distance;
   // The limit at this point already includes braking for whatever lies ahead (planAhead); the car catches up to it at ACCEL and follows it down at DECEL, or BRAKE at most.
@@ -727,6 +741,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.045,Math
   const target=Math.min(maxKmh/3.6,active.line.limit(active.limits,distance));speed=speed<target?Math.min(target,speed+ACCEL*dt):Math.max(target,speed-BRAKE*dt);
   const step=Math.min(remaining,speed*dt);distance+=step;travelled+=step;active.line.at(distance,position);active.line.tangent(distance,heading);if(distance>=active.len-.015)arrive();}
  if(state==='driving')renderPlan();
+ whiteDrive(travelled-travelledBefore); // the white NIO grows into the EL6 as it drives
  cameraHeading.copy(heading);if(state==='free')cameraHeading.set(Math.sin(free.car.course),heading.y,-Math.cos(free.car.course)).normalize();
  // Stopped by Lianvannet, the camera turns from the road to the water and the big duck (the lake lies behind the car as it arrives).
  if(state==='decision'&&current===data.lakeside&&world.duck)cameraHeading.set(world.duck.centre[0]-position.x,0,world.duck.centre[1]-position.z).normalize();

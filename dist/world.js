@@ -7,6 +7,7 @@ import {createCat} from './cat-model.js';
 import {createDog,createRideDuck,createRocket,createUnicorn,createFireTruck,createBalloon,createTRex,createPig} from './rides.js';
 import {createGirlModel} from './girl.js';
 import {createSpider} from './spider.js';
+import {createEL6} from './el6-model.js';
 import {createBubbles} from './bubbles.js';
 import {createDuck} from './duck.js';
 import {createLakes,inRing} from './lakes.js';
@@ -178,13 +179,13 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // The dog, the duck and the rocket (rides.js, the rewards for the fifth, sixth and seventh trip) ride in it the same way: model 'dog', 'duck' or 'rocket'.
  // The taxi (5 October 2026) is the car's bodywork with the taxi group on top; the KIWI logos, the taxi group and the hover glow follow rules of their own (showModel).
  const bodywork=[...car.children],skinParts=new Set([...Object.values(skins).flat(),taxi,glow]),logos=Object.fromEntries(Object.entries(skins).map(([k,list])=>[k,list[0].material]));
- const rides={cat:createCat(T,{logos}),dog:createDog(T,{logos}),duck:createRideDuck(T,{logos}),rocket:createRocket(T,{logos}),unicorn:createUnicorn(T,{logos}),firetruck:createFireTruck(T,{logos}),balloon:createBalloon(T,{logos}),trex:createTRex(T,{logos}),pig:createPig(T,{logos}),spider:createSpider(T,{logos,rider:createGirlModel(T)})}; // the spider (11 November 2026) always has Sofia on its saddle
+ const rides={cat:createCat(T,{logos}),dog:createDog(T,{logos}),duck:createRideDuck(T,{logos}),rocket:createRocket(T,{logos}),unicorn:createUnicorn(T,{logos}),firetruck:createFireTruck(T,{logos}),balloon:createBalloon(T,{logos}),trex:createTRex(T,{logos}),pig:createPig(T,{logos}),spider:createSpider(T,{logos,rider:createGirlModel(T)}),el6:createEL6(T,{logos,paint})}; // the spider (11 November 2026) always has Sofia on its saddle; the EL6 (5 December 2026) shares the car's paint
  for(const r of Object.values(rides)){r.group.visible=false;car.add(r.group);}
  // An easter egg (5 October 2026): once Sofia has been inside the house, a small girl with brown hair rides in the hot-air balloon's basket (no announcement, not an unlock).
  const balloonGirl=createGirlModel(T);balloonGirl.group.scale.setScalar(1.75);balloonGirl.group.position.x=.5;balloonGirl.group.visible=false;rides.balloon.seat.add(balloonGirl.group);
  function setBalloonGirl(on){balloonGirl.group.visible=!!on;}
- let model='car',skin=null,rainbow=false;
- function showModel(){const drive=model==='car'||model==='taxi';for(const o of bodywork)if(!skinParts.has(o))o.visible=drive;taxi.visible=model==='taxi';for(const [k,list] of Object.entries(skins))for(const m of list)m.visible=drive&&k===skin;for(const [name,r] of Object.entries(rides)){for(const [k,list] of Object.entries(r.skins))for(const m of list)m.visible=k===skin;r.group.visible=model===name;}}
+ let model='car',skin=null,rainbow=false,morphT=-1,morphFrom='car'; // morphT, morphFrom: the white NIO growing into the EL6 (morph, below)
+ function showModel(){const shown=morphT>=0&&morphT<MORPH_SWAP?morphFrom:model,drive=shown==='car'||shown==='taxi';for(const o of bodywork)if(!skinParts.has(o))o.visible=drive;taxi.visible=shown==='taxi';for(const [k,list] of Object.entries(skins))for(const m of list)m.visible=drive&&k===skin;for(const [name,r] of Object.entries(rides)){for(const [k,list] of Object.entries(r.skins))for(const m of list)m.visible=k===skin;r.group.visible=shown===name;}}
  function setCarSkin(name){skin=name||null;car.userData.skin=skin;taxi.userData.dress(skin);showModel();paintBeacons();}
  // The fire engine's beacons follow the colour chosen (rides.js BEACONS): KIWI green and white, the rainbow round the rainbow.
  function paintBeacons(){rides.firetruck.beacons(skin==='kiwi'?'kiwi':rainbow?'rainbow':car.userData.colour);}
@@ -192,6 +193,20 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // The horn (the reward for the fourth trip): a little hop, and the ride's own reaction (the T. rex opens its jaws).
  const holdAt=new T.Vector3(),holdQ=new T.Quaternion();
  let hopT=0;function honk(){hopT=.55;rides[model]?.honk?.();}function hop(){hopT=.55;} // hop: a jump for joy on arrival, without the ride's horn face
+ // The white NIO grows into the EL6 (5 December 2026, game.js whiteDrive): morph(from) plays MORPH_END seconds. For MORPH_SWAP seconds the old ride still shows and
+ // swells, taller than wide, with a shimmer; then, in a burst of sparkles, the new one takes its place at 82 % and grows to its size with a little overshoot and a hop.
+ // 28 sparkles (solid octahedra in four colours, so the software renderer draws them too) spiral up round the car and fly out at the swap. Nothing allocated per frame.
+ const MORPH_SWAP=.6,MORPH_END=1.7,SPARK_COLOURS=['#ffffff','#ffe17a','#8ee8ff','#f7b5e0'],sparkGeo=new T.OctahedronGeometry(.13),sparks=new T.Group(),sparkMats=SPARK_COLOURS.map(c=>new T.MeshBasicMaterial({color:c}));sparks.name='Gnister';sparks.visible=false;scene.add(sparks);
+ for(let i=0;i<28;i++){const s=new T.Mesh(sparkGeo,sparkMats[i%4]);s.castShadow=false;sparks.add(s);}
+ function morph(from='car'){morphFrom=from;morphT=0;sparks.visible=true;showModel();}
+ function morphStep(dt,pos,time){if(morphT<0)return;const before=morphT;morphT+=dt;
+  if(before<MORPH_SWAP&&morphT>=MORPH_SWAP){showModel();hopT=.55;}
+  if(morphT<MORPH_SWAP){const k=morphT/MORPH_SWAP,w=.035*Math.sin(time*42)*k;car.scale.set(1+.08*k*k+w,1+.2*k*k-w,1+.05*k*k+w);}
+  else if(morphT<MORPH_END){const u=(morphT-MORPH_SWAP)/(MORPH_END-MORPH_SWAP),c=1.9,back=1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2);car.scale.setScalar(.82+.18*back);}
+  else{morphT=-1;car.scale.setScalar(1);sparks.visible=false;showModel();return;}
+  const burst=Math.max(0,morphT-MORPH_SWAP);
+  sparks.children.forEach((s,i)=>{const a=i*2.399963+morphT*(4+i%3),r=(2.2+.5*Math.sin(i*1.7))*(1-.35*Math.min(1,morphT/MORPH_SWAP))+burst*(4+i%5),y=.3+((i*.381966)%1)*2.2+morphT*1.6;
+   s.position.set(pos.x+Math.cos(a)*r,pos.y+y,pos.z+Math.sin(a)*r);s.rotation.set(time*5+i,time*3,0);s.scale.setScalar(Math.max(0,1-Math.max(0,morphT-1.1)/.6)*(.7+.5*Math.abs(Math.sin(time*9+i))));});}
  // Hover mode (5 October 2026, "Back to the Future"): the wheeled rides (the car, the taxi, the fire engine) fold their wheels flat at their sides (like the DeLorean's) and float; hv eases 0 to 1.
  let hoverOn=false,hv=0;function setHover(on){hoverOn=!!on;}
  // Paint colour (a reward). Black keeps the original deep metallic look; brighter colours are less metallic so they read as colour.
@@ -241,9 +256,10 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  trail.update(dt,pos,carFacing);boy.update(dt,pos,carFacing,velocity,time,{held:carrying});duckRunner.update(dt,pos,carFacing,velocity,time);duckling.update(dt,pos,carFacing,velocity,time);bubbles.update(dt,pos,carFacing);trafficLights.update(dt,pos);updateDuck(dt,pos,time);
  if(rainbow)paint.color.setHSL((time*.3)%1,.9,.42);if(rides[model])rides[model].update(dt,Math.abs(velocity),time,paint.color);
  if(model==='balloon'&&balloonGirl.group.visible)balloonGirl.update(dt,0,time,Math.min(1,Math.max(0,Math.sin(time*.5)*1.7-.9))); // she waves now and then
- const wheeled=model==='car'||model==='taxi'||model==='firetruck';hv=wheeled?hv+((hoverOn?1:0)-hv)*(1-Math.exp(-dt*3)):0;carHover(model==='firetruck'?0:hv,time);rides.firetruck.hover(model==='firetruck'?hv:0,time);
+ const wheeled=model==='car'||model==='taxi'||model==='firetruck'||model==='el6';hv=wheeled?hv+((hoverOn?1:0)-hv)*(1-Math.exp(-dt*3)):0;carHover(model==='car'||model==='taxi'?hv:0,time);rides.firetruck.hover(model==='firetruck'?hv:0,time);rides.el6.hover(model==='el6'?hv:0,time); // the EL6 folds its wheels as the ET5 does
  car.position.copy(pos);car.position.y+=hv*(.85+Math.sin(time*2.3)*.07); // the contact shadow stays on the ground and shows the height
  if(hopT>0){hopT=Math.max(0,hopT-dt);car.position.y+=Math.sin(Math.PI*hopT/.55)*.45;}const yaw=Math.atan2(-carFacing.x,-carFacing.z);rot.setFromEuler(facing.set(Math.atan2(carFacing.y,Math.hypot(carFacing.x,carFacing.z)),yaw,0));car.quaternion.slerp(rot,1-Math.exp(-dt*9));wheels.forEach(w=>w.rotation.x-=velocity*dt/.39);
+ morphStep(dt,pos,time);
  if(carrying){car.updateMatrixWorld(true);boy.hold(rides.trex.grip.getWorldPosition(holdAt),rides.trex.grip.getWorldQuaternion(holdQ),dt,time);}
  sm.position.set(pos.x,height(pos.x,pos.z)+.25,pos.z);sm.rotation.z=-yaw;turnArrow.position.set(pos.x,pos.y+6.2+Math.sin(time*3)*.22,pos.z);turnArrow.scale.setScalar(4.5+Math.sin(time*3)*.16);if(finished)turnArrow.visible=false;
  const follow=follows[mode]||follows.follow;
@@ -287,5 +303,5 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
   for(const m of buildingMeshes)m.material=seeThrough.material;renderer.compile(scene,camera);renderer.render(scene,camera);for(const m of buildingMeshes)m.material=staticMaterial; // the see-through shader, compiled now
   renderer.setRenderTarget(null);rt.dispose();confettiShow(false);
   chunks.forEach((c,i)=>{[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]=keep[i];});}
- resize();window.addEventListener('resize',resize);return {houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
+ resize();window.addEventListener('resize',resize);return {houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,setHover,morph,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
 }
