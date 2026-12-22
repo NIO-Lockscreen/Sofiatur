@@ -2,6 +2,7 @@
 // (2022, 30 points a square metre) inside each OSM footprint, fitted as parts with a flat, single-slope, gabled or hipped roof each (add-measured-roofs.py,
 // docs/measured-buildings.md). The footprint is cut along straight lines, across one of the building's two directions; a leaf is one part.
 //  cut   [axis 0|1, where (cm), which of the chords inside the footprint, the part between the two crossings on the way round the footprint, the rest]
+//  turn  [degrees, the rest]: a wing at an angle to the rest of the building, cut and roofed along axes of its own
 //  leaf  [0, height] flat, or [1 slope | 2 gable | 3 hip, axis across the ridge 0|1, ridge position in % of the width, ridge, eave before, eave after] and for a hip how far in it reaches at either end (0: a gable there); heights and hips in dm
 // Heights are over the ground at the uphill side of the building.
 const DM=.1;
@@ -17,10 +18,13 @@ function cut(q,tag,ax,k,c){
 //  part   {shape, nx, nz, cx, cz, k, low, high, u0, u1, R, EL, ER, h, p, tag, top(v)}; walls {a, c, part, edge, last} in the order of the footprint
 export function measuredBuilding(record,p,raise=()=>0){
  if(!record)return null;const [deg,tree,chimneys=[]]=record,n=p.length,ox=p.reduce((s,v)=>s+v[0],0)/n,oz=p.reduce((s,v)=>s+v[1],0)/n,C=Math.cos(deg*Math.PI/180),S=Math.sin(deg*Math.PI/180);
- const out=v=>[ox+v[0]*C-v[1]*S,oz+v[0]*S+v[1]*C],leaves=[];let whole=true;
- (function walk(t,q,tag){if(t.length===5){const two=cut(q,tag,t[0],t[1]/100,t[2]);if(!two){whole=false;return;}walk(t[3],...two[0]);walk(t[4],...two[1]);return;}leaves.push([t,q,tag]);})(tree,p.map(v=>[(v[0]-ox)*C+(v[1]-oz)*S,-(v[0]-ox)*S+(v[1]-oz)*C]),p.map((_,i)=>i));
+ const leaves=[];let whole=true;
+ (function walk(t,q,tag,C,S){
+  if(t.length===2&&Array.isArray(t[1])){const c=Math.cos(t[0]*Math.PI/180),s=Math.sin(t[0]*Math.PI/180);walk(t[1],q.map(v=>[v[0]*c+v[1]*s,v[1]*c-v[0]*s]),tag,C*c-S*s,S*c+C*s);return;}
+  if(t.length===5){const two=cut(q,tag,t[0],t[1]/100,t[2]);if(!two){whole=false;return;}walk(t[3],...two[0],C,S);walk(t[4],...two[1],C,S);return;}
+  leaves.push([t,q,tag,C,S]);})(tree,p.map(v=>[(v[0]-ox)*C+(v[1]-oz)*S,-(v[0]-ox)*S+(v[1]-oz)*C]),p.map((_,i)=>i),C,S);
  if(!whole)return null;
- const parts=leaves.map(([t,q,tag])=>{const ax=t[0]?t[1]:0,a=q.map(v=>v[ax]),b=q.map(v=>v[1-ax]),low=Math.min(...a),high=Math.max(...a),u0=Math.min(...b),u1=Math.max(...b),nx=ax?-S:C,nz=ax?C:S,mx=ax?C:-S,mz=ax?S:C; // n across the ridge, m along it
+ const parts=leaves.map(([t,q,tag,C,S])=>{const out=v=>[ox+v[0]*C-v[1]*S,oz+v[0]*S+v[1]*C];const ax=t[0]?t[1]:0,a=q.map(v=>v[ax]),b=q.map(v=>v[1-ax]),low=Math.min(...a),high=Math.max(...a),u0=Math.min(...b),u1=Math.max(...b),nx=ax?-S:C,nz=ax?C:S,mx=ax?C:-S,mz=ax?S:C; // n across the ridge, m along it
   const part={shape:['flat','skillion','gabled','hipped'][t[0]],hip:t[0]===3?[t[6]*DM,t[7]*DM]:[0,0],nx,nz,mx,mz,cx:ox,cz:oz,low,high,u0,u1,p:q.map(out),tag,R:(t[0]?t[3]:t[1])*DM,EL:(t[0]?t[4]:t[1])*DM,ER:(t[0]?t[5]:t[1])*DM,k:t[0]?low+(high-low)*t[2]/100:0};part.area=Math.abs(q.reduce((s,v,i)=>{const w=q[(i+1)%q.length];return s+v[0]*w[1]-w[0]*v[1];},0)/2);return part;});
  if(parts.some(q=>q.area<4||q.high-q.low<.5))return null; // a cut that does not fit the footprint
  // the ends of the walls, in the order of the footprint
@@ -28,7 +32,7 @@ export function measuredBuilding(record,p,raise=()=>0){
  walls.sort((s,t)=>s.edge-t.edge||s.t-t.t);walls.forEach((w,i)=>{w.last=walls[(i+1)%walls.length].edge!==w.edge;w.next=walls[(i+1)%walls.length];});
  for(const q of parts)finish(q);
  const lift=raise(walls);if(lift>0)for(const q of parts){q.R+=lift;q.EL+=lift;q.ER+=lift;finish(q);}
- return {parts,walls,chimneys:chimneys.map(([x,z,h])=>({x:ox+x*DM,z:oz+z*DM,h:h*DM})),main:parts.reduce((m,q)=>!m||q.area*(2+q.h)>m.area*(2+m.h)?q:m,null)};
+ return {parts,walls,lift,chimneys:chimneys.map(([x,z,h])=>({x:ox+x*DM,z:oz+z*DM,h:h*DM})),main:parts.reduce((m,q)=>!m||q.area*(2+q.h)>m.area*(2+m.h)?q:m,null)};
 }
 // The roof planes of a part: top(v) is the roof's height over the point v.
 function finish(q){const across=v=>(v[0]-q.cx)*q.nx+(v[1]-q.cz)*q.nz,along=v=>(v[0]-q.cx)*q.mx+(v[1]-q.cz)*q.mz,planes=[];

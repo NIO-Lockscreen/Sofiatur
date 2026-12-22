@@ -15,6 +15,16 @@
 2. Zero is the ground 1 m outside the walls at the uphill side (88th percentile), which is where the game puts a building's floor.
 3. The roof is fitted as flat, single slope, gable (the ridge can be off centre and the eaves uneven) or hip, along either of the building's two directions. Where one roof does not fit, the footprint is cut in two along a straight line and each part gets its own; again until the fit is good (at most four cuts deep, no part under 8 m²).
 4. Each end of a gable is tested by itself for a hip, and how far in it reaches is measured.
+4b. A garage dug into the hillside (its uphill side barely clears the ground, its low side has room for a door) is a flat or gabled roof
+   close to the bank behind it, not a tall gable standing on the uphill grade; `measuredBuilding`'s `lift` raises it just clear of the hill.
+4c. Large buildings (over 150 m²) a plain cut does not explain well are split further and a wing may turn to its own angle (a school with
+   a bend, a row of flats stepping down a slope); a small extra cost is allowed for this over a very large building (over 1500 m²).
+4d. A tree standing over part of a small roof: the part of the roof that is still visible is carried on under the tree, when it covers enough
+   of the footprint to be trusted.
+4e. A height that would only be wrong because a garden, terrace or bush is caught inside the outline is judged by the building's own parts
+   rather than thrown out whole.
+4f. Every record is checked the same way the game will read it before it is kept; a few otherwise good fits had a sliver too thin for the
+   game to build and fall back to a simpler shape, or to the older look if none works.
 5. Something narrow that stands at least 0.65 m up from the fitted roof with air around it is kept as a chimney (or a vent of that size).
 6. A fit more than 0.45 m off, or lower than 1.6 m, is not used.
 
@@ -25,12 +35,9 @@ The result is `data.measured` in `dist/map.json`; `dist/measured.js` describes t
 | | |
 | --- | --- |
 | Buildings on the map | 5658 |
-| Built from the survey | 5071 (1543 of them in two or more parts, 7448 parts in all) |
-| Roof shapes, by part | 4771 gable, 1201 flat, 1108 single slope, 368 hip |
-| Chimneys found | 2377 |
-| Difference between fitted roof and survey (all fits) | median 0.04 m, 75 % under 0.09 m, 90 % under 0.19 m |
-| Not there when the survey was flown | 118: older look kept |
-| Fit not good enough, or nothing above the ground | 463 (6 more have a part too thin to build): older look kept |
+| Built from the survey | 5227 (second pass, 22 December: +156 over the first, mainly dug-in garages and winged buildings), 7808 parts |
+| Roof shapes, by part | 4876 gable, 1352 flat, 1203 single slope, 377 hip |
+| Not there when the survey was flown, or not found | 431 (4 more have a part too thin to build): older look kept |
 | Agreement with OpenStreetMap's own `roof:shape` | 155 of 161 single-part gable and hip roofs |
 
 A small building (under 40 m²) that comes out tall and rough is a shed under a tree, and keeps the older look. A low part that starts at the ground and only slopes down from there is a bank or a stepped terrace, not a roof: it becomes a flat terrace at the middle height.

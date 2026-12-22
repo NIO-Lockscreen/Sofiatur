@@ -13,6 +13,7 @@ import {seedOf,rng,pick,shade,mix,stripeTone,luminance,normHex,kindOf,lookFor,GA
 
 // Buildings that another module adds its own facade parts to (signs, stair towers, shop doors): no extra doors on these.
 const LEAN=new Set(['1312240278','89233555','89233524','89233532','191198632']);
+const DUG=1.6; // metres over the ground uphill: no part higher than this = a garage dug into the slope
 const GLASS_DAY=['#b8cdd3','#a9c0c8','#c7d4d6','#8fb0ba'];
 
 export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour=null,onRoad=()=>false}){
@@ -56,7 +57,10 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
  const measuredCache=new Map(),recordOf=building=>({...buildingStyles[building.id],...junctionBuildings.style(building)});
  function measuredOf(building){const id=String(building.id);if(measuredCache.has(id))return measuredCache.get(id);let m=null;const rec=data.measured?.[id];
   if(rec&&!recordOf(building).penthouse){const p=building.p.slice(0,-1),y=Math.max(...p.map(v=>height(...v)));
-   m=measuredBuilding(rec,p,walls=>{let need=0;for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f];need=Math.max(need,height(...v)+(w.part.area<20?1.7:2)-y-w.part.top(v));}return Math.min(2.4,need);});}
+   m=measuredBuilding(rec,p,walls=>{let need=0;
+    // A garage dug into the hill (22 December 2026): its roof lies near the ground behind it and its door is on the low side. The roof clears the hill, and the low side has room for the door.
+    if(walls.every(w=>w.part.R<DUG)){let low=Infinity;for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f],g=height(...v),t=y+w.part.top(v);need=Math.max(need,g+.35-t);low=Math.min(low,g-t);}return Math.min(2.4,Math.max(need,2.45+low));}
+    for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f];need=Math.max(need,height(...v)+(w.part.area<20?1.7:2)-y-w.part.top(v));}return Math.min(2.4,need);});}
   measuredCache.set(id,m);return m;}
  const styleOf=building=>{const s=recordOf(building),m=measuredOf(building);if(!m)return s;const {flat,gabled,roofShape,roofRise,roofDirection,height:_,...rest}=s;return {...rest,flat:m.main.shape==='flat',roofShape:m.main.shape,...(m.main.shape==='flat'&&!s.flat?{parapet:undefined}:{})};};
  function lookOfBuilding(o){let l=lookCache.get(o.b.id);if(!l){l=lookFor({id:o.b.id,t:o.b.t,style:styleOf(o.b),kind:o.kind,area:o.area});lookCache.set(o.b.id,l);}return l;}
@@ -90,8 +94,8 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   // house: a flat shelf by the wall, then a grass bank down to the natural ground, or a retaining wall where a road is in the way.
   // Steep sites (12 November 2026): where the ground falls more than about four metres across the footprint, as on the slope down to
   // Lianvannet, the basement is two storeys (a garage gets a store room under it), as such houses are built, so the terrace needs less fill.
-  const fall=y-heights[0];
-  const SOKKEL=garage?Math.min(2.6,Math.max(1.25,fall-1)):kind==='block'?5.6:Math.min(5.6,Math.max(3,fall-1.2)),PLINTH=.45,SHELF=.7,BATTER=1.6,FILL_MAX=7,padY=y+.5-SOKKEL;
+  const fall=y-heights[0],dug=garage&&!!measured&&measured.parts.every(q=>q.R-measured.lift<DUG);
+  const SOKKEL=dug?Math.max(.3,3.05-measured.main.h):garage?Math.min(2.6,Math.max(1.25,fall-1)):kind==='block'?5.6:Math.min(5.6,Math.max(3,fall-1.2)),PLINTH=.45,SHELF=.7,BATTER=1.6,FILL_MAX=7,padY=y+.5-SOKKEL;
   const visGround=(x,z,o)=>Math.max(height(x,z),padY-Math.max(0,o-SHELF)/BATTER); // the ground as drawn, o metres out from a wall
   wallBase.set(id,{y,h,...(measured?{topAt:(x,z)=>(measured.parts.find(q=>insidePoly(q.p,x,z))||measured.main).top([x,z])}:{})});
   const b=bucket(cx,cz);
@@ -121,7 +125,7 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
 
   // ---- the front wall: the long wall that faces the nearest road ----
   // a door needs some 2 m of wall (a measured porch or a low wing has less)
-  const part2low=w=>w.part&&w.topAt(w.len/2)-y<(garage?1.7:2.2);
+  const part2low=w=>{if(!w.part)return false;if(!dug)return w.topAt(w.len/2)-y<(garage?1.7:2.2);const o=F(w,w.len/2,0,.9);return w.topAt(w.len/2)-visGround(o[0],o[2],.9)<2;};
   let front=null;
   for(const w of walls){if(w.len<(garage?2.4:4)||!isFinite(w.sd)||w.sd>58||part2low(w))continue;if(!front||w.sd-w.len*.15<front.sd-front.len*.15)front=w;}
   // terraces: a door for every flat (Matrikkelen counts them), otherwise one metre of wall per 5.8
@@ -133,14 +137,14 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   const at=(w,u)=>{const o=F(w,u,0,.3);return {P:F(w,u,0,0),g:Math.max(height(o[0],o[2]),padY),u};};
   function samples(w,A,C,depth){const M=at(w,(A.u+C.u)/2);if(depth>=3||C.u-A.u<2||Math.abs(M.g-(A.g+C.g)/2)<.12)return [A];return [...samples(w,A,M,depth+1),...samples(w,M,C,depth+1)];}
   function sokkel(w){
-   const top=y+Math.min(.5,w.h),end=at(w,w.len),pts=[...samples(w,at(w,0),end,bl===0?3:0),end],k=pts.length-1;
+   const top=y+(dug?w.h:Math.min(.5,w.h)),end=at(w,w.len),pts=[...samples(w,at(w,0),end,bl===0?3:0),end],k=pts.length-1;
    w.sokkel=pts;w.exposed=Math.max(...pts.map(q=>top-q.g));
    if(w.exposed<PLINTH+.12){quad(b,[w.a[0],base,w.a[1]],[w.c[0],base,w.c[1]],[w.c[0],top,w.c[1]],[w.a[0],top,w.a[1]],plinthCol);return;}
    for(let j=0;j<k;j++){const A=pts[j],C=pts[j+1],ca=Math.min(top,A.g+PLINTH),cc=Math.min(top,C.g+PLINTH);
     quad(b,[A.P[0],base,A.P[2]],[C.P[0],base,C.P[2]],[C.P[0],cc,C.P[2]],[A.P[0],ca,A.P[2]],plinthCol);
     if(ca<top-.02||cc<top-.02)quad(b,[A.P[0],ca,A.P[2]],[C.P[0],cc,C.P[2]],[C.P[0],top,C.P[2]],[A.P[0],top,A.P[2]],sokkelCol);}
    // a trim board between the basement storey and the floor above, where the basement is clad like the house
-   if(sokkelCol===wallCol&&w.exposed>PLINTH+.8&&w.lod>=1)panel(w,w.len/2,top-.08,w.len,.16,trim,.03);
+   if(!dug&&sokkelCol===wallCol&&w.exposed>PLINTH+.8&&w.lod>=1)panel(w,w.len/2,top-.08,w.len,.16,trim,.03);
   }
   const fills=[]; // per wall: the outer edge of the fill at each sample (or null where the ground needs none)
   // The bank below the shelf (12 November 2026): it used to keep to 1:1.6 and, where that had not met the ground within FILL_MAX or
@@ -182,7 +186,7 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   for(const w of walls){
    const {a,c}=w;
    sokkel(w);
-   const h=w.h,top0=y+h;if(h<=.5)continue;
+   const h=w.h,top0=y+h;if(h<=.5||dug)continue;
    quad(b,[a[0],y+.5,a[1]],[c[0],y+.5,c[1]],[c[0],top0,c[1]],[a[0],top0,a[1]],wallCol);
    if(style.sections&&w.len>25){for(let j=0;j<4;j++)panel(w,w.len*(j+.5)/4,y+.5,w.len/4,h-.5,style.sections[j],.04);}
    if(style.upperWall)panel(w,w.len/2,y+h*.65,w.len,h*.35,style.upperWall,.08);
@@ -251,7 +255,7 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
    slots.forEach((u,k)=>{for(let f=0;f<(w.part?rows:levels);f++){if(f===0&&w===front&&doorSlots.has(k))continue;window(w,u,f,w.lod);}});
   }
   // a small window or two on some garages (not on the door wall)
-  if(garage&&area>=35&&r()<.3){const w=walls.filter(q=>q!==front&&q.len>3).sort((x,z)=>z.len-x.len)[0];if(w)window(w,w.len/2,0,Math.min(1,w.lod));}
+  if(garage&&!dug&&area>=35&&r()<.3){const w=walls.filter(q=>q!==front&&q.len>3).sort((x,z)=>z.len-x.len)[0];if(w)window(w,w.len/2,0,Math.min(1,w.lod));}
 
   mark('windows');
   // ---- door, steps, canopy; garage door ----
