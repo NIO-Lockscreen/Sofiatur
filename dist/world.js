@@ -140,7 +140,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  for(const building of data.buildings){let p=building.p.slice(0,-1);if(p.length<3)continue;let cx=p.reduce((a,b)=>a+b[0],0)/p.length,cz=p.reduce((a,b)=>a+b[1],0)/p.length;
  let area=0;for(let i=0;i<p.length;i++)area+=p[i][0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*p[i][1];area=Math.abs(area/2);if(area<4)continue;
  drawing=seeThrough?seeThrough.add(p):0; // what this building draws can fade out (see-through.js)
- const landmark=addMunkvoll({T,scene,building,height,bucket,tri,quad,box})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
+ const landmark=addMunkvoll({T,scene,data,building,height,bucket,tri,quad,box})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
  if(String(building.id)==='526443228'){const result=addKiwi({T,scene,building,height,bucket,tri,quad,box,groundPoly:pavedPoly,ribbon});houseBounds.push(result.bounds);continue;}
  // Roofs without walls (building=roof: fuel canopies, bicycle and bus shelters) stand on posts at their corners.
  if(building.t.building==='roof'){const hs=p.map(v=>height(...v)),y=Math.max(...hs),top=y+(parseFloat(building.t.height)||(area>60?4.8:2.4)),b=bucket(cx,cz);
@@ -160,7 +160,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  function clear(x,z,margin=4){if(lakeAt(x,z))return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){let a=obstacles.get((Math.floor(x/40)+dx)+','+(Math.floor(z/40)+dz))||[];for(const o of a){if(o.road&&distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+margin)return false;if(o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3])return false;}}return true;}
  function cone(b,x,y,z,r,h,c,sides=7){for(let i=0;i<sides;i++){let a=i/sides*Math.PI*2,a2=(i+1)/sides*Math.PI*2;tri(b,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(a2)*r,y,z+Math.sin(a2)*r],[x,y+h,z],c);}}
  addLandmarkGround({height,bucket,quad,box,groundPoly:pavedPoly,ribbon});
- addMunkvollDetails({T,scene,data,wallBase,bucket,quad,box});
+ addMunkvollDetails({T,scene,data,wallBase,height,bucket,quad,box});
  addDalgardDetails({T,scene,data,wallBase,bucket,quad,box});
  addStavsetDetails({T,scene,data,wallBase,height,bucket,quad,box,ribbon});addBridges({data,roadTop,roadWidth,bucket,quad,box,height,geometry:roadSurface.geometry});
  // Bøckmans veg 102 (ludvig.js): the gravel yard in front of the houses, the earth bed and the dark timber terrace of 102C-D, from the photos.

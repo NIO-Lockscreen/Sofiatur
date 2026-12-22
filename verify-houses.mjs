@@ -76,7 +76,8 @@ const s=first.houses.stats;
 assert.ok(first.triangles<1330000,'house triangles '+first.triangles);
 assert.ok(first.triangles/first.drawn<260,'triangles per building '+first.triangles/first.drawn);
 assert.ok(s.doors>.8*s.buildings*.85,'most buildings have a door: '+s.doors+' / '+s.buildings);
-assert.ok(s.windows>60000&&s.chimneys>1000&&s.verandas>100&&s.balconies>100&&s.seams>5000,JSON.stringify({w:s.windows,c:s.chimneys,v:s.verandas,b:s.balconies,s:s.seams}));
+// most houses have one storey and a loft since they are as high as measured (22 December 2026), so there are fewer windows (79 826 before)
+assert.ok(s.windows>50000&&s.chimneys>1000&&s.verandas>100&&s.balconies>100&&s.seams>5000,JSON.stringify({w:s.windows,c:s.chimneys,v:s.verandas,b:s.balconies,s:s.seams}));
 assert.ok(s.lod[2]>3000&&s.lod[0]>100,'detail levels follow the drivable network '+s.lod);
 assert.equal(first.wallBase.size,first.drawn,'wallBase for every building (other modules read it)');
 // the palettes: every colour family is used, nothing outside them

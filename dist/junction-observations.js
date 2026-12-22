@@ -992,7 +992,7 @@ export const junctionObservations={
  },
  "186841238": {
   "wall": "#f1f0ea",
-  "roof": "#9a4a33",
+  "roof": "#7c5342",
   "roofShape": "hipped",
   "levels": 2,
   "siding": true,

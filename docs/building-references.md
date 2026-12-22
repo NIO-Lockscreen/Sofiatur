@@ -88,3 +88,43 @@ The house look (`dist/houses.js`, `dist/house-looks.js`) is procedural; colours,
 - **Statens vegvesen road image** Vegbilder_2025.2025-07-14T09.11.26_FV06650_S2D1_m03570_Planar_1 (NLOD), Bøckmans veg west of the Palermo lights, looking south-west from (1495, 147): OSM 169707663 is a red timber house with white-framed windows, a canopy over the door, chimneys and a black tiled roof; OSM 169707648 behind it is brown timber with red-brown tiles. Matched by position and bearing. Images nearest to the big roundabout on Byåsveien (Vegbilder_2025.2025-07-14T09.11.52_FV06650_S2D1_m03789_Planar_1), at Kystadlia (…08.43.41_FV06650_S2D1_m04536_Planar_2) and at Dalgård (…09.12.46_FV06650_S2D1_m04498_Planar_1) were looked at too: hedges, fences and houses set well back; no record was made from them.
 
 The complete junction table (what was wrong, what was done, source) is `docs/junction-buildings.md`.
+
+## Along the county roads, from the road authority's photos · 22 December 2026
+
+Statens vegvesen photographs the county roads from a car (Vegbilder 2025, **NLOD**, layer `vegbilder_1_0:Vegbilder_2025`, https://ogckart-sn1.atlas.vegvesen.no). 1438 positions of 14 July 2025 lie along the game's roads: Byåsveien (FV6650), Selsbakkvegen and Bøckmans veg (FV6656) and pieces of FV6682, FV6686 and FV6690. Forty of them were put beside the game, drawn from the same position with the same angle of view (camera about 2.4 m up, looking 18° to the right of the driving direction, 114° wide). The pictures were only looked at: none is stored in the repository or the game, and people, cars and number plates (already blurred by the source) were not used for anything.
+
+Buildings are named by their OpenStreetMap id. Which building is which was worked out from the line of sight on the map, not from house numbers. Colours are judged by eye in daylight, so a tone can be off by a shade; a building half hidden by trees, or where two buildings could be mixed up, was left alone.
+
+| Photo | Building: wall, roof, cladding |
+| --- | --- |
+| FV6650 Byåsveien, metre 2886 | 105218791: `#b4b7ba`, `#5b5f60`; 646058753: `#3a322d`, `#45484a`, standing boards |
+| FV6650 Byåsveien, metre 3222 | 163743592: `#f1f0ec`, `#74503f`, render; 169707593: `#dca33f`, `#75503f`, standing boards; 1036716258: `#dca33f`, `#75503f`, standing boards |
+| FV6650 Byåsveien, metre 3321 | 189460021: `#ebe8de`, `#5c4c42`, standing boards; 189460006: `#ebe8de`, `#4a4644`, standing boards |
+| FV6650 Byåsveien, metre 3591 | 89233458: `#8a3d2c`, `#7a4a3a`, render; 169707641: `#8f3a35`, `#7a4a3c`, lying boards |
+| FV6650 Byåsveien, metre 3598 | 1086167649: `#7d5a49`, `#9a9d9c`, brick |
+| FV6650 Byåsveien, metre 3632 | 1086167650: `#332b28`, `#45423f`, standing boards |
+| FV6650 Byåsveien, metre 3698 | 186837291: `#dddbd2`, `#4b4f49` |
+| FV6650 Byåsveien, metre 3718 | 186837298: `#e9e6de`, `#6f4c3e`, lying boards |
+| FV6650 Byåsveien, metre 4935 | 160643431: `#b5c1c9`, `#57463c`, standing boards; 160643391: `#b5c1c9`, `#57463c`, standing boards |
+| FV6650 Byåsveien, metre 5035 | 160643456: `#3d352f`, `#5a4a3e`, standing boards; 160643332: `#e3e0d8`, `#6a5648`, standing boards |
+| FV6650 Byåsveien, metre 5613 | 181024619: `#e8e6df`, `#5f5049` |
+| FV6656 Bøckmans veg, metre 1549 | 189457555: `#eeede8`, `#8b9092`, lying boards; 189457583: `#eae9e3`, `#4b4d4f`, standing boards |
+| FV6656 Bøckmans veg, metre 1570 | 189457553: `#eeede7`, `#3b3a38`, render |
+| FV6656 Bøckmans veg, metre 1670 | 189457629: `#edebe5`, `#7b4a39`, lying boards; 189462758: `#7d4a36`, `#5b4a40`, standing boards; 1036716450: `#d9d7ce`, `#4a4644`, standing boards |
+| FV6656 Bøckmans veg, metre 1690 | 189462777: `#edebe5`, `#4a4745`, lying boards; 189462756: `#e6e5e0`, `#4a4745`, lying boards |
+| FV6656 Bøckmans veg, metre 1730 | 189462757: `#8b9182`, `#6b6259`, standing boards; 1036716149: `#7c8674`, `#4a4745`, standing boards |
+| FV6656 Bøckmans veg, metre 1750 | 189457419: `#aab5c2`, `#4c4a4b`, standing boards; 189457488: `#ecebe5`, `#7b5a4a` |
+| FV6656 Bøckmans veg, metre 1831 | 189462781: `#dcd7c9`, `#6d5f56`, lying boards; 189462753: `#dcd7c9`, `#6b5c52`; 189457400: `#4b3b31`, `#35322f`, standing boards |
+| FV6656 Bøckmans veg, metre 1890 | 189457452: `#cfccd2`, `#45403f`, standing boards |
+| FV6656 Bøckmans veg, metre 1891 | 1036715868: `#e6e4dc`, `#3b3431`, lying boards; 189462740: `#dfddd5`, `#3b3431`, lying boards |
+| FV6650 Byåsveien, metre 4583 to 4815 | 23 row houses between 160674197 and 160674226: `#c2c9cc`, `#4c4541`, standing boards, white barge boards |
+
+Also from these photos:
+
+- **163743592** (the corner shop, metre 3222): glass between white posts along two thirds of the front, the shop's name over it.
+- **89233421** (the tram museum, metre 3598): the gable towards Byåsveien is brick red below the eaves.
+- **186841234** (metre 2210 on Bøckmans veg): white picket fence round the garden at the corner; roof tiles browner than before.
+- **Noise fences** are weathered grey-brown boards nearly everywhere, not orange-brown (`roadside.js`, `add-roadside.py`). Along OSM way 1329191724 the fence is timber; the road database has a short glass screen there, and its material had been given to the whole line.
+- **Red roof tiles** are browner and duller than the game's palette had them (`house-looks.js`).
+
+Less certain: 105218791 and 646058753 (seen from the side only), 181024619, 1036716450 and 189462758 (partly hidden). The town roads that are not county roads (Hallset, Dalgård, Stavset) have no such photos: colours there still come from the earlier sources in this file, or are estimates.

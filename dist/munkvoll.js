@@ -1,3 +1,4 @@
+import {measuredShell} from './measured-shell.js';
 import {createRailProfiles,placeBusStop,streetSegments,segmentIndex} from './transit-geometry.js';
 // Photo-led landmarks, original geometry only. See docs/munkvoll-references.md.
 // The canvas keeps the sign's proportions, so short text on small plates (door numbers) is not squeezed thin.
@@ -15,15 +16,18 @@ function drawDisc(T,scene,text,at,normal,r,fg,bg,ring=fg){
  q.fillStyle=fg;q.font='bold 46px sans-serif';q.textAlign='center';q.textBaseline='middle';text.split('\n').forEach((t,i,all)=>q.fillText(t,128,128+(i-(all.length-1)/2)*50,200));
  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(r*2,r*2),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,transparent:true}));m.name=text.replace('\n',' ');m.position.set(...at);m.rotation.y=Math.atan2(normal[0],normal[1]);scene.add(m);return m;}
 
-export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
+export function addMunkvoll({T,scene,data=null,building,height,bucket,quad,tri,box}){
  const id=String(building.id);if(!['89233421','89233428','89233446','186840391','186841224','186841235','186841226','186841234'].includes(id))return null;
  const p=building.p.slice(0,-1),cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length,b=bucket(cx,cz);
  const bounds=[Math.min(...p.map(v=>v[0]))-3,Math.min(...p.map(v=>v[1]))-3,Math.max(...p.map(v=>v[0]))+3,Math.max(...p.map(v=>v[1]))+3];
  const sign=(text,at,normal,w,h,fg,bg,serif)=>drawSign(T,scene,text,at,normal,w,h,fg,bg,serif);
- function frame(origin,u,w,d,h,rise,wall,roof,hipped=false){const ul=Math.hypot(...u);u=u.map(v=>v/ul);const v=[-u[1],u[0]],y=Math.max(...[origin,[origin[0]+u[0]*w,origin[1]+u[1]*w]].map(a=>height(...a)))+.12;
+ // The buildings themselves are drawn as measured (measured-shell.js); a frame with body=false only places windows, doors and signs on them. Without a measurement the frame draws the body.
+ const shell=(wall,roof,o={})=>measuredShell({T,data,building,height,bucket,tri,quad,wall,roof,line:'#'+new T.Color(wall).lerp(new T.Color(new T.Color(wall).getHSL({}).l<.12?'#ffffff':'#000000'),new T.Color(wall).getHSL({}).l<.12?.06:.16).getHexString(),...o});
+ function frame(origin,u,w,d,h,rise,wall,roof,hipped=false,body=true){const ul=Math.hypot(...u);u=u.map(v=>v/ul);const v=[-u[1],u[0]],y=Math.max(...[origin,[origin[0]+u[0]*w,origin[1]+u[1]*w]].map(a=>height(...a)))+.12;
   const at=(x,yy,z)=>[origin[0]+u[0]*x+v[0]*z,y+yy,origin[1]+u[1]*x+v[1]*z];
   const q=(a,c,d,e,col)=>quad(b,at(...a),at(...c),at(...d),at(...e),col);
   const beam=(a,c,size,col)=>{const aa=at(...a),cc=at(...c),dx=cc[0]-aa[0],dy=cc[1]-aa[1],dz=cc[2]-aa[2];if(Math.abs(dy)<.001)box(b,(aa[0]+cc[0])/2,aa[1],(aa[2]+cc[2])/2,Math.hypot(dx,dz),size,size,col,Math.atan2(-dz,dx));else{quad(b,[aa[0]-.05,aa[1],aa[2]],[aa[0]+.05,aa[1],aa[2]],[cc[0]+.05,cc[1],cc[2]],[cc[0]-.05,cc[1],cc[2]],col);}};
+  if(body){
   // The concrete foundation goes down to the ground on all four sides, following it every two metres: the gable ends had none, so buildings on a slope hung in the air (22 December 2026).
   const line='#'+new T.Color(wall).lerp(new T.Color(new T.Color(wall).getHSL({}).l<.12?'#ffffff':'#000000'),new T.Color(wall).getHSL({}).l<.12?.06:.16).getHexString();
   const footing=(x0,z0,x1,z1)=>{const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/2)),g=k=>{const a=at(x0+(x1-x0)*k/n,0,z0+(z1-z0)*k/n);return [a,[a[0],Math.min(a[1],height(a[0],a[2])-.25),a[2]]];};for(let k=0;k<n;k++){const [a,af]=g(k),[c,cf]=g(k+1);quad(b,af,cf,c,a,'#a1a59d');}};
@@ -38,11 +42,12 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   if(hipped){tri(b,at(-.2,h,-.22),at(-.2,h,d+.22),at(inset,h+rise,d/2),roof);tri(b,at(w+.2,h,-.22),at(w+.2,h,d+.22),at(w-inset,h+rise,d/2),roof);}
   for(let x=.6;x<w-.4;x+=.7){if(hipped&&(x<inset||x>w-inset))continue;for(const z of [0,d])beam([x,h+.02,z],[x,h+rise+.02,d/2],.04,'#657078');}
   for(const z of [0,d])beam([0,h,z],[w,h,z],.14,roof);
+  }
   const panel=(x,yy,z,ww,hh,col,side='long')=>side==='long'?q([x-ww/2,yy,z],[x+ww/2,yy,z],[x+ww/2,yy+hh,z],[x-ww/2,yy+hh,z],col):q([x,yy,z-ww/2],[x,yy,z+ww/2],[x,yy+hh,z+ww/2],[x,yy+hh,z-ww/2],col);
   // Signs face out of the wall they hang on (near or far long side, near or far end), so the text reads the right way round.
   const out=(x,z,side)=>side==='long'?(z<d/2?[-v[0],-v[1]]:v):(x<w/2?[-u[0],-u[1]]:u);
   // White barge boards along both gable rakes, just proud of the gable wall.
-  const fascia=col=>{if(hipped)return;for(const [x,o] of [[0,-.07],[w,.07]])for(const z of [-.22,d+.22])q([x+o,h-.1,z],[x+o,h+rise-.1,d/2],[x+o,h+rise+.16,d/2],[x+o,h+.16,z],col);};
+  const fascia=col=>{if(hipped||!body)return;for(const [x,o] of [[0,-.07],[w,.07]])for(const z of [-.22,d+.22])q([x+o,h-.1,z],[x+o,h+rise-.1,d/2],[x+o,h+rise+.16,d/2],[x+o,h+.16,z],col);};
   return {at,q,beam,panel,fascia,u,v,w,d,h,y,sign:(t,x,yy,z,ww,hh,side='long',fg,bg,serif)=>sign(t,at(x,yy,z),out(x,z,side),ww,hh,fg,bg,serif),disc:(t,x,yy,z,r,side,fg,bg,ring)=>drawDisc(T,scene,t,at(x,yy,z),out(x,z,side),r,fg,bg,ring)};
  }
  if(id==='186841224'||id==='186841235'){
@@ -54,17 +59,17 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   return {bounds};
  }
  if(id==='186840391'){
-  const f=frame([1614.94,197.43],[.966,-.259],10.55,8.2,2.6,1.7,'#eae5cf','#9d493f');
+  const m=shell('#eae5cf','#9d493f',{trim:'#b65b4f',seam:.7}),f=frame([1614.94,197.43],[.966,-.259],10.55,8.2,2.6,1.7,'#eae5cf','#9d493f',false,!m);
   // Western gable faces the forecourt and tracks, matching exterior photograph.
   for(const z of [1.65,6.45]){f.panel(-.04,.65,z,2.45,1.45,'#9a4941','end');f.panel(-.06,.77,z,2.23,1.22,'#597582','end');}
   f.panel(-.04,.05,4.1,1.25,2.25,'#a64b43','end');f.panel(-.06,.15,4.1,1.04,2.00,'#486675','end');
   f.sign('PIZZABAKEREN',-.08,3.05,4.1,3.2,.65,'end','#f7c14b','#753622');
-  for(const z of [0,8.2]){f.beam([-.24,2.62,z],[ -.24,4.32,4.1],.18,'#b65b4f');for(const x of [0,10.55]){const a=f.at(x,1.3,z);box(b,...a,.14,2.6,.14,'#9d493f');}}
+  for(const z of [0,8.2]){if(!m)f.beam([-.24,2.62,z],[ -.24,4.32,4.1],.18,'#b65b4f');for(const x of [0,10.55]){const a=f.at(x,1.3,z);box(b,...a,.14,2.6,.14,'#9d493f');}}
   for(const z of [1.6,6.5]){const a=f.at(-.9,.47,z);box(b,...a,.48,.14,2.3,'#8e4437');}
  }else if(id==='89233446'){
   // Grey-green vertical boards, dark tiled roofs and white barge boards (Statens vegvesen road images, July 2025).
-  const wall='#8e9382',roof='#3d3733';
-  const main=frame([1595.13,150.41],[.99,-.141],19.8,8.25,6.5,2.25,wall,roof);main.fascia('#ecebe4');
+  const wall='#8e9382',roof='#3d3733',m=shell(wall,roof);
+  const main=frame([1595.13,150.41],[.99,-.141],19.8,8.25,6.5,2.25,wall,roof,false,!m);main.fascia('#ecebe4');
   for(const z of [-.045,8.30])for(const x of [2.7,7.3,12,16.8]){main.panel(x,3.85,z,1.5,1.35,'#efeee2');main.panel(x,3.95,z+(z<0?-.015:.015),1.32,1.15,'#68818a');}
   // Sunny Beach Solstudio: the big sign on the west gable faces the junction; a second sign and the door face Bøckmans veg.
   for(const z of [1.5,4.12,6.75])for(const yy of [.9,3.85]){main.panel(-.045,yy,z,1.2,1.3,'#efeee2','end');main.panel(-.06,yy+.1,z,1.02,1.1,'#68818a','end');}
@@ -78,19 +83,19 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   main.panel(18.3,.35,-.05,1.1,2.2,'#e5e4dc');main.panel(18.3,.45,-.07,.92,2.0,'#c9cbc4');main.sign([['Byåsen','#222',1],['Fotklinikk','#222',1]],19.2,2.3,-.09,.75,.45,'long',undefined,'#f4f4ef');
   for(const x of [3.2,6.2,14.3,16.3]){main.panel(x,.9,-.045,1.2,1.3,'#efeee2');main.panel(x,1.0,-.06,1.02,1.1,x===14.3?'#f3f1e8':'#68818a');}
   for(const x of [11.9,18.3]){const a=main.at(x,.18,-.75);box(b,...a,1.4,.36,1.3,'#6d716a',Math.atan2(-main.u[1],main.u[0]));}
-  const wing=frame([1590.04,162.09],[.99,-.141],15.5,15.1,3.0,2.7,wall,roof);wing.fascia('#ecebe4');
+  const wing=frame([1590.04,162.09],[.99,-.141],15.5,15.1,3.0,2.7,wall,roof,false,!m);wing.fascia('#ecebe4');
   // Low south-facing gable dining wing; green awning above broad shop window.
   wing.panel(-.06,.7,7.55,10.0,1.65,'#f0eee3','end');wing.panel(-.08,.85,7.55,9.7,1.33,'#526d78','end');
   for(let z=3;z<12.2;z+=2)wing.panel(-.10,.78,z,.08,1.55,'#e2e5db','end');
   wing.q([-.1,2.5,2.3],[-.1,2.5,12.8],[-1.3,2.23,12.8],[-1.3,2.23,2.3],'#216b4b');
   wing.sign('palermo',-.11,3.95,7.55,9.7,1.25,'end','#232828',wall,true);
-  const porch=frame([1607.31,172.85],[.99,-.141],11,4.5,2.8,1.0,wall,roof);
+  const porch=frame([1607.31,172.85],[.99,-.141],11,4.5,2.8,1.0,wall,roof,false,!m);
   for(const x of [2,4]){porch.panel(x,.8,4.54,1,1.5,'#ebece3');porch.panel(x,.9,4.56,.8,1.3,'#506870');}
   porch.panel(7.5,.1,4.55,1.4,2.3,'#ecebe1');porch.panel(7.5,.2,4.58,1.2,2.1,'#3c555d');porch.sign('palermo',7.3,3.62,4.6,4.2,.72,'long','#232828','#e3e3d8',true);
   porch.q([6,.05,8],[9,.05,8],[9,.6,4.5],[6,.6,4.5],'#9daba9');
  }else if(id==='186841226'){
   // Sabrura sushi: dark green boards, red-brown tiled gable roof, white frames; the badge gable faces the side road.
-  const f=frame([1540.9,111.3],[14.2,-3.8],14.7,9.6,3.0,2.6,'#27352b','#74443a');f.fascia('#e9e8df');
+  const m=shell('#27352b','#7d5243',{trim:'#e9e8df'}),f=frame([1540.9,111.3],[14.2,-3.8],14.7,9.6,3.0,2.6,'#27352b','#7d5243',false,!m);f.fascia('#e9e8df');
   for(const z of [2.2,7.4]){f.panel(14.745,.8,z,1.5,1.3,'#ecebe3','end');f.panel(14.76,.9,z,1.3,1.1,'#3f5157','end');}
   f.panel(14.745,.05,4.8,1.25,2.25,'#ecebe3','end');f.panel(14.76,.12,4.8,1.05,2.1,'#51646a','end');
   f.disc('SABRURA',14.8,4.0,4.8,.62,'end','#f1efe6','#1d2320');f.sign('TAKEAWAY',14.8,3.22,4.8,1.6,.32,'end','#f1efe6','#27352b');
@@ -98,7 +103,7 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   box(b,...f.at(4,5.3,4.8),.55,1.4,.55,'#8a4a3a');
  }else if(id==='186841234'){
   // White two-storey corner house; Lille Szechuan's name is painted on the east gable facing the junction.
-  const f=frame([1547.2,128.8],[9.7,-2.5],10.0,7.1,5.3,2.4,'#f1f0ea','#77412f');f.fascia('#f6f5f0');
+  const f=frame([1547.2,128.8],[9.7,-2.5],10.0,7.1,5.3,2.4,'#f1f0ea','#80543f',false,!shell('#f1f0ea','#80543f',{trim:'#f6f5f0'}));f.fascia('#f6f5f0');
   f.sign([['LILLE','#c0282d',1.25],['SZECHUAN','#c0282d',.7],['BYÅSEN','#1f2224',.9],['TAKE AWAY · CATERING','#6d6f70',.42]],10.07,3.05,3.55,3.3,2.05,'end',undefined,null);
   for(const x of [2,5,8])for(const yy of [.9,3.55]){f.panel(x,yy,7.145,1.05,1.2,'#ffffff');f.panel(x,yy+.1,7.16,.85,1.0,'#546a71');}
   for(const z of [1.8,5.3]){f.panel(10.045,.9,z,1.05,1.2,'#ffffff','end');f.panel(10.06,1.0,z,.85,1.0,'#546a71','end');}
@@ -107,16 +112,18 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   f.q([1.3,2.8,8.6],[5.1,2.8,8.6],[5.1,3.8,8.6],[1.3,3.8,8.6],'#8f877a');for(const x of [1.3,5.1])f.q([x,2.8,7.15],[x,2.8,8.6],[x,3.8,8.6],[x,3.8,7.15],'#8f877a');
   for(const x of [1.4,5])box(b,...f.at(x,1.36,8.5),.14,2.72,.14,'#9a9285');
  }else if(id==='89233421'){
-  const f=frame([1517.64,176.81],[.974,-.226],49,14.05,4.3,2.4,'#353e40','#afb7b9');
+  const m=shell('#353e40','#afb7b9',{trim:'#aab2b4',seam:1.4}),f=frame([1517.64,176.81],[.974,-.226],49,14.05,4.3,2.4,'#353e40','#afb7b9',false,!m);
   for(let x=3;x<45;x+=4.5){f.panel(x,.05,14.09,3.8,3.95,'#d6ddda');f.panel(x,.25,14.12,3.52,3.5,'#536d76');for(const xx of [x-.87,x,x+.87])f.panel(xx,.15,14.14,.065,3.72,'#c5cecb');for(const yy of [1.15,2.55])f.panel(x,yy,14.16,3.62,.075,'#c5cecb');}
   f.sign('SPORVEISMUSEET',38,3.5,14.20,10.2,.73);
+  // The end towards Byåsveien is brick red up to the eaves (road photo m03598).
+  if(m)for(const {a,c,edge,part} of m.walls)if(edge===3){const l=Math.hypot(c[0]-a[0],c[1]-a[1]),nx=(c[1]-a[1])/l,nz=-(c[0]-a[0])/l,s=Math.sign(nx*(a[0]-1540)+nz*(a[1]-183))*.09,P=(v,yy)=>[v[0]+nx*s,yy,v[1]+nz*s];quad(m.b,P(a,m.y-.3),P(c,m.y-.3),P(c,m.y+part.h),P(a,m.y+part.h),'#8a4536');}
   // Projecting entrance pavilion at the Selsbakkvegen end.
-  const entry=frame([1557.37,182.05],[.974,-.226],10,12.9,4.0,2.8,'#353e40','#a6afb0');entry.sign('SPORVEISMUSEET',5,2.8,12.96,6.5,.6);entry.panel(5,.1,12.95,1.6,2.4,'#222e30');
+  const entry=frame([1557.37,182.05],[.974,-.226],10,12.9,4.0,2.8,'#353e40','#a6afb0',false,!m);entry.sign('SPORVEISMUSEET',5,2.8,12.96,6.5,.6);entry.panel(5,.1,12.95,1.6,2.4,'#222e30');
   for(const x of [7,21,35]){const a=f.at(x,.45,15.4);box(b,...a,2,.13,.5,'#979e97');}
  }else{
-  const f=frame([1472.28,207.5],[.965,-.263],45,13,4.2,3.1,'#303a3e','#b4b9b9');
+  const m=shell('#303a3e','#b4b9b9',{trim:'#eeeee7',seam:1.4}),f=frame([1472.28,207.5],[.965,-.263],45,13,4.2,3.1,'#303a3e','#b4b9b9',false,!m);
   for(let i=0;i<3;i++){const z=2.25+i*4.2;f.panel(45.04,.04,z,3.95,4.0,'#252c2e','end');f.panel(45.06,.12,z,3.68,3.84,'#9c403a','end');for(let yy=.3;yy<3.9;yy+=.2)f.panel(45.08,yy,z,3.64,.026,'#bc6157','end');f.sign(String(11+i),45.10,4.57,z,.55,.4,'end');}
-  f.beam([45.13,4.2,0],[45.13,7.3,6.5],.23,'#eeeee7');f.beam([45.13,4.2,13],[45.13,7.3,6.5],.23,'#eeeee7');
+  if(!m){f.beam([45.13,4.2,0],[45.13,7.3,6.5],.23,'#eeeee7');f.beam([45.13,4.2,13],[45.13,7.3,6.5],.23,'#eeeee7');}
  }
  return {bounds};
 }
@@ -230,20 +237,26 @@ export function addVintageTram({T,scene,bucket,quad,box,centre,dir,base}){
 // (dist/junction-observations.js): Byåsen skole's name and red stair screens, and the Boreal workshop's door and sign.
 // A wall of a mapped footprint, found by a point near its middle, on the base and height the generic builder used.
 export function createFacades({data,wallBase,bucket,quad}){
- return function wall(id,near){const building=data.buildings.find(x=>String(x.id)===id),base=wallBase.get(id);if(!building||!base)return null;const p=building.p.slice(0,-1),{y,h}=base;
+ return function wall(id,near){const building=data.buildings.find(x=>String(x.id)===id),base=wallBase.get(id);if(!building||!base)return null;const p=building.p.slice(0,-1),{y}=base;
   let best=null;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<2)continue;const d=Math.hypot((a[0]+c[0])/2-near[0],(a[1]+c[1])/2-near[1]);if(!best||d<best.d)best={a,c,len,d};}
   const {a,c,len}=best,dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;
   let nx=-dz,nz=dx;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(insidePolygon(p,mx+nx*.4,mz+nz*.4)){nx=-nx;nz=-nz;}
+  const h=base.topAt?Math.min(...[.1,.5,.9].map(f=>base.topAt(a[0]+(c[0]-a[0])*f-nx*.3,a[1]+(c[1]-a[1])*f-nz*.3))):base.h; // the height of this wall, where the building is measured in parts
   const at=(d,yy,o)=>[a[0]+dx*d+nx*o,y+yy,a[1]+dz*d+nz*o];
   return {len,y,h,at,normal:[nx,nz],angle:Math.atan2(-dz,dx),b:bucket(mx,mz),panel:(d,yy,w,h,col,o)=>quad(bucket(mx,mz),at(d-w/2,yy,o),at(d+w/2,yy,o),at(d+w/2,yy+h,o),at(d-w/2,yy+h,o),col)};};
 }
-export function addMunkvollDetails({T,scene,data,wallBase,bucket,quad,box}){
+export function addMunkvollDetails({T,scene,data,wallBase,height=null,bucket,quad,box}){
  const wall=createFacades({data,wallBase,bucket,quad});
  // Byåsen skole: silver name and coat of arms high on the south wall, red corrugated screens at the west stair tower.
  const south=wall('89233532',[1692.9,100.3]);
  if(south){const top=south.h-.62;drawSign(T,scene,'BYÅSEN SKOLE',south.at(5.2,top,.14),south.normal,3.9,.46,'#e3e6e5',null);south.panel(2.75,top-.27,.34,.46,'#f1f2ee',.12);south.panel(2.75,top-.23,.26,.3,'#3d6fb3',.13);}
  const tower=wall('89233532',[1677.4,94.5]);
  if(tower)for(const d of [2.1,6.9]){const hh=tower.h-.2,[x,yy,z]=tower.at(d,.3+hh/2,.95);box(tower.b,x,yy,z,2.4,hh,.08,'#a3281f',tower.angle);for(let k=-1.1;k<=1.1;k+=.2)tower.panel(d+k,.35,.05,hh-.1,'#861f19',1.0);}
+ // The corner shop on Byåsveien (road photo m03222): glass between white posts along two thirds of the front, the name over it.
+ const shop=wall('163743592',[1476,-191]);
+ if(shop){const n=4,from=6.7,w=2.3,foot=Math.max(-2.2,Math.min(0,...[0,1,2,3,4].map(k=>{const [x,,z]=shop.at(from+k*w,0,.3);return (height?height(x,z):shop.y)-shop.y;})))+.12,tall=Math.min(2.7,2.7-foot); // the glass goes down to the forecourt, over the plinth
+  shop.panel(from+n*w/2,foot-.3,n*w,3.1-foot,'#f1f0ec',.2);for(let k=0;k<n;k++){shop.panel(from+w*(k+.5),foot+.1,w-.22,tall,'#4d6a73',.22);shop.panel(from+w*(k+.5),foot+.1,w-.22,.45,'#e9e8e2',.23);shop.panel(from+w*(k+.5),foot+.1+tall*.68,w-.22,.07,'#e9e8e2',.23);}
+  drawSign(T,scene,[['7-ELEVEN','#1f7a4d',1]],shop.at(from+n*w/2,3.35,.24),shop.normal,4.6,.8,undefined,'#f1f0ec');}
  // Boreal Bane's workshop: concrete pilasters, tall dark door and the dark sign board above it, on the east wall.
  const door=wall('89233524',[1559.5,245]);
  if(door){const m=door.len/2;for(const k of [-1,1]){const [x,yy,z]=door.at(m+k*3.85,(door.h+.3)/2,.3);box(door.b,x,yy,z,1.1,door.h+.3,.6,'#b3b0a6',door.angle);}

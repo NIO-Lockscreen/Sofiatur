@@ -187,7 +187,7 @@ n_osm=len(barriers)
 # same OSM line (within 3.5 m) it is the same thing: the OSM line stays and, unless OSM gives a height, takes NVDB's height, material and colour; only
 # the stretches of the NVDB object that OSM has no line for are added.
 NV=json.loads(NVDB_FILE.read_text())['types'] if NVDB_FILE.exists() else {}
-COLOURS={'rød':'#9a3f33','blå':'#3d5f8f','brun':'#6f4f38','ubehandlet':'#a88a62','kvit':'#e8e6de','hvit':'#e8e6de','grønn':'#4f7a52','grå':'#8f9594','svart':'#3a3c3d'}
+COLOURS={'rød':'#9a3f33','blå':'#3d5f8f','brun':'#6b5a49','ubehandlet':'#9c917c','kvit':'#e8e6de','hvit':'#e8e6de','grønn':'#4f7a52','grå':'#8f9594','svart':'#3a3c3d'}
 def colour_of(s):
  s=(s or '').lower()
  for k,v in COLOURS.items():
@@ -432,6 +432,11 @@ for rid,t,rel in RELS:
   for ring in rings_of(rel)['outer']:
    if any(in_region(*q) for q in ring):add_parking(ring,t,'r'+rid)
 
+# Seen in the road authority's photos of 14 July 2025 (docs/building-references.md): a timber fence where a short glass screen in NVDB had given its material to the
+# whole OSM line, and the white picket fence round the corner garden at the Munkvoll lights, which neither source has.
+for b in barriers:
+ if b['o'].startswith('w1329191724+'):b['t']='timber';b['h']=2.0
+barriers.append({'k':'fence','t':'picket','p':[[1549.5,143.9],[1559.5,141.3],[1561.2,137.5],[1560.2,131.5]],'h':1.0,'c':'#f1efe8','o':'svv:FV06656-m02210'})
 D['roadside']={'barriers':barriers,'ways':ways_out,'trees':trees,'forest':forest,'scrub':scrub,'shrubs':shrubs,'ar5':ar5,'furniture':furn,'power_lines':lines,'parking':parking,
  'source':'OpenStreetMap (ODbL), byasen.osm; Statens vegvesen NVDB (NLOD 2.0), nvdb-roadside.json; NIBIO AR5 (NLOD / CC BY 4.0), ar5-skog.json; see docs/roadside.md'}
 M.write_text(json.dumps(D,ensure_ascii=False,separators=(',',':')))

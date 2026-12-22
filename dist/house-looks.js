@@ -33,7 +33,7 @@ export const BLOCK_WALLS=[['#e9e3d3',5],['#d9cfb8',4],['#c9bfa6',3],['#e4e0d8',4
 export const TERRACE_WALLS=[['#7b5a43',4],['#634633',3],['#e9e5d6',3],['#d8b75c',3],['#9a3f30',3],['#b8bcb9',3],['#5d6366',2],['#d9c7a1',2],['#7e8b6a',1],['#4a3428',2]];
 export const PUBLIC_WALLS=[['#d9d6cb',4],['#bfc4bd',3],['#e9e5d6',3],['#b9a58a',2],['#a59a8a',2],['#8f979a',2],['#c2a06a',1]];
 // Roofs: black and grey concrete tile or sheet, red and brown tile.
-export const ROOFS=[['#373b3d',22],['#2f3335',14],['#444a4c',10],['#66696a',10],['#7a7f80',6],['#7f3b2c',9],['#8a4431',6],['#6f3427',4],['#5b4538',5],['#6a5242',3],['#4f5e52',.4]];
+export const ROOFS=[['#373b3d',22],['#2f3335',14],['#444a4c',10],['#66696a',10],['#7a7f80',6],['#7d4636',9],['#865040',6],['#6c4033',4],['#5b4538',5],['#6a5242',3],['#4f5e52',.4]];
 export const FLAT_ROOFS=[['#4a4e50',5],['#5b5f60',3],['#72767a',2],['#6d7d5e',.4]];
 export const DOORS=[['#8e2b27',3],['#2f4a3f',2],['#2d3f5a',2],['#3c2f2a',3],['#2d2f31',3],['#e9e7df',3],['#c9a13c',1],['#6d7276',2],['#7a4a2c',2]];
 // Garage doors: nearly always white or light, else brown timber or grey sheet (they took the front doors' colours: navy, bottle green and black on a pair of doors).
@@ -84,7 +84,7 @@ export function lookFor({id,t,style,kind,area,neighbour=null,normalise=normHex})
  else panel=panelRoll<(timber?.93:.58)?(dirRoll<(kind==='terrace'?.6:.5)?'h':'v'):'none';
  // Trim: white on most; dark on some dark houses; cream on cream houses.
  let trim=normalise(style.trim)||(neighbour&&neighbour.trim)||(w<.3&&trimRoll<.35?'#dcdad2':w>.8&&trimRoll<.25?'#cfcdc4':trimRoll<.07?'#3a3e40':'#f3f1e9');
- const metal=!ownRoof?!(roof==='#7f3b2c'||roof==='#8a4431'||roof==='#6f3427'||roof==='#5b4538'||roof==='#6a5242'||roof==='#9a4a34')&&tileRoll<.42:false;
+ const metal=!ownRoof?!(roof==='#7d4636'||roof==='#865040'||roof==='#6c4033'||roof==='#5b4538'||roof==='#6a5242'||roof==='#9a4a34')&&tileRoll<.42:false;
  return {wall,roof,flat,panel,trim,door:normalise(style.door)||(kind==='garage'?pick(rng(seedOf(id)^0x2f6e2b1),GARAGE_DOORS):doorPick),plinth,metal,
   frame:normalise(style.frames)||normalise(style.frame)||trim,glass:normalise(style.glass)||null};
 }

@@ -113,7 +113,7 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
     Q(b,[a.x,a.y-.3,a.z],[d.x,d.y-.3,d.z],[d.x,d.y+h,d.z],[a.x,a.y+h,a.z],'#'+new T.Color(c).multiplyScalar(1+.06*(hash(a.x,a.z,6)-.5)).getHexString());
     Q(b,[a.x-tz*hw,a.y+h+.01,a.z+tx*hw],[d.x-tz*hw,d.y+h+.01,d.z+tx*hw],[d.x+tz*hw,d.y+h+.01,d.z-tx*hw],[a.x+tz*hw,a.y+h+.01,a.z-tx*hw],cap);}
   }else if(k==='noise'){
-   const c=colour||(t==='glass'?'#b9d6dc':t==='concrete'?'#b3b2aa':t==='metal'?'#8a9290':'#a58659'),ps=samples(line,2.5),cap=t==='timber'?'#5e4632':'#8a8d8a';
+   const c=colour||(t==='glass'?'#b9d6dc':t==='concrete'?'#b3b2aa':t==='metal'?'#8a9290':'#978c77'),ps=samples(line,2.5),cap=t==='timber'?'#6f6552':'#8a8d8a';
    for(let i=0;i<ps.length-1;i++){const a=ps[i],d=ps[i+1],b=bucket(a.x,a.z),[tx,tz]=unit(d.x-a.x,d.z-a.z),hw=.08,v=1+.07*(hash(a.x,a.z,7)-.5);
     Q(b,[a.x,a.y-.15,a.z],[d.x,d.y-.15,d.z],[d.x,d.y+h,d.z],[a.x,a.y+h,a.z],'#'+new T.Color(c).multiplyScalar(v).getHexString());
     // the joints between the boards of a timber fence, both sides, and a post at each length (22 December 2026: it was a plain slab)
