@@ -194,6 +194,7 @@ def record(r,b):
  if 'none' in r or 'tree' not in r:return None
  ls=L(r['tree'])
  if r['e']>.45 or max(l['R'] for l in ls)<1.6:return None
+ if sum(l['A'] for l in ls)<40 and r['e']>.19 and max(l['R'] for l in ls)>4.5:return None # a shed under a tree: tall for its size and rough, where a roof is smooth
  big=max(ls,key=lambda l:l['A'])
  def enc(t):
   if 'a' in t:return [t['ax'],round(t['k']*100),t['c'],enc(t['a']),enc(t['b'])]

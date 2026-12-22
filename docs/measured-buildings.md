@@ -25,15 +25,15 @@ The result is `data.measured` in `dist/map.json`; `dist/measured.js` describes t
 | | |
 | --- | --- |
 | Buildings on the map | 5658 |
-| Built from the survey | 5096 (1549 of them in two or more parts, 7479 parts in all) |
-| Roof shapes, by part | 4781 gable, 1207 flat, 1122 single slope, 369 hip |
+| Built from the survey | 5071 (1543 of them in two or more parts, 7448 parts in all) |
+| Roof shapes, by part | 4771 gable, 1201 flat, 1108 single slope, 368 hip |
 | Chimneys found | 2377 |
 | Difference between fitted roof and survey (all fits) | median 0.04 m, 75 % under 0.09 m, 90 % under 0.19 m |
 | Not there when the survey was flown | 118: older look kept |
-| Fit not good enough, or nothing above the ground | 438 (6 more have a part too thin to build): older look kept |
-| Agreement with OpenStreetMap's own `roof:shape` | 155 of 163 single-part gable and hip roofs |
+| Fit not good enough, or nothing above the ground | 463 (6 more have a part too thin to build): older look kept |
+| Agreement with OpenStreetMap's own `roof:shape` | 155 of 161 single-part gable and hip roofs |
 
-A low part that starts at the ground and only slopes down from there is a bank or a stepped terrace, not a roof: it becomes a flat terrace at the middle height.
+A small building (under 40 m²) that comes out tall and rough is a shed under a tree, and keeps the older look. A low part that starts at the ground and only slopes down from there is a bank or a stepped terrace, not a roof: it becomes a flat terrace at the middle height.
 
 ## What it does not tell
 

@@ -209,7 +209,9 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   }
   for(const w of walls)fill(w);
   for(let i=0;i<walls.length;i++){const A=fills[i],C=fills[(i+1)%walls.length];if(!A||!C)continue;const a=A.at(-1),c=C[0];if(!a||!c)continue;
-   const P=walls[i].sokkel.at(-1).P,corner=[P[0],padY,P[2]],col=v=>soil(v[0],v[2]);ftri(b,corner,a.outer,c.outer,col(corner),soil(a.outer[0],a.outer[2],.9),soil(c.outer[0],c.outer[2],.9));
+   const P=walls[i].sokkel.at(-1).P,corner=[P[0],padY,P[2]],col=v=>soil(v[0],v[2]),dim=v=>soil(v[0],v[2],.9);
+   // the shelf goes on round the corner and the bank from its edge; one triangle straight from the corner left an open slit on both sides (22 December 2026)
+   ftri(b,corner,c.shelf,a.shelf,col(corner),col(c.shelf),col(a.shelf));ftri(b,a.shelf,c.shelf,c.outer,col(a.shelf),col(c.shelf),dim(c.outer));ftri(b,a.shelf,c.outer,a.outer,col(a.shelf),dim(c.outer),dim(a.outer));
    if(a.wall||c.wall)ftri(b,a.foot,c.foot,c.outer,stone(a.foot[0],a.foot[2],.8),stone(c.foot[0],c.foot[2],.8),stone(c.outer[0],c.outer[2],.95)),ftri(b,a.foot,c.outer,a.outer,stone(a.foot[0],a.foot[2],.8),stone(c.outer[0],c.outer[2],.95),stone(a.outer[0],a.outer[2],.95));}
   mark('sokkel fill');
 
