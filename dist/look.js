@@ -10,14 +10,16 @@ export const SKY={horizon:'#c8dde9',low:'#9fc6ee',mid:'#74a9e5',zenith:'#558fd4'
 export const FOG={colour:SKY.horizon,near:110,far:560}; // the fog is the colour of the sky at the horizon, so the far ground melts into it
 // The sun stands in the west-south-west, 33 degrees up (afternoon light, long soft shadows); the sky light is blue above
 // and warm olive from the ground, so shadows come out cool and lit grass warm.
-// 22 December 2026: Khronos' neutral tone curve instead of ACES, which had greyed the sky, the grass and the white houses and crushed the dark ones to black. It keeps the
-// colours written in this file, so the lights are a little stronger, and a weak cool light from the east (FILL, no shadow) gives the walls on the shaded side some shape.
-export const SUN={azimuth:238,elevation:37,colour:'#ffdcae',intensity:3.5,distance:230};
+// 22 December 2026: no ACES, which had greyed the sky, the grass and the white houses, but a curve that leaves a colour as it is and only rounds off the brightest
+// (toneCurve). Khronos' neutral curve does that too, but it also takes away a fixed amount of light for the gloss it expects on everything: on matt paint that turned brown timber
+// orange and charcoal black. A house painted falu red (#9a3f30) is seen as #a9432e in the sun. The sun is warm, but white houses are white in it. A weak cool light from the
+// east (FILL, no shadow) gives the walls on the shaded side some shape.
+export const SUN={azimuth:238,elevation:37,colour:'#ffe6c4',intensity:3.3,distance:230};
 export const HEMI={sky:'#b0c9ea',ground:'#869160',intensity:2.5};
 export const FILL={azimuth:62,elevation:26,colour:'#cfe0ff',intensity:.55};
 // The shadow box (2 October 2026: 124 m, 30 m ahead of the car, was 108 m and 18 m) reaches about 90 m ahead, near where the fog begins, so shadows no longer
 // appear just in front of the car; a shadow-map texel is 6 cm.
-export const RENDER={exposure:1.28,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
+export const RENDER={exposure:1.16,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
 // Ground, in sRGB hex. The ground is painted per vertex from these, by land cover, slope and a little noise.
 export const GROUND={lawn:['#80a857','#8fb05e','#77a052'],meadow:['#a2a95d','#b1b064','#97a259'],forest:['#476b44','#3e5e3c','#58703f'],rock:'#8d8b7b',earth:'#9b8d6c',sand:'#a9a684',reed:'#7a8f55'};
 // Roads, kerbs and paths. Asphalt a touch darker and bluer than before, the kerb band a clean light concrete grey.
@@ -47,9 +49,14 @@ function fillRings(rings,layer,value,nx,nz,step,x0,z0){
 }
 
 // ---------------------------------------------------------------- renderer, lights, fog
+// The tone curve, on linear colour after the exposure: nothing below ROUND; above it the brightest channel eases towards 1, the others with it, and fades a little to white.
+export const ROUND=.76;
+export function toneCurve(c){const p=Math.max(...c);if(p<ROUND)return c.slice();const d=1-ROUND,n=1-d*d/(p+d-ROUND),g=1-1/(.15*(p-n)+1);return c.map(v=>v*n/p*(1-g)+n*g);}
+const TONE_GLSL=`vec3 CustomToneMapping(vec3 color){color*=toneMappingExposure;float p=max(color.r,max(color.g,color.b));if(p<${ROUND})return color;
+ float d=1.-${ROUND},n=1.-d*d/(p+d-${ROUND});return mix(color*n/p,vec3(n),1.-1./(.15*(p-n)+1.));}`;
 export function configureRenderer(T,renderer){
  renderer.setPixelRatio(Math.min(devicePixelRatio,RENDER.maxPixelRatio));
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=RENDER.exposure;
+ renderer.outputColorSpace=T.SRGBColorSpace;const S=T.ShaderChunk;if(S)S.tonemapping_pars_fragment=S.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',TONE_GLSL);renderer.toneMapping=T.CustomToneMapping;renderer.toneMappingExposure=RENDER.exposure;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 }
 // Sun and sky light. follow() moves the shadow box with the car, a little ahead of it, in whole shadow-map texels so the shadow

@@ -112,7 +112,8 @@ const chainAt=(c,s)=>{let lo=0,hi=c.s.length-1;s=Math.max(0,Math.min(c.len,s));w
  for(const q of quads)for(const [u,v] of [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]]){const P=k=>q[0][k]*(1-u)*(1-v)+q[1][k]*u*(1-v)+q[2][k]*u*v+q[3][k]*(1-u)*v,x=P(0),z=P(2);if(x>end[0]||z>end[1])continue;above.push(P(1)-visible(x,z));}
  globalThis.document=globalDocument;
  const hidden=above.filter(v=>v<.05).length/above.length,proud=above.filter(v=>v>.5).length/above.length,med=pct(above,.5);
- assert.ok(quads.length>5000&&hidden<=.01&&proud<=.01&&med>.15&&med<.3,`paths lie on the visible ground (${(hidden*100).toFixed(2)} % hidden, ${(proud*100).toFixed(2)} % stand out, median ${med.toFixed(3)} m above it)`);
+ // since 22 December 2026 a path is level from side to side (path-bed.js, verify-paths.mjs), so on a slope its downhill edge stands out, over a grass bank
+ assert.ok(quads.length>3000&&hidden<=.003&&proud<=.2&&med>.1&&med<.3,`paths lie on the visible ground (${(hidden*100).toFixed(2)} % hidden, ${(proud*100).toFixed(2)} % stand out, median ${med.toFixed(3)} m above it)`);
  console.log(`Paths: ${quads.length} path pieces, ${above.length} samples: ${(hidden*100).toFixed(2)} % under the visible ground, ${(proud*100).toFixed(2)} % more than 0.5 m over it, median ${med.toFixed(3)} m above it (the lift): OK`);}
 
 // 12. No verge strip lies above a carriageway: sampled inside every strip, the drawn road below is not more than 5 cm under the strip (a bridge deck over it does not count).

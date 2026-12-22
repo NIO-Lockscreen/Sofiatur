@@ -24,8 +24,14 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
   const at=(x,yy,z)=>[origin[0]+u[0]*x+v[0]*z,y+yy,origin[1]+u[1]*x+v[1]*z];
   const q=(a,c,d,e,col)=>quad(b,at(...a),at(...c),at(...d),at(...e),col);
   const beam=(a,c,size,col)=>{const aa=at(...a),cc=at(...c),dx=cc[0]-aa[0],dy=cc[1]-aa[1],dz=cc[2]-aa[2];if(Math.abs(dy)<.001)box(b,(aa[0]+cc[0])/2,aa[1],(aa[2]+cc[2])/2,Math.hypot(dx,dz),size,size,col,Math.atan2(-dz,dx));else{quad(b,[aa[0]-.05,aa[1],aa[2]],[aa[0]+.05,aa[1],aa[2]],[cc[0]+.05,cc[1],cc[2]],[cc[0]-.05,cc[1],cc[2]],col);}};
-  for(const z of [0,d]){const a=at(0,0,z),c=at(w,0,z);quad(b,[a[0],height(a[0],a[2])-.2,a[2]],[c[0],height(c[0],c[2])-.2,c[2]],c,a,'#a1a59d');q([0,0,z],[w,0,z],[w,h,z],[0,h,z],wall);for(let x=.22;x<w;x+=.28)q([x,0,z+(z?1:-1)*.025],[x+.025,0,z+(z?1:-1)*.025],[x+.025,h,z+(z?1:-1)*.025],[x,h,z+(z?1:-1)*.025],'#'+new T.Color(wall).multiplyScalar(.84).getHexString());}
-  for(const x of [0,w]){q([x,0,0],[x,0,d],[x,h,d],[x,h,0],wall);if(!hipped)tri(b,at(x,h,0),at(x,h,d),at(x,h+rise,d/2),wall);}
+  // The concrete foundation goes down to the ground on all four sides, following it every two metres: the gable ends had none, so buildings on a slope hung in the air (22 December 2026).
+  const line='#'+new T.Color(wall).lerp(new T.Color(new T.Color(wall).getHSL({}).l<.12?'#ffffff':'#000000'),new T.Color(wall).getHSL({}).l<.12?.06:.16).getHexString();
+  const footing=(x0,z0,x1,z1)=>{const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/2)),g=k=>{const a=at(x0+(x1-x0)*k/n,0,z0+(z1-z0)*k/n);return [a,[a[0],Math.min(a[1],height(a[0],a[2])-.25),a[2]]];};for(let k=0;k<n;k++){const [a,af]=g(k),[c,cf]=g(k+1);quad(b,af,cf,c,a,'#a1a59d');}};
+  footing(0,0,w,0);footing(0,d,w,d);footing(0,0,0,d);footing(w,0,w,d);
+  for(const z of [0,d]){q([0,0,z],[w,0,z],[w,h,z],[0,h,z],wall);for(let x=.22;x<w;x+=.4)q([x,0,z+(z?1:-1)*.025],[x+.045,0,z+(z?1:-1)*.025],[x+.045,h,z+(z?1:-1)*.025],[x,h,z+(z?1:-1)*.025],line);}
+  for(const x of [0,w]){q([x,0,0],[x,0,d],[x,h,d],[x,h,0],wall);if(!hipped)tri(b,at(x,h,0),at(x,h,d),at(x,h+rise,d/2),wall);
+   // the same boards on the gable ends, up under the roof
+   for(let z=.3;z<d-.1;z+=.5){const o=x+(x?1:-1)*.025,top=h+(hipped?0:rise*(1-Math.abs(z-d/2)/(d/2)));q([o,0,z],[o,0,z+.05],[o,top,z+.05],[o,top,z],line);}}
   const inset=hipped?Math.min(d/2,w/3):0;
   q([-.2,h,-.22],[w+.2,h,-.22],[w-inset,h+rise,d/2],[inset,h+rise,d/2],roof);
   q([-.2,h,d+.22],[w+.2,h,d+.22],[w-inset,h+rise,d/2],[inset,h+rise,d/2],roof);
@@ -117,7 +123,8 @@ export function addMunkvoll({T,scene,building,height,bucket,quad,tri,box}){
 
 export function addTransit({T,scene,data,height,bucket,quad,box,groundPoly,ribbon,roadSegments}){
  // Asphalt depot apron and the gravel shop forecourt observed in exterior photos.
- groundPoly([[1466,199],[1485,191],[1530,188],[1571,180],[1586,192],[1561,235],[1520,244],[1469,237]],'#888b82',.28);
+ const apron=[[1466,199],[1485,191],[1530,188],[1571,180],[1586,192],[1561,235],[1520,244],[1469,237]],paved=(x,z)=>{let inside=false;for(let i=0,j=apron.length-1;i<apron.length;j=i++){const [ax,az]=apron[j],[bx,bz]=apron[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;}return inside;};
+ groundPoly(apron,'#888b82',.28);
  groundPoly([[1605,193],[1635,188],[1642,215],[1628,229],[1613,230],[1601,216]],'#b4b2a2',.29);
  const railSegments=[],wires=[];
  const {bridges,railHeight}=createRailProfiles(data.rails||[],height,roadSegments);
@@ -145,9 +152,11 @@ export function addTransit({T,scene,data,height,bucket,quad,box,groundPoly,ribbo
  const roadIndex=segmentIndex(roadSegments),nearRoad=(x,z)=>[...roadIndex.near(x,z,5)].some(([a,c,w])=>{const dx=c[0]-a[0],dz=c[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<w/2+1;});
  // Metre-gauge Gråkallbanen rails follow actual OSM centre lines, including switches.
  for(const rail of data.rails||[]){let nextPole=0,travel=0;for(let i=0;i<rail.p.length-1;i++){const a=rail.p[i],c=rail.p[i+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<.01)continue;const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;railSegments.push([a,c,3.2]);
-  for(let d=0;d<len;d+=1.7){const e=Math.min(len,d+1.7),x=a[0]+dx*d,z=a[1]+dz*d,xx=a[0]+dx*e,zz=a[1]+dz*e;if(rail.bridge||!nearRoad(x,z)){railRibbon(rail,[[x,z],[xx,zz]],2.6,'#a4a39a',.30);box(bucket(x,z),x,railHeight(rail,x,z)+.355,z,2,.11,.19,'#706456',Math.atan2(dx,dz));}
+  for(let d=0;d<len;d+=1.7){const e=Math.min(len,d+1.7),x=a[0]+dx*d,z=a[1]+dz*d,xx=a[0]+dx*e,zz=a[1]+dz*e;if(rail.bridge||!nearRoad(x,z)&&!paved(x,z)){railRibbon(rail,[[x,z],[xx,zz]],2.6,'#a4a39a',.30);box(bucket(x,z),x,railHeight(rail,x,z)+.355,z,2,.11,.19,'#706456',Math.atan2(dx,dz));}
+   // in the yard's asphalt the rails lie in a dark groove, without ballast and sleepers
+   if(!rail.bridge&&paved(x,z))railRibbon(rail,[[x,z],[xx,zz]],(rail.gauge||1)+.34,'#7c8078',.40);
    // Embankment under raised approaches, so sleepers never float above the DTM.
-   if(!rail.bridge&&!nearRoad(x,z)&&railHeight(rail,x,z)-height(x,z)>.2)for(const side of [-1,1]){const ox=-dz*side,oz=dx*side;quad(bucket(x,z),[x+ox*1.3,railHeight(rail,x,z)+.3,z+oz*1.3],[xx+ox*1.3,railHeight(rail,xx,zz)+.3,zz+oz*1.3],[xx+ox*2.4,height(xx+ox*2.4,zz+oz*2.4),zz+oz*2.4],[x+ox*2.4,height(x+ox*2.4,z+oz*2.4),z+oz*2.4],'#808b72');}
+   if(!rail.bridge&&!nearRoad(x,z)&&!paved(x,z)&&railHeight(rail,x,z)-height(x,z)>.2)for(const side of [-1,1]){const ox=-dz*side,oz=dx*side;quad(bucket(x,z),[x+ox*1.3,railHeight(rail,x,z)+.3,z+oz*1.3],[xx+ox*1.3,railHeight(rail,xx,zz)+.3,zz+oz*1.3],[xx+ox*2.4,height(xx+ox*2.4,zz+oz*2.4),zz+oz*2.4],[x+ox*2.4,height(x+ox*2.4,z+oz*2.4),z+oz*2.4],'#808b72');}
    for(const s of [-1,1]){const offset=s*(rail.gauge||1)/2;railRibbon(rail,[[x-dz*offset,z+dx*offset],[xx-dz*offset,zz+dx*offset]],.095,'#b4bcc0',.495);}
   }
   // The main line gets regularly spaced support poles. Yard spurs keep wires only.

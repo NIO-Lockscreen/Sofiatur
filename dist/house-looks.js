@@ -36,6 +36,8 @@ export const PUBLIC_WALLS=[['#d9d6cb',4],['#bfc4bd',3],['#e9e5d6',3],['#b9a58a',
 export const ROOFS=[['#373b3d',22],['#2f3335',14],['#444a4c',10],['#66696a',10],['#7a7f80',6],['#7f3b2c',9],['#8a4431',6],['#6f3427',4],['#5b4538',5],['#6a5242',3],['#4f5e52',.4]];
 export const FLAT_ROOFS=[['#4a4e50',5],['#5b5f60',3],['#72767a',2],['#6d7d5e',.4]];
 export const DOORS=[['#8e2b27',3],['#2f4a3f',2],['#2d3f5a',2],['#3c2f2a',3],['#2d2f31',3],['#e9e7df',3],['#c9a13c',1],['#6d7276',2],['#7a4a2c',2]];
+// Garage doors: nearly always white or light, else brown timber or grey sheet (they took the front doors' colours: navy, bottle green and black on a pair of doors).
+export const GARAGE_DOORS=[['#ece9e0',7],['#dcd9cf',3],['#6f4d37',2],['#8a5f41',1],['#8f9597',1.5],['#55595b',1]];
 export const PLINTHS=[['#a7aaa5',4],['#9a9d99',3],['#b3b5b0',3],['#8f9390',2]];
 export const GLASS_TOPS=[['#b8cdd3',5],['#a9c0c8',4],['#c7d4d6',3],['#8fb0ba',3],['#e3dcc8',2],['#3f535a',1.5]];
 
@@ -83,6 +85,6 @@ export function lookFor({id,t,style,kind,area,neighbour=null,normalise=normHex})
  // Trim: white on most; dark on some dark houses; cream on cream houses.
  let trim=normalise(style.trim)||(neighbour&&neighbour.trim)||(w<.3&&trimRoll<.35?'#dcdad2':w>.8&&trimRoll<.25?'#cfcdc4':trimRoll<.07?'#3a3e40':'#f3f1e9');
  const metal=!ownRoof?!(roof==='#7f3b2c'||roof==='#8a4431'||roof==='#6f3427'||roof==='#5b4538'||roof==='#6a5242'||roof==='#9a4a34')&&tileRoll<.42:false;
- return {wall,roof,flat,panel,trim,door:normalise(style.door)||doorPick,plinth,metal,
+ return {wall,roof,flat,panel,trim,door:normalise(style.door)||(kind==='garage'?pick(rng(seedOf(id)^0x2f6e2b1),GARAGE_DOORS):doorPick),plinth,metal,
   frame:normalise(style.frames)||normalise(style.frame)||trim,glass:normalise(style.glass)||null};
 }

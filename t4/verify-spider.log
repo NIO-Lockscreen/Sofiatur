@@ -1,0 +1,8 @@
+Spider: a ride's API, 5.8 × 4.1 × 5.9 m with Sofia, 108 meshes, nothing under the ground: OK
+Spider: 8 legs of 2 bones, bones keep their length, knees arch over the roots, feet above the ground over 840 frames from 0 to 50 m/s and rearing: OK
+Spider: at 1.5 m/s the feet stay planted (slide 3 mm), every foot steps, the two groups of four alternate: OK
+Spider: at 8 m/s the feet stay planted (slide 4 mm), every foot steps, the two groups of four alternate: OK
+Spider: on the horn it rears up, waves its front legs out beside its face, the back legs stay down, Sofia waves, all down again after 1.3 s: OK
+Spider: Sofia astride on the saddle, head over the abdomen, leaning into the run with her pigtails blowing back; no rider when none is given: OK
+Spider: the paint on the coat and a contrasting shade for the details on all 12 colours: OK
+Spider: the KIWI logo on both flanks, deterministic, nothing allocated per frame: OK

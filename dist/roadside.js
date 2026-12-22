@@ -1,3 +1,4 @@
+import {layPath} from './path-bed.js';
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './transit-geometry.js';
 import {fitPath,KERB_BAND,PATH_GAP} from './street-details.js';
 import {addTrees} from './trees.js';
@@ -17,7 +18,7 @@ const SURFACE={paving_stones:'#b3afa4',cobblestone:'#a7a398',sett:'#a7a398',grav
 const WAY_LIFT={driveway:.1,aisle:.1,service:.1,track:.09,footway:.09,path:.08,steps:.1,pedestrian:.1};
 const THICK={fence:.12,hedge:.9,wall:.4,retaining:.4,noise:.14,guardrail:.16}; // what a line of this kind needs beside the road
 
-export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false}){
+export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false,groundColour=null,road=()=>null}){
  const S=data.roadside,out={barriers:[],ways:[],furniture:[],cars:[],trees:[],chunks:[],counts:{},power:[],kindTris:{},triangles:0};if(!S)return out;
  const segs=segments||streetSegments(data.roads),idx=segmentIndex(segs),count=k=>out.counts[k]=(out.counts[k]||0)+1;
  let nTri=0,lapAt=performance.now(),lapTri=0;out.timing={};const lap=k=>{const now=performance.now();out.timing[k]={ms:Math.round(now-lapAt),tris:nTri-lapTri};lapAt=now;lapTri=nTri;};
@@ -60,12 +61,9 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
  const wayGrid=new Map(); // segments [a,b,halfwidth] of the ways that a fence or hedge leaves open (a gate where a driveway or path comes through), by 12 m cell
  const leaveOpen=(a,b,h,grid=wayGrid)=>{const s=[a,b,h];for(let i=Math.floor((Math.min(a[0],b[0])-h-.4)/12);i<=Math.floor((Math.max(a[0],b[0])+h+.4)/12);i++)for(let j=Math.floor((Math.min(a[1],b[1])-h-.4)/12);j<=Math.floor((Math.max(a[1],b[1])+h+.4)/12);j++){const k=i*65536+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(s);}};
  const treeWays=new Map(); // every way, narrow or wide: no tree stands on one
- function ribbon(p,width,colour,lift){
-  const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],c=p[i+1],k=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/4));for(let j=1;j<=k;j++)q.push([a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k]);}
-  const sides=q.map((v,i)=>{const d1=unit(v[0]-(q[i-1]||v)[0],v[1]-(q[i-1]||v)[1]),d2=unit((q[i+1]||v)[0]-v[0],(q[i+1]||v)[1]-v[1]),a=i?d1:d2,c=q[i+1]?d2:d1,n1=[-a[1],a[0]],n2=[-c[1],c[0]],m=unit(n1[0]+n2[0],n1[1]+n2[1]),s=Math.min(1.6,1/Math.max(.1,m[0]*n1[0]+m[1]*n1[1]))*width/2;
-   const l=[v[0]+m[0]*s,v[1]+m[1]*s],r=[v[0]-m[0]*s,v[1]-m[1]*s];return [[l[0],ground(...l)+lift,l[1]],[r[0],ground(...r)+lift,r[1]],[v[0],ground(...v)+lift,v[1]]];});
-  for(let i=0;i<q.length-1;i++){const [l0,r0,c0]=sides[i],[l1,r1,c1]=sides[i+1],b=bucket(...q[i]);
-   if(Math.abs(c0[1]-(l0[1]+r0[1])/2)>.04||Math.abs(c1[1]-(l1[1]+r1[1])/2)>.04){Q(b,l0,c0,c1,l1,colour);Q(b,c0,r0,r1,c1,colour);}else Q(b,l0,r0,r1,l1,colour);}}
+ // on a level bed with a grass bank on the downhill side (path-bed.js); steps follow the slope
+ const linear=new T.Color(),bank=groundColour?(x,z)=>{const c=groundColour(x,z,[0,0,0]);return '#'+linear.setRGB(...c.map(v=>Math.round(v*.95*48)/48)).getHexString();}:null;
+ const ribbon=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad:Q,bank,road});
  for(const w of S.ways||[]){
   const width=w.w,hw=width/2,lift=WAY_LIFT[w.k]||.09,colour=SURFACE[w.s]||WAY_COLOUR[w.k]||'#9b9a92';
   // beyond the carriageway (the road surface's own heightAt) and not over a building
@@ -118,6 +116,8 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
    const c=colour||(t==='glass'?'#b9d6dc':t==='concrete'?'#b3b2aa':t==='metal'?'#8a9290':'#a58659'),ps=samples(line,2.5),cap=t==='timber'?'#5e4632':'#8a8d8a';
    for(let i=0;i<ps.length-1;i++){const a=ps[i],d=ps[i+1],b=bucket(a.x,a.z),[tx,tz]=unit(d.x-a.x,d.z-a.z),hw=.08,v=1+.07*(hash(a.x,a.z,7)-.5);
     Q(b,[a.x,a.y-.15,a.z],[d.x,d.y-.15,d.z],[d.x,d.y+h,d.z],[a.x,a.y+h,a.z],'#'+new T.Color(c).multiplyScalar(v).getHexString());
+    // the joints between the boards of a timber fence, both sides, and a post at each length (22 December 2026: it was a plain slab)
+    if(t==='timber'){const L=Math.hypot(d.x-a.x,d.z-a.z),dark='#'+new T.Color(c).multiplyScalar(.72).getHexString();for(const side of [-.02,.02])for(let u=.85;u<L-.1;u+=.85){const P=(s,y)=>[a.x+tx*s-tz*side,a.y+(d.y-a.y)*s/L+y,a.z+tz*s+tx*side];Q(b,P(u,-.1),P(u+.05,-.1),P(u+.05,h),P(u,h),dark);}post2(b,a.x,a.y-.1,a.z,.07,h+.06,cap);}
     Q(b,[a.x-tz*hw,a.y+h+.01,a.z+tx*hw],[d.x-tz*hw,d.y+h+.01,d.z+tx*hw],[d.x+tz*hw,d.y+h+.01,d.z-tx*hw],[a.x+tz*hw,a.y+h+.01,a.z-tx*hw],cap);}
    if(t==='glass')for(const p of ps)post2(bucket(p.x,p.z),p.x,p.y-.1,p.z,.06,h+.05,'#6d7574');
   }else if(k==='guardrail'){

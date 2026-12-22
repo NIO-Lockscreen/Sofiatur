@@ -160,7 +160,8 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
 
   // ---- walls, plinth, cladding ----
   const horizontal=look.panel==='h',vertical=look.panel==='v',brick=look.panel==='brick',boards=horizontal||vertical;
-  const tone=boards||brick?stripeTone(wallCol,style.siding||style.horizontalSiding?1:.8):wallCol;
+  // the joints between the boards: thin and darker (on black timber a little lighter), as cladding looks; they were broad stripes, like an awning (22 December 2026)
+  const tone=boards?(luminance(wallCol)>.16?shade(wallCol,luminance(wallCol)>.5?.87:.76):mix(wallCol,'#ffffff',.1)):brick?stripeTone(wallCol,.8):wallCol;
   for(const w of walls){
    const {a,c}=w;
    sokkel(w);
@@ -171,10 +172,10 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
    if(style.floorBands)for(let f=1;f<levels;f++)panel(w,w.len/2,y+.35+f*2.65,w.len,.42,style.floorBands,.18);
    if(style.flat&&style.parapet)panel(w,w.len/2,top0-.65,w.len,.65,style.parapet,.19);
    mark('walls');
-   // Cladding: alternating tone stripes, outward side only. Vertical boards every .8 m, horizontal every .58 m (1.1 m further away).
+   // Cladding: the joints between the boards, outward side only. Vertical every .6 m, horizontal every .5 m (fewer and wider further away).
    if(w.lod>=1&&w.len>1&&top0-y-.6>1){
-    if(vertical&&w.lod===2){for(let u=.3;u<w.len-.3;u+=.8)panel(w,u+.15,y+.6,.34,top0-y-.6,tone,.02);}
-    else if(horizontal){const step=w.lod===2?.58:1.1;for(let yy=y+.62;yy<top0-.2;yy+=step)panel(w,w.len/2,yy,w.len-.1,step*.46,tone,.02);}
+    if(vertical&&w.lod===2){for(let u=.4;u<w.len-.2;u+=.6)panel(w,u,y+.5,.07,top0-y-.5,tone,.02);}
+    else if(horizontal){const step=w.lod===2?.5:1.05;for(let yy=y+.5+step;yy<top0-.1;yy+=step)panel(w,w.len/2,yy,w.len-.06,w.lod===2?.055:.08,tone,.02);}
     else if(brick&&w.lod===2){for(let yy=y+.7;yy<top0-.1;yy+=.34)panel(w,w.len/2,yy,w.len-.1,.05,tone,.02);}
    }
    mark('stripes');

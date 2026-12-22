@@ -1,0 +1,7 @@
+Sound effects: tap, pick, fanfare, reward and door schedule soft tones of the right length, no partial above .08: OK
+Fanfare: stars at +0.15/+0.45/+0.75 s rising, then the F-A-C-F run into an F chord with sparkle: OK
+Pick is softer than tap, reward shorter than the fanfare and rising, door is A then F: OK
+Unknown names are silent; 1000 quick calls throw nothing and every oscillator has a stop: OK
+lullaby, sparkle, pop and boing: oscillator schedule identical to the baseline: OK
+Without Web Audio: effect() does nothing for any name: OK
+Horns: a failed download is retried on a later press (not hammered, one in flight) and then plays; resume() is safe: OK

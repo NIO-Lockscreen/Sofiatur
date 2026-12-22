@@ -1,4 +1,5 @@
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './transit-geometry.js';
+import {layPath} from './path-bed.js';
 import {ROAD as ROAD_LOOK,PATH as PATH_LOOK} from './look.js'; // the colours of the road, kerbs and paths are decided in look.js
 // Street details drawn the Norwegian way, from data.street (add-street-details.py reads them from OpenStreetMap; tags and
 // what is approximate: docs/street-details.md): gangfelt with signs, haitenner at give-way points, stop lines, raised and
@@ -9,7 +10,7 @@ const ROAD=ROAD_LOOK.asphalt,GRAVEL=ROAD_LOOK.gravel,ROAD_KERB=ROAD_LOOK.kerb; /
 export const COLOURS={WHITE,KERB,TABLE:'#858c89'}; // for the test
 const MARK=.06; // markings float this far above the asphalt, over the centre-line dashes (4 cm): enough for the depth buffer at a distance, not enough to see
 export const PATH_WIDTH={sidewalk:2.2,cycleway:3},KERB_BAND=.7,PATH_GAP=.4; // road-surface.js draws a kerb band .7 m wider than the carriageway on each side
-const PATH_LIFT={sidewalk:.22,cycleway:.24},PATH_COLOUR={sidewalk:PATH_LOOK.sidewalk,cycleway:PATH_LOOK.cycleway};
+const PATH_LIFT={sidewalk:.11,cycleway:.12},PATH_COLOUR={sidewalk:PATH_LOOK.sidewalk,cycleway:PATH_LOOK.cycleway};
 const SURFACE={gravel:'#a49d8b',fine_gravel:'#a49d8b',compacted:'#a8a08b',unpaved:'#a39a83',dirt:'#9b8d72',ground:'#9b8d72',paving_stones:'#b3afa4',cobblestone:'#a7a398',sett:'#a7a398',concrete:'#bdbcb4'};
 export const PATH_COLOURS=new Set([...Object.values(PATH_COLOUR),...Object.values(SURFACE)]); // for the test
 const TABLE={table:{top:3,ramp:1.5,h:.09},hump:{top:0,ramp:1.8,h:.08}}; // a raised band across the road; the car does not bump
@@ -186,14 +187,9 @@ sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);
   raisedIsland(Array.from({length:n},(_,i)=>[r.p[0]+Math.cos(i/n*Math.PI*2)*ri,r.p[1]+Math.sin(i/n*Math.PI*2)*ri]),GRASS);out.central.push({p:r.p,rad:ri});}
 
  // ---- Sidewalks and gang- og sykkelvei ------------------------------------------------------------------------------------------
- // A ribbon with mitred corners on the ground (the visible ground: a verge slope where the road has one), in 4 m pieces, each split lengthways where the middle would
- // otherwise sink into a bend of the ground or stand over it.
- function strip(p,width,colour,lift){
-  const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],c=p[i+1],k=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/4));for(let j=1;j<=k;j++)q.push([a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k]);}
-  const sides=q.map((v,i)=>{const d1=unit(v[0]-(q[i-1]||v)[0],v[1]-(q[i-1]||v)[1]),d2=unit((q[i+1]||v)[0]-v[0],(q[i+1]||v)[1]-v[1]),a=i?d1:d2,c=q[i+1]?d2:d1,n1=[-a[1],a[0]],n2=[-c[1],c[0]],m=unit(n1[0]+n2[0],n1[1]+n2[1]),s=Math.min(1.6,1/Math.max(.1,m[0]*n1[0]+m[1]*n1[1]))*width/2;
-   const l=[v[0]+m[0]*s,v[1]+m[1]*s],r=[v[0]-m[0]*s,v[1]-m[1]*s];return [[l[0],ground(...l)+lift,l[1]],[r[0],ground(...r)+lift,r[1]],[v[0],ground(...v)+lift,v[1]]];});
-  for(let i=0;i<q.length-1;i++){const [l0,r0,c0]=sides[i],[l1,r1,c1]=sides[i+1],b=bucket(...q[i]);
-   if(Math.abs(c0[1]-(l0[1]+r0[1])/2)>.04||Math.abs(c1[1]-(l1[1]+r1[1])/2)>.04){quad(b,l0,c0,c1,l1,colour);quad(b,c0,r0,r1,c1,colour);}else quad(b,l0,r0,r1,l1,colour);}}
+ // On a level bed of their own with a grass bank on the downhill side (path-bed.js).
+ const tint=new T.Color(),bank=(x,z)=>{const c=grassAt(x,z,.95);return '#'+tint.setRGB(...c.map(v=>Math.round(v*48)/48)).getHexString();};
+ const strip=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad,bank,road:surfaceAt});
  for(const p of S.paths){const width=PATH_WIDTH[p.t]||2.2;
   for(const line of fitPath(p.p,width/2,index)){strip(line,width,SURFACE[p.s]||PATH_COLOUR[p.t],PATH_LIFT[p.t]);for(let i=0;i<line.length-1;i++)out.paths.push([line[i],line[i+1],width]);}}
 

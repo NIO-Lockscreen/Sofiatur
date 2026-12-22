@@ -1,0 +1,5 @@
+See-through: which triangles are a building's, and which buildings are in the way: OK
+See-through: fading out and back in, the chunks that switch material, at most 8 at once: OK
+See-through: the shader discards the hidden buildings' fragments: OK
+See-through: 0.014 ms a frame on the real map (695 buildings found in 2000 random camera lines): OK
+See-through: wired into world.js (ids, twin meshes, each frame, warm-up): OK

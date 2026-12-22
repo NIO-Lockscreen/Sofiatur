@@ -1,0 +1,8 @@
+Data: barriers {"fence":255,"hedge":69,"wall":10,"retaining":165,"noise":77,"guardrail":42} (25.7 km), ways {"footway":303,"aisle":16,"steps":34,"service":88,"path":177,"track":14,"driveway":121,"pedestrian":9} (45.0 km), furniture {"pylon":8,"picnic":16,"mast":25,"bench":80,"bin":49,"recycling":10,"bicycle":43,"play":11,"postbox":7,"flagpole":4}, 906 mapped trees, 29 wood areas, 53 scrub areas, 54 shrub fields, 47 car parks, AR5 forest 191 ha
+Drawn: {"ways":758,"fence":248,"hedge":68,"wall":8,"retaining":155,"noise":76,"guardrail":44,"pylon":8,"picnic":16,"mast":25,"bench":80,"bin":49,"recycling":10,"bicycle":41,"play":40,"postbox":7,"flagpole":4,"car":207,"parking":22,"trees":18953}
+Gamle Oslovei / Uglavegen: 1 noise barrier pieces (1 m timber), 1 guard rail pieces, 3 retaining walls
+Nothing on a carriageway: 162010 samples (barriers every 0.5 m, ways, furniture, car corners, 18953 trees): OK; closest trunk 1.30 m from a kerb band, crowns over a road edge at most 0.40 m
+Trees: 18953 in 483 instanced meshes: lind/lønn 1664, rogn 2449, bjørk 4968, gran 5614, furu 698, busk 3560; mapped 735, forest 7687, scrub 803, shrub 59, garden 5154, verge 1817, garden shrub 2698
+Budget: 672903 triangles (143345 merged, 529558 in 18953 instances) = 19.8 % more than before (limit 20 %); 734 ms to draw: OK
+Software renderer: three instances drawn (2425 pixels): OK
+Roadside: OK

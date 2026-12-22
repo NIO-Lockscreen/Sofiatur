@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
-import {SKY,FOG,SUN,HEMI,RENDER,ROAD,PATH,WATER,GROUND,lin,vnoise,skyColour,hillElevation,configureRenderer,createLights,createSky,createWater,createGround,createRoadPainter,createLook} from './dist/look.js';
+import {SKY,FOG,SUN,HEMI,FILL,RENDER,toneCurve,ROAD,PATH,WATER,GROUND,lin,vnoise,skyColour,hillElevation,configureRenderer,createLights,createSky,createWater,createGround,createRoadPainter,createLook} from './dist/look.js';
 import {createLakes} from './dist/lakes.js';
 
 // The look of the world (dist/look.js, 30 September 2026): renderer and output settings, sun and sky light, shadows, fog, the sky with
@@ -15,11 +15,19 @@ globalThis.devicePixelRatio=3;
 
 // 1. Renderer and output settings.
 {const r={ratio:0,shadowMap:{},setPixelRatio(v){this.ratio=v;}};configureRenderer(T,r);
- assert.equal(r.toneMapping,T.NeutralToneMapping,'neutral tone mapping: bright colours keep their hue (22 December 2026; ACES greyed them)');assert.equal(r.outputColorSpace,T.SRGBColorSpace,'sRGB output');
+ assert.equal(r.toneMapping,T.CustomToneMapping,"our own tone curve (22 December 2026; ACES greyed the colours, the neutral one took the light out of matt paint)");assert.match(T.ShaderChunk.tonemapping_pars_fragment,/vec3 CustomToneMapping\(vec3 color\)\{color\*=toneMappingExposure/,'and the shader has it');
+ // What a painted wall looks like in the sun and in shade: about the colour it is painted.
+ {const seen=(hex,sun,fill)=>{const a=lin(hex),s=lin(SUN.colour),f=lin(FILL.colour),k=lin(HEMI.sky),g=lin(HEMI.ground);return toneCurve(a.map((v,i)=>v/Math.PI*RENDER.exposure*(s[i]*SUN.intensity*sun+f[i]*FILL.intensity*fill+(k[i]+g[i])/2*HEMI.intensity)));},hsl=c=>new T.Color(...c).getHSL({},T.SRGBColorSpace);
+  for(const hex of ['#f1efe6','#9a3f30','#7b5a43','#4a3428','#dcc276','#657563','#b8bcb9']){const want=new T.Color(hex).getHSL({},T.SRGBColorSpace),sun=hsl(seen(hex,.75,0)),shade=hsl(seen(hex,0,.6)),turn=(a,b)=>Math.min(Math.abs(a-b),1-Math.abs(a-b));
+   if(want.s>.15){assert.ok(turn(sun.h,want.h)<.07,hex+': the same hue in the sun');}
+   const chroma=o=>o.s*(1-Math.abs(2*o.l-1));assert.ok(chroma(sun)<chroma(want)+.14,`${hex}: not a stronger colour in the sun (${chroma(sun).toFixed(2)}, ${chroma(want).toFixed(2)})`);
+   assert.ok(Math.abs(sun.l-want.l)<.09,`${hex}: as light in the sun (${sun.l.toFixed(2)}, ${want.l.toFixed(2)})`);assert.ok(shade.l>want.l*.4&&shade.l<want.l,hex+': darker in shade, not black');}
+  assert.deepEqual(toneCurve([.1,.2,.3]),[.1,.2,.3]);let last=0;for(let v=0;v<6;v+=.05){const o=toneCurve([v,v*.6,v*.4]);assert.ok(o[0]>=last-1e-9&&o[0]<=1&&o[0]>=o[1]&&o[1]>=o[2],'the curve only rises, and keeps the order of the channels');last=o[0];}}
+ assert.equal(r.outputColorSpace,T.SRGBColorSpace,'sRGB output');
  assert.ok(r.toneMappingExposure>=.9&&r.toneMappingExposure<=1.3,'exposure '+r.toneMappingExposure);
  assert.ok(r.shadowMap.enabled&&r.shadowMap.type===T.PCFSoftShadowMap,'soft shadows on');
  assert.ok(r.ratio<=1.6&&r.ratio>0,'pixel ratio capped for the iPad: '+r.ratio);
- console.log('Renderer: neutral tone mapping, sRGB, exposure',r.toneMappingExposure,', soft shadows, pixel ratio',r.ratio,': OK');}
+ console.log('Renderer: tone curve that keeps the paint, sRGB, exposure',r.toneMappingExposure,', soft shadows, pixel ratio',r.ratio,': OK');}
 
 // 2. Lights: a warm low sun from the west-south-west, a cool sky light, a 2048 shadow map that follows the car in whole texels.
 {const scene=new T.Scene(),{sun,hemi,follow,direction:d}=createLights(T,scene);
@@ -119,7 +127,7 @@ const started=performance.now(),ground=createGround({data,gh,nx,nz,step,x0:terra
  const canvas=()=>({width:0,height:0,style:{},getContext:k=>k==='2d'?ctx:null,addEventListener(){},clientWidth:1280,clientHeight:800});
  globalThis.document={createElement:canvas};globalThis.window={addEventListener(){}};globalThis.devicePixelRatio=2;
  const {createWorld}=await import('./dist/world.js');const t0=performance.now(),world=createWorld(canvas(),data),ms=performance.now()-t0;
- const scene=world.scene,r=world.renderer;assert.equal(r.toneMapping,T.NeutralToneMapping);assert.equal(r.outputColorSpace,T.SRGBColorSpace);assert.ok(r.shadowMap.enabled);
+ const scene=world.scene,r=world.renderer;assert.equal(r.toneMapping,T.CustomToneMapping);assert.equal(r.outputColorSpace,T.SRGBColorSpace);assert.ok(r.shadowMap.enabled);
  assert.ok(scene.fog&&Math.abs(scene.fog.color.r-new T.Color(SKY.horizon).r)<1e-6,'the world has the sky-coloured fog');assert.ok(scene.environment,'the car keeps its reflection map');
  const lights=[];scene.traverse(o=>{if(o.isLight)lights.push(o);});assert.ok(lights.some(o=>o.isHemisphereLight)&&lights.some(o=>o.isDirectionalLight&&o.castShadow&&o.shadow.mapSize.x>=2048),'sun with shadows and sky light');
  let skyGroup=null,water=null,chunks=0,tris=0,skyTris=0;scene.traverse(o=>{if(o.name==='Himmel')skyGroup=o;if(o.name==='Vann')water=o;if(o.isMesh&&o.geometry?.attributes?.position){const n=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;tris+=n;}});

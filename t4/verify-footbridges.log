@@ -1,0 +1,13 @@
+Footbridges: 7 bridges, 6 underpasses: 27754 triangles (+2327 in the ground), plan 28 ms, draw 87 ms, 147355 path samples checked, deck clearance at Rema 4.73 m: OK
+  w101187272 beside: 106 m, clearance -, steepest 1:22.3
+  w1410709998 span: 5 m, clearance -, steepest 1:9.0
+  w191325644 road: 125 m, clearance 4.70 m, steepest 1:12.1, steps w1319298906 3.8 m
+  w289753479 span: 4 m, clearance -, steepest 1:9.0
+  w289753482 span: 5 m, clearance -, steepest 1:9.0
+  w289753483 span: 4 m, clearance -, steepest 1:9.0
+  w35086814 beside: 192 m, clearance -, steepest 1:50.8
+  w112895868: culvert 18 m, trench 13 + 59 m, path down 1:8.9, ceiling 1.1 m under the road
+  w1152629239: culvert 17 m, trench 47 + 14 m, path down 1:10.0, ceiling 1.4 m under the road
+  w160676278: culvert 18 m, trench 46 + 27 m, path down 1:10.0, ceiling 1.2 m under the road
+  w191325643: culvert 25 m, trench 29 + 19 m, path down 1:10.0, ceiling 1.1 m under the road
+  w24575918: culvert 18 m, trench 29 + 29 m, path down 1:8.3, ceiling 0.9 m under the road

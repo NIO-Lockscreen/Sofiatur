@@ -8,7 +8,7 @@ export const CLEARANCE=4.7; // m from the road to the underside of a deck (Norwe
 export const DECK_T=.45; // the slab and its edge beams
 export const MAX_SLOPE=1/8,RAMP_SLOPE=1/10; // the steepest allowed, and what a ramp is built to (1:10)
 export const TUNNEL_H=2.8,ROOF_T=.6,WALL_T=.35; // clear height of an underpass, roof slab, retaining and portal walls
-export const LIFT=.24; // paths lie this far over the ground (street-details.js PATH_LIFT for a cycleway)
+export const LIFT=.12; // paths lie this far over the ground (street-details.js PATH_LIFT for a cycleway)
 const FILL_H=1.6; // a ramp lower than this over the ground is closed with concrete sides, higher ones stand on piers
 const COL={CONCRETE:'#b6b7b0',EDGE:'#c8c9c2',UNDER:'#cbccc4',DARK:'#22272a',INSIDE:'#3c4144',CEIL:'#2a2e30',ASPHALT:'#6d7573',RAIL:'#8f989b',TIMBER:'#8c6d4b',TIMBER_DARK:'#6f5339',STEP:'#c2c2bb',PIER:'#aeb0a9',LAMP:'#f7f2cc',BLUE:'#1f57a8',WHITE:'#f1f1e8',POLE:'#7f898d'};
 export const COLOURS=COL;
