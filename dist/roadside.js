@@ -1,6 +1,6 @@
 import {layPath} from './path-bed.js';
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './transit-geometry.js';
-import {fitPath,KERB_BAND,PATH_GAP} from './street-details.js';
+import {fitPath,crossingNear,KERB_BAND,PATH_GAP} from './street-details.js';
 import {addTrees} from './trees.js';
 // Roadside (30 September 2026): what stands beside the roads in reality and used to be missing: fences, hedges, walls, retaining walls, noise
 // barriers and guard rails, driveways, paths and steps, benches, bins, post boxes, playground equipment, parked cars, flagpoles, masts, pylons
@@ -63,7 +63,7 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
  const treeWays=new Map(); // every way, narrow or wide: no tree stands on one
  // on a level bed with a grass bank on the downhill side (path-bed.js); steps follow the slope
  const linear=new T.Color(),bank=groundColour?(x,z)=>{const c=groundColour(x,z,[0,0,0]);return '#'+linear.setRGB(...c.map(v=>Math.round(v*.95*48)/48)).getHexString();}:null;
- const ribbon=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad:Q,bank,road});
+ const aim=crossingNear(data.street),ribbon=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad:Q,bank,road,aim});
  for(const w of S.ways||[]){
   const width=w.w,hw=width/2,lift=WAY_LIFT[w.k]||.09,colour=SURFACE[w.s]||WAY_COLOUR[w.k]||'#9b9a92';
   // beyond the carriageway (the road surface's own heightAt) and not over a building

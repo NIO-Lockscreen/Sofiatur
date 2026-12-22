@@ -26,6 +26,8 @@ function simplify(f,tol){const n=f.length/2,keep=new Uint8Array(n),todo=[[0,n-1]
 // A path (sidewalk, cycleway) kept off the carriageway: samples every metre are pushed out to half a road + kerb band + gap +
 // half the path from the nearest road; where the line runs over a carriageway (a crossing, a junction) it is cut. Returns
 // polylines with at least 4 m of length.
+// The middle of the mapped crossing within 9 m of a point, for the ends of paths (path-bed.js).
+export const crossingNear=S=>(x,z)=>{let best=null,d=9;for(const c of S?.crossings||[]){const k=Math.hypot(c.p[0]-x,c.p[1]-z);if(k<d){d=k;best=c.p;}}return best;};
 export function fitPath(points,halfWidth,index){
  // The road segments within reach of the path, gathered once (a lookup per sample would cost most of the world's build time).
  const cand=new Set(),reach=10;
@@ -82,10 +84,10 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  for(const c of S.crossings){
   const [px,pz]=c.p,[nx,nz]=c.n,tx=nz,tz=-nx,w=widthOf(c.r),b=bucket(px,pz);
   const P=(u,v)=>{const x=px+tx*u+nx*v,z=pz+tz*u+nz*v;return [x,top(x,z),z];}; // u along the road, v across it
-  if(c.z){const k=Math.max(1,Math.floor((w-.3+.5)/1)),span=k-.5,pieces=[-2,0,2].some(u=>raise(px+tx*u,pz+tz*u)>0)?6:1; // on a speed table the stripes follow the ramps
+  if(c.z||c.m){const k=Math.max(1,Math.floor((w-.3+.5)/1)),span=k-.5,pieces=[-2,0,2].some(u=>raise(px+tx*u,pz+tz*u)>0)?6:1; // on a speed table the stripes follow the ramps
    for(let i=0;i<k;i++){const v0=-span/2+i,v1=v0+.5;out.bars.push([px+nx*(v0+.25),pz+nz*(v0+.25),c.r]);
     for(let m=0;m<pieces;m++){const u0=-1.5+3*m/pieces,u1=-1.5+3*(m+1)/pieces;quad(b,P(u0,v0),P(u0,v1),P(u1,v1),P(u1,v0),WHITE);}}
-   for(const s of [1,-1]){const q=[px+nx*s*(w/2+1.3)-tx*s*2.4,pz+nz*s*(w/2+1.3)-tz*s*2.4];sign('gangfelt',q[0],q[1],-tx*s,-tz*s);}}
+   if(c.z)for(const s of [1,-1]){const q=[px+nx*s*(w/2+1.3)-tx*s*2.4,pz+nz*s*(w/2+1.3)-tz*s*2.4];sign('gangfelt',q[0],q[1],-tx*s,-tz*s);}}
   else for(const u of [-1.5,1.5])quad(b,P(u-.15,-w/2+.2),P(u-.15,w/2-.2),P(u+.15,w/2-.2),P(u+.15,-w/2+.2),WHITE); // crossing at signals: two lines
  }
 
@@ -189,9 +191,11 @@ sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);
  // ---- Sidewalks and gang- og sykkelvei ------------------------------------------------------------------------------------------
  // On a level bed of their own with a grass bank on the downhill side (path-bed.js).
  const tint=new T.Color(),bank=(x,z)=>{const c=grassAt(x,z,.95);return '#'+tint.setRGB(...c.map(v=>Math.round(v*48)/48)).getHexString();};
- const strip=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad,bank,road:surfaceAt});
+ const aim=crossingNear(S),strip=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad,bank,road:surfaceAt,aim});
+ // A short piece of cycleway between a pavement and a crossing is paved like the pavement: one even surface, as the photos show at Munkvoll.
+ const pavements=S.paths.filter(p=>p.t==='sidewalk'),joins=v=>pavements.some(q=>q.p.slice(1).some((b,i)=>projectPoint(v,q.p[i],b).distance<1)),lengthOf=p=>p.reduce((l,v,i)=>i?l+Math.hypot(v[0]-p[i-1][0],v[1]-p[i-1][1]):0,0);
  for(const p of S.paths){const width=PATH_WIDTH[p.t]||2.2;
-  for(const line of fitPath(p.p,width/2,index)){strip(line,width,SURFACE[p.s]||PATH_COLOUR[p.t],PATH_LIFT[p.t]);for(let i=0;i<line.length-1;i++)out.paths.push([line[i],line[i+1],width]);}}
+  for(const line of fitPath(p.p,width/2,index)){strip(line,width,SURFACE[p.s]||PATH_COLOUR[p.t==='cycleway'&&lengthOf(p.p)<12&&(joins(p.p[0])||joins(p.p.at(-1)))?'sidewalk':p.t],PATH_LIFT[p.t]);for(let i=0;i<line.length-1;i++)out.paths.push([line[i],line[i+1],width]);}}
 
  // ---- Street lamps: a grey pole with an arm over the road side and a lamp head --------------------------------------------------
  // A lamp that OSM puts on a carriageway (or its kerb) stands on the verge instead, at half a road + kerb band + .4 m.

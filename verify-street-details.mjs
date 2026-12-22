@@ -37,7 +37,8 @@ const runs=[draw(),draw(),draw()],{log,result}=runs[0],ms=Math.min(...runs.map(r
 const WHITE=COLOURS.WHITE;
 
 // --- Zebra crossings: 0.5 m stripes, 0.5 m gaps, every stripe on a drawn road, on the asphalt --------------------------------------
-assert.equal(result.bars.length,zebra.reduce((n,c)=>n+Math.max(1,Math.floor((roadWidth(roads.get(String(c.r)))-.3+.5)/1)),0),'A stripe for every 1 m of carriageway');
+const striped=S.crossings.filter(c=>c.z||c.m);assert.ok(striped.length>zebra.length,'The crossing at the lights at Munkvoll is striped, as the road photos show');
+assert.equal(result.bars.length,striped.reduce((n,c)=>n+Math.max(1,Math.floor((roadWidth(roads.get(String(c.r)))-.3+.5)/1)),0),'A stripe for every 1 m of carriageway');
 for(const [x,z,r] of result.bars){const road=roads.get(String(r)),near=distToRoads(x,z);assert.ok(near.gap<-.1,`Stripe at ${x.toFixed(1)},${z.toFixed(1)} lies on a drawn road (${near.gap.toFixed(2)} m from the edge of ${road.name||road.type})`);}
 const first=zebra[0],bars=result.bars.filter(b=>b[2]===first.r&&Math.hypot(b[0]-first.p[0],b[1]-first.p[1])<4);
 for(let i=1;i<bars.length;i++)assert.ok(Math.abs(Math.hypot(bars[i][0]-bars[i-1][0],bars[i][1]-bars[i-1][1])-1)<.01,'Stripes 1 m apart (0.5 m stripe, 0.5 m gap)');

@@ -19,7 +19,13 @@ import {streetSegments,segmentIndex} from './dist/transit-geometry.js';
  for(const q of banks)assert.ok(q[2][1]<=ground(q[2][0],q[2][2])+.3,'the bank reaches the ground');
  assert.equal(quads.filter(q=>q[4]!=='#80a857').length,c.length-1,'a road 20 m higher is not joined');
  const low=[];layPath({p:line,width:3,colour:'#686f72',lift:.12,ground:()=>0,bucket:()=>({}),quad:(b,...v)=>low.push(v),bank:()=>'#80a857',road:x=>x>42?.3:null});
- assert.ok(low.at(-1)[2][0]>42&&low.at(-1)[2][0]<42.4&&Math.abs(low.at(-1)[2][1]-.315)<1e-9,'the last piece reaches the kerb');console.log('A path across a slope: level, over the ground, grass bank below, joined to the kerb: OK');}
+ assert.ok(low.at(-1)[2][0]>42&&low.at(-1)[2][0]<42.4&&Math.abs(low.at(-1)[2][1]-.315)<1e-9,'the last piece reaches the kerb');
+ // an end beside a crossing turns to the kerb there; an end on a slope with nothing to join gets a bank, not an open edge in the air
+ const turn=[];layPath({p:line,width:3,colour:'#686f72',lift:.12,ground:()=>0,bucket:()=>({}),quad:(b,...v)=>turn.push(v),bank:()=>'#80a857',road:(x,z)=>z>3?.2:null,aim:x=>x>30?[41,8]:null});
+ assert.equal(turn.filter(q=>q[4]==='#686f72'&&q[2][2]>3&&q[3][2]>3&&Math.abs(q[2][1]-.215)<1e-9).length,1,'one end is joined to the kerb at the crossing');
+ const air=[];layPath({p:[[0,0],[20,0]],width:3,colour:'#686f72',lift:.12,ground:x=>x>19.5?-1:0,bucket:()=>({}),quad:(b,...v)=>air.push(v),bank:()=>'#80a857'});
+ const end=air.at(-1);assert.ok(end[4]==='#80a857'&&end[0][0]===20&&end[1][0]===20&&end[2][0]>20.3&&end[2][1]<-1,'a bank below the open end');
+ console.log('A path across a slope: level, over the ground, grass bank below and at an open end, joined to the kerb ahead or at the crossing beside it: OK');}
 
 // 2. On the real map.
 {const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),t=data.terrain,segments=streetSegments(data.roads),index=segmentIndex(segments);

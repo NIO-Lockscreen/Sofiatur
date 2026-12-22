@@ -14,6 +14,10 @@ for(const s of lights.signals){for(const [a,b,w] of roads)assert.ok(projectPoint
  assert.ok(s.facing[0]*(s.x-centre[0])+s.facing[1]*(s.z-centre[1])>8,'Signal stands on its road, before the junction');}
 const lamp=colour=>{const found=[];scene.traverse(o=>{if(o.isMesh&&o.material.color?.getHexString()===colour)found.push(o);});return found.length;};
 
+// A stop line lies before the crossing in front of the lights, not between the crossing and the junction, and the light stands beside it.
+for(const g of data.street.traffic_signals){const ahead=p=>(p[0]-g.p[0])*g.d[0]+(p[1]-g.p[1])*g.d[1];for(const c of data.street.crossings)if(Math.hypot(c.p[0]-g.p[0],c.p[1]-g.p[1])<12)assert.ok(ahead(c.p)>4,`Stop line ${g.p} before the crossing`);
+ const l=lights.signals.map(s=>[Math.hypot(s.x-g.p[0],s.z-g.p[1]),ahead([s.x,s.z])]).sort((a,b)=>a[0]-b[0])[0];assert.ok(l[0]<6&&l[1]>-2.2,`Light beside the stop line (${l.map(v=>v.toFixed(1))})`);}
+
 // Red while the car is on its way, red and amber on arrival, then green at the junction; amber and red after it leaves.
 const pos=new T.Vector3(centre[0]-200,0,centre[1]),step=(x,t=.05)=>{pos.x=x;lights.update(t,pos);return lights.state();};
 assert.equal(step(centre[0]-200),'red');assert.equal(lamp('ff3b2f'),4);assert.equal(lamp('3ee27a'),0);

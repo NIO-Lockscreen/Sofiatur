@@ -90,12 +90,14 @@ not an architectural survey or a guarantee of present-day conditions.
   marked the yard, pulled 2.5 m back from the Selsbakkvegen crossing. The pantograph reaches just
   under the modelled contact wire.
 
-- Uno-X Munkvoll fuel station (OSM 211034767, tagged `building=roof`): the canopy's outline and
-  height use the same surveyed footprint as every other `building=roof`. A road photo beside it
-  shows a yellow canopy and fascia with a red-and-white "Uno X" logo sign on its road-facing
-  edge, and fuel pumps underneath; those are confirmed from the photo. How many pumps there are
-  and exactly where they stand is an estimate, since the photo's angle does not show the whole
-  forecourt.
+- Uno-X Munkvoll fuel station (OSM 211034767, tagged `building=roof`). Drawn by `addFuelCanopy` in `dist/munkvoll.js`.
+  - From the laser survey of 2022: the canopy is a shallow V, 5.4 m above the forecourt along both long edges and 4.95 m
+    over the middle, and a price pylon 7.0 m high stands 3 m outside it, towards the road. The outline is OSM's and agrees with the survey.
+  - From a road photo (FV6650, metre 3141, July 2025): yellow canopy and pylon, two grey columns on round concrete bases
+    down the middle with a pump at each, a paved forecourt with a pale slab under the canopy, "Uno" in black and a white X
+    on red by the corner nearest the road, and dark number panels on the pylon.
+  - Estimated: where along the canopy the columns and pumps stand (the photo gives 7 to 8 m between them), how far the
+    paving reaches, and the logo at the top of the pylon (a tree hides it in the photo). The game shows no prices.
 
 ## Transit and NIO
 

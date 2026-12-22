@@ -75,6 +75,28 @@ every street has lamps. A slim grey pole, 7.6 m (estimate), with a 2 m arm over 
 with a pale underside, or a lamp head on the pole beside a car park or a path. A lamp OSM puts on a carriageway or its kerb
 stands on the verge (half a road + 0.7 m + 0.4 m from the centre line).
 
+**Lane lines** (22 December 2026; not OSM). Byåsveien is the only road in the game with a centre line; road photos show that
+Bøckmans veg has none. The pattern comes from the road authority's photos (Statens vegvesen, Vegbilder, 14 July 2025, NLOD): 66 photos along
+Byåsveien were flattened to a view from above and the lines read off them. The photos were only looked at; nothing of them is in the game.
+
+| Stretch | Centre line | White edge lines |
+| --- | --- | --- |
+| Munkvoll to the north end of Dalgårdbrua (metre 2766 to 3850) | yellow, 3 m dashes, 1 m gaps | none, kerbs |
+| Dalgårdbrua to the south edge of the map (3887 to 6066) | yellow, 9 m dashes, 3 m gaps | both sides |
+| in that stretch: metre 4446 to 4650, 4966 to 5155, 5560 to 5630 | two unbroken yellow lines | both sides |
+
+Dash and gap are 3 : 1 in the photos, and the dashes are about three times longer in the south; the lengths in metres are those of the
+Norwegian warning line (varsellinje) with these proportions. `LINES` in `dist/road-surface.js` holds the places. Line ends are right to
+within about 20 m (the photos stand 20 m apart). **Estimates:** metre 5413 to 5534 (the junction at Stavset), where the photos
+show fresh asphalt without lines, takes the pattern of the road beside it. Left out: the left-turn lane at metre 5015, and places where one of the two
+lines is dashed. No line is drawn over a zebra crossing.
+
+**Bridges and the mast at Stavset** (22 December 2026, the same photos). Dalgårdbrua and Kystadbrua have a blue-green railing with grey mesh panels
+and a grey pipe rail in front (it was a grey rail on a concrete wall). Stavset Gangbru has a dark green railing. The phone mast beside it is a
+slim lattice on a square base clad in brown boards: base about 3.7 m wide and 6.9 m high by sight lines, mast at least 35 m (35 drawn, estimate).
+The small timber hut behind it and the bridge's single round column are not drawn. Guard rails have weathered grey posts, as the photos and the road
+database say (wooden posts, steel beam or tube).
+
 ## Drawing
 
 Everything on a road stands on `roadTop(x, z)` (markings 6 cm above it, over the 4 cm centre-line dashes) and

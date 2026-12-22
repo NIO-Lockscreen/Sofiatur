@@ -1,5 +1,6 @@
 import {drawSign,createFacades} from './munkvoll.js';
-import {addBuildingRoof} from './building-roofs.js';
+import {addBuildingRoof,offsetPolygon} from './building-roofs.js';
+import {measuredShell} from './measured-shell.js';
 // Bunnpris Ugla at Odd Husbys veg and Stavset senter with Rema 1000, at the far end of the detour south. Footprints,
 // car parks and aisles are OSM (add-stavset.py); forms, colours and signs follow the user's photographs, listed with
 // their uncertainty in docs/stavset-references.md. Dimensions are visual estimates.
@@ -72,63 +73,62 @@ function addBunnpris({T,scene,height,bucket,tri,quad,box}){
 }
 
 // ----- Stavset senter (OSM 89061195) with Rema 1000 --------------------------------------------------------------------
-// One storey of light render with blue trim and a low grey hipped metal roof (user's photo 4). Rema 1000's entrance
-// (photo 3) is a tall black block in the middle of the south front: big white STAVSET SENTER letters on top, a white
-// portal, and the REMA 1000 logo over the doors. Glazed shop fronts along the car park, with the bakery, the pharmacy,
-// the hairdresser and the florist named where OSM puts them. Frame: u along the front (east), v out of it (south).
-const SS={o:[134.5,1358.86],u:[.9798,-.1998],wall:5.4,rema:[5,8]}; // rema: footprint points 5..8 are the entrance front
+// Walls and roofs as measured from the air (22 December 2026): a flat roof 6 m up, a lean-to down to under 4 m along the car park, a low wing in the west and a
+// black block 8 m high in the corner towards Byåsveien. A road photo from 2025 gives the white edge along the walls, the black block with the shops' names, the
+// brown doors and the windows in the west; the user's photo 3 gives Rema 1000's entrance: a black block with white STAVSET SENTER letters, a white portal and the
+// REMA 1000 logo over the doors. Numbers are corners of the footprint. What is measured and what is estimated: docs/stavset-references.md.
+const SS={rema:[5,8],block:[29,30,31],edge:1.05}; // Rema's front runs between corners 5 and 8
 export const senterFrame=SS;
-function addSenter({T,scene,building,height,bucket,tri,quad,box}){
- let p=building.p.slice(0,-1);const [r0,r1]=SS.rema,A=p[r0],C=p[r1];p=[...p.slice(0,r0+1),...p.slice(r1)]; // straight Rema front
- const [ux,uz]=SS.u,nx=-uz,nz=ux,H=SS.wall;
- const cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length,b=bucket(cx,cz);
- const y=height((A[0]+C[0])/2+nx*3,(A[1]+C[1])/2+nz*3)+.12; // floor level with the car park at the entrance
- const inside=(x,z)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [ax,az]=p[j],[bx,bz]=p[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
- const WHITE='#eceeea',BLUE='#1f58b0',GLASS='#3a4d57';
- const edges=[];
- for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<.2)continue;const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;let ox=-dz,oz=dx;
-  if(inside((a[0]+c[0])/2+ox*.3,(a[1]+c[1])/2+oz*.3)){ox=-ox;oz=-oz;}const at=(d,h,o=0)=>[a[0]+dx*d+ox*o,h,a[1]+dz*d+oz*o];edges.push({a,c,len,dx,dz,ox,oz,at,rema:a===A});}
- for(const e of edges){const {a,c,len,at}=e;
-  quad(b,[a[0],Math.min(height(...a),y)-.5,a[1]],[c[0],Math.min(height(...c),y)-.5,c[1]],[c[0],y+.3,c[1]],[a[0],y+.3,a[1]],'#a9aca6');
-  if(e.rema)continue;quad(b,at(0,y+.3),at(len,y+.3),at(len,y+H),at(0,y+H),WHITE);
-  quad(b,at(0,y+H-.55,.06),at(len,y+H-.55,.06),at(len,y+H,.06),at(0,y+H,.06),BLUE);
-  for(let d=3;d<len-1;d+=7)quad(b,at(d-.18,y+.3,.07),at(d+.18,y+.3,.07),at(d+.18,y+H-.55,.07),at(d-.18,y+H-.55,.07),BLUE);
-  // Shop fronts towards the car park: glass in blue frames under a white band.
-  if(e.oz>.55&&len>2.5){for(let d=.6;d<len-.8;d+=1.6){const w=Math.min(1.45,len-.6-d);quad(b,at(d,y+.35,.08),at(d+w,y+.35,.08),at(d+w,y+3.05,.08),at(d,y+3.05,.08),GLASS);quad(b,at(d+w,y+.35,.09),at(d+w+.12,y+.35,.09),at(d+w+.12,y+3.1,.09),at(d+w,y+3.1,.09),BLUE);}
-   quad(b,at(.5,y+3.05,.09),at(len-.5,y+3.05,.09),at(len-.5,y+3.2,.09),at(.5,y+3.2,.09),BLUE);}
- }
- // Low hipped roof in grey metal over the whole centre, sealed to the walls.
- let area=0;for(let i=0;i<p.length;i++)area+=p[i][0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*p[i][1];
- addBuildingRoof({T,p,cx,cz,y,h:H,style:{roofShape:'hipped',roofRise:3.2},t:{},area:Math.abs(area/2),b,tri,quad,colour:WHITE,roofcolour:'#a7aeb1'});
+function addSenter({T,scene,data,building,height,bucket,tri,quad,box}){
+ const WHITE='#f1f2ef',WALL='#dfdfd8',FRAME='#3f3b38',GLASS='#3a4d57',BROWN='#4d3f37',BLACK='#24282a';
+ const p=building.p.slice(0,-1),shell=measuredShell({T,data,building,height,bucket,tri,quad,wall:WALL,roof:'#a7aeb1',trim:WHITE,overhang:.2});if(!shell)return null;
+ const {y,b}=shell,sgn=p.reduce((s,a,i)=>{const c=p[(i+1)%p.length];return s+a[0]*c[1]-c[0]*a[1];},0)>0?1:-1;
+ const frame=(a,c,push=0)=>{const len=Math.hypot(c[0]-a[0],c[1]-a[1])||1,dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len,ox=sgn*dz,oz=-sgn*dx;return {a,c,len,dx,dz,ox,oz,at:(d,h,o=0)=>[a[0]+dx*d+ox*(o+push),h,a[1]+dz*d+oz*(o+push)]};};
+ const edges=p.map((a,i)=>frame(a,p[(i+1)%p.length])),rect=(e,d0,d1,h0,h1,col,o=.05)=>quad(b,e.at(d0,y+h0,o),e.at(d1,y+h0,o),e.at(d1,y+h1,o),e.at(d0,y+h1,o),col);
+ const window=(e,d0,d1,h0,h1,panes)=>{rect(e,d0,d1,h0,h1,FRAME,.06);const w=(d1-d0-.08)/panes;for(let k=0;k<panes;k++)rect(e,d0+.08+w*k,d0+w*(k+1),h0+.08,h1-.08,GLASS,.09);};
+ // The white edge along the top of every wall, and shop fronts under it towards the car park. A wall may have several heights along it.
+ const shops=[],[r0,r1]=SS.rema;
+ for(const w of shell.walls){const len=Math.hypot(w.c[0]-w.a[0],w.c[1]-w.a[1]);if(len<.15)continue;const e=frame(w.a,w.c),t0=w.part.top(w.a),t1=w.part.top(w.c);
+  quad(b,e.at(0,y+t0-SS.edge,.04),e.at(len,y+t1-SS.edge,.04),e.at(len,y+t1,.04),e.at(0,y+t0,.04),WHITE);
+  if(e.oz<.55||len<2.5||(w.edge>=r0&&w.edge<r1))continue;const top=Math.min(t0,t1)-SS.edge-.05,n=Math.max(1,Math.round((len-1)/6)),bay=(len-1)/n;
+  for(let k=0;k<n;k++)window(e,.5+bay*k+.1,.5+bay*(k+1)-.1,.25,Math.max(1.9,Math.min(2.45,top)),Math.max(1,Math.round(bay/1.6)));
+  shops.push({e,len,h:Math.min(t0,t1)-SS.edge/2});}
+ // The black block in the north-west corner, with the names that can be read in the photo.
+ const [c0,c1,c2]=offsetPolygon(SS.block.map(i=>p[i]),[.16,.16,.16]),H1=8.1; // just outside the roof edge
+ for(const e of [frame(c0,c1),frame(c1,c2),frame(c2,c0)]){const lo=v=>Math.min(height(...v),y)-.5;quad(b,[e.a[0],lo(e.a),e.a[1]],[e.c[0],lo(e.c),e.c[1]],[e.c[0],y+H1,e.c[1]],[e.a[0],y+H1,e.a[1]],BLACK);}
+ tri(b,[c0[0],y+H1,c0[1]],[c1[0],y+H1,c1[1]],[c2[0],y+H1,c2[1]],BLACK);
+ {const e=frame(c1,c2);[['FIINBECK & FIA',5.6,.62],['MESTER GRØNN',4.3,.62],['+ APOTEK 1',3,.62]].forEach(([t,h,s])=>drawSign(T,scene,t,e.at(e.len/2,y+h,.06),[e.ox,e.oz],e.len-1.6,s,'#f3f3ef',null));}
+ // The west side: window, two brown doors, a dark canopy in the corner, a pizza place's board (its name cannot be read) and the windows beside it.
+ window(edges[31],1.4,3.5,1.5,2.6,2);rect(edges[34],.6,2.9,0,2.1,BROWN,.06);rect(edges[35],.5,1.6,.1,2.2,BROWN,.06);
+ {const e=edges[35],m=e.at(e.len/2,y+2.62,.8);box(b,m[0],m[1],m[2],e.len,.36,1.6,'#565b5e',Math.atan2(-e.dz,e.dx));for(const d of [.12,e.len-.12]){const q=e.at(d,y+1.2,1.45);box(b,q[0],q[1],q[2],.14,2.5,.14,BROWN,Math.atan2(-e.dz,e.dx));}}
+ {const e=edges[36],pizza=(q,w,h)=>{q.fillStyle='#3b322d';q.beginPath();q.roundRect(h*.2,0,w-h*.2,h,[h*.5,h*.06,h*.06,h*.5]);q.fill();const x=h*.62,r=h*.36;q.fillStyle='#d9a050';q.beginPath();q.arc(x,h/2,r,0,7);q.fill();q.fillStyle='#c8432f';q.beginPath();q.arc(x,h/2,r*.82,0,7);q.fill();q.fillStyle='#f0cf78';for(const [u,v] of [[0,-.4],[.42,.1],[-.38,.15],[.05,.5]]){q.beginPath();q.arc(x+u*r,h/2+v*r,r*.17,0,7);q.fill();}q.font=`bold ${Math.round(h*.5)}px Georgia, serif`;q.textAlign='center';q.textBaseline='middle';q.fillStyle='#e0776b';q.fillText('Pizza',(w+h*1.1)/2,h*.54,w-h*1.5);};
+  picture(T,scene,'Pizza',e.at(1.55,y+2.95,.12),[e.ox,e.oz],2.3,.68,pizza,512);window(e,1.1,2.8,1.2,2.3,2);window(e,3.5,4.7,1.2,2.05,2);window(e,6.2,12.8,1.2,2.35,4);}
  // Rema 1000's entrance: the black block, the white portal and the signs.
- const e=edges.find(x=>x.rema),{len,at,ox,oz}=e,angle=Math.atan2(-e.dz,e.dx),n=[ox,oz],H2=8.3;
- const blk=(d,h,o)=>at(d,h,o);
- quad(b,blk(0,y+.3),blk(len,y+.3),blk(len,y+H2),blk(0,y+H2),'#222629');
- for(const [d0,d1] of [[0,0],[len,len]]){quad(b,blk(d0,y+H,0),blk(d0,y+H,-1.2),blk(d0,y+H2,-1.2),blk(d0,y+H2,0),'#222629');}
- quad(b,blk(0,y+H2,0),blk(len,y+H2,0),blk(len,y+H2,-1.2),blk(0,y+H2,-1.2),'#2b2f32');quad(b,blk(0,y+H,-1.2),blk(len,y+H,-1.2),blk(len,y+H2,-1.2),blk(0,y+H2,-1.2),'#222629');
- drawSign(T,scene,'STAVSET SENTER',blk(len/2,y+7.05,.1),n,len-1.2,1.25,'#f3f3ef',null);
+ const e=frame(p[r0],p[r1],.7),{len,at,ox,oz}=e,angle=Math.atan2(-e.dz,e.dx),n=[ox,oz],H2=8.3;
+ quad(b,at(0,y-.4),at(len,y-.4),at(len,y+H2),at(0,y+H2),BLACK);
+ for(const d of [0,len])quad(b,at(d,y-.4,0),at(d,y-.4,-1.9),at(d,y+H2,-1.9),at(d,y+H2,0),BLACK);
+ quad(b,at(0,y+H2,0),at(len,y+H2,0),at(len,y+H2,-1.9),at(0,y+H2,-1.9),'#2b2f32');quad(b,at(0,y+2.8,-1.9),at(len,y+2.8,-1.9),at(len,y+H2,-1.9),at(0,y+H2,-1.9),BLACK);
+ drawSign(T,scene,'STAVSET SENTER',at(len/2,y+7.05,.1),n,len-1.2,1.25,'#f3f3ef',null);
  // White portal: a beam out over the doors on two pillars, the left one leaning out as in the photo.
- const portal=(d,h,o)=>blk(d,h,o),bx=portal(len/2,y+5.05,1.45);box(b,bx[0],bx[1],bx[2],len-.4,.55,2.9,'#f4f5f2',angle);
- for(const [d,lean] of [[.55,.7],[len-.55,0]]){const lo=portal(d,y,2.35),hi=portal(d-lean,y+4.8,2.35);const t=.32;
+ const bx=at(len/2,y+5.05,1.45);box(b,bx[0],bx[1],bx[2],len-.4,.55,2.9,'#f4f5f2',angle);
+ for(const [d,lean] of [[.55,.7],[len-.55,0]]){const lo=at(d,y,2.35),hi=at(d-lean,y+4.8,2.35);const t=.32;
   for(const s of [-1,1])quad(b,[lo[0]+e.dx*t*s,lo[1],lo[2]+e.dz*t*s],[hi[0]+e.dx*t*s,hi[1],hi[2]+e.dz*t*s],[hi[0]+e.dx*t*s+ox*.5,hi[1],hi[2]+e.dz*t*s+oz*.5],[lo[0]+e.dx*t*s+ox*.5,lo[1],lo[2]+e.dz*t*s+oz*.5],'#f4f5f2');
-  quad(b,[lo[0]-e.dx*t,lo[1],lo[2]-e.dz*t],[lo[0]+e.dx*t,lo[1],lo[2]+e.dz*t],[hi[0]+e.dx*t,hi[1],hi[2]+e.dz*t],[hi[0]-e.dx*t,hi[1],hi[2]-e.dz*t],'#f4f5f2');}
- picture(T,scene,'REMA 1000',blk(len/2,y+3.95,.14),n,7.6,1.4,remaLogo);
- const pane=(d0,d1,h0,h1,col,o=.08)=>quad(b,blk(d0,y+h0,o),blk(d1,y+h0,o),blk(d1,y+h1,o),blk(d0,y+h1,o),col);
- pane(3.3,6.5,.3,2.7,'#1a1d1f');pane(3.45,6.35,.35,2.6,GLASS,.1);pane(4.88,4.92,.35,2.6,'#1a1d1f',.12);
+  for(const o of [0,.5])quad(b,[lo[0]-e.dx*t+ox*o,lo[1],lo[2]-e.dz*t+oz*o],[lo[0]+e.dx*t+ox*o,lo[1],lo[2]+e.dz*t+oz*o],[hi[0]+e.dx*t+ox*o,hi[1],hi[2]+e.dz*t+oz*o],[hi[0]-e.dx*t+ox*o,hi[1],hi[2]-e.dz*t+oz*o],'#f4f5f2');}
+ picture(T,scene,'REMA 1000',at(len/2,y+3.95,.14),n,7.6,1.4,remaLogo);
+ const pane=(d0,d1,h0,h1,col,o=.08)=>rect(e,d0,d1,h0,h1,col,o);
+ pane(3.3,6.5,.05,2.7,'#1a1d1f');pane(3.45,6.35,.1,2.6,GLASS,.1);pane(4.88,4.92,.1,2.6,'#1a1d1f',.12);
  for(const [d0,d1] of [[.9,3],[6.9,len-.8]]){pane(d0,d1,.3,.95,REMA_BLUE,.1);pane(d0,d1,.95,2.9,GLASS,.1);for(let d=d0+1.2;d<d1-.2;d+=1.2)pane(d-.04,d+.04,.95,2.9,'#1a1d1f',.12);}
- picture(T,scene,'Bare lave priser',blk(len-3.6,y+.62,.13),n,2.6,.3,(q,w,h)=>{q.fillStyle='#fff';q.font=`bold ${h*.62}px Arial`;q.textAlign='center';q.textBaseline='middle';q.fillText('Bare lave priser',w/2,h*.55,w*.95);},256);
+ picture(T,scene,'Bare lave priser',at(len-3.6,y+.62,.13),n,2.6,.3,(q,w,h)=>{q.fillStyle='#fff';q.font=`bold ${h*.62}px Arial`;q.textAlign='center';q.textBaseline='middle';q.fillText('Bare lave priser',w/2,h*.55,w*.95);},256);
  // Granite blocks in front of the entrance (photo 3).
- for(const [d,o] of [[-2.2,4.4],[1.2,6.8],[4.8,7.4],[8.4,7],[12,5.2]]){const [x,,z]=blk(d,0,o);box(b,x,height(x,z)+.4,z,.9,.8,.9,'#b9b8b1',angle+.3);}
- // Shop signs along the front, where OSM puts the shops; a second REMA 1000 logo faces Byåsveien.
- const near=(x,z)=>edges.filter(k=>k.oz>.55&&!k.rema&&k.len>5).map(k=>{const t=Math.max(1.5,Math.min(k.len-1.5,(x-k.a[0])*k.dx+(z-k.a[1])*k.dz));const q=k.at(t,0);return {k,t,dist:Math.hypot(q[0]-x,q[2]-z)};}).sort((a,b)=>a.dist-b.dist)[0];
+ for(const [d,o] of [[-2.2,4.4],[1.2,6.8],[4.8,7.4],[8.4,7],[12,5.2]]){const [x,,z]=at(d,0,o);box(b,x,height(x,z)+.4,z,.9,.8,.9,'#b9b8b1',angle+.3);}
+ // Shop signs along the front, on the white edge, where OSM puts the shops; a second REMA 1000 logo faces Byåsveien.
+ const near=(x,z)=>shops.filter(s=>s.len>4.8).map(s=>{const t=Math.max(2.3,Math.min(s.len-2.3,(x-s.e.a[0])*s.e.dx+(z-s.e.a[1])*s.e.dz)),q=s.e.at(t,0);return {...s,t,dist:Math.hypot(q[0]-x,q[2]-z)};}).sort((a,b)=>a.dist-b.dist)[0];
  for(const [name,x,z,fg,bg,w] of [['Byåsen Bakeri',143.9,1358.7,'#f6ecd4','#6b4a33',4.2],['APOTEK 1',165,1358,'#ffffff','#00843d',3.4],['FIINBECK & FIA',176.2,1347.6,'#303234','#f4f3ef',4.4],['MESTER GRØNN',192,1346,'#ffffff','#2f7d3a',4.2]]){
-  const s=near(x,z);if(s)drawSign(T,scene,name,s.k.at(s.t,y+H-1.05,.16),[s.k.ox,s.k.oz],w,.62,fg,bg);}
- const back=edges.filter(k=>k.oz<-.6).sort((a,b)=>b.len-a.len)[0];
- if(back)picture(T,scene,'REMA 1000 (Byåsveien)',back.at(back.len/2,y+H-1.6,.16),[back.ox,back.oz],9,1.65,remaLogo);
+  const s=near(x,z);if(s)drawSign(T,scene,name,s.e.at(s.t,y+s.h,.16),[s.e.ox,s.e.oz],w,.62,fg,bg);}
+ const back=edges.filter(k=>k.oz<-.6).sort((a,b)=>b.len-a.len)[0];picture(T,scene,'REMA 1000 (Byåsveien)',back.at(back.len/2,y+4.1,.16),[back.ox,back.oz],9,1.65,remaLogo);
  const xs=p.map(v=>v[0]),zs=p.map(v=>v[1]);
  return {bounds:[Math.min(...xs)-4,Math.min(...zs)-4,Math.max(...xs)+4,Math.max(...zs)+4]};
 }
-
 export function addStavset(args){const id=String(args.building.id);return id==='1037053709'?addBunnpris(args):id==='89061195'?addSenter(args):null;}
 
 // Around the two shops: the goods door at Bunnpris, parking bays in both car parks, the trolley shelter at Stavset.

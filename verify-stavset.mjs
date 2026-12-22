@@ -91,9 +91,9 @@ let points=[];const scene=new T.Scene(),bucket=()=>({}),tri=(b,...v)=>points.pus
 const building=id=>data.buildings.find(b=>String(b.id)===id),named=name=>{const f=[];scene.traverse(o=>{if(o.name===name)f.push(o);});return f;};
 const inRing=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,az]=poly[j],[bx,bz]=poly[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
 const normal=o=>new T.Vector3(0,0,1).applyEuler(o.rotation),nearRoad=(x,z,type)=>Math.min(...data.roads.filter(r=>!type||r.type!=='service').flatMap(r=>r.p.slice(1).map((p,i)=>projectPoint([x,z],r.p[i],p).distance)));
-for(const id of ['1037053709','89061195']){points=[];const r=addStavset({T,scene,building:building(id),height,bucket,tri,quad,box});assert.ok(r&&points.length>200,`${id} modelled (${points.length} vertices)`);assert.ok(points.every(p=>p.every(Number.isFinite)));
+for(const id of ['1037053709','89061195']){points=[];const r=addStavset({T,scene,data,building:building(id),height,bucket,tri,quad,box});assert.ok(r&&points.length>200,`${id} modelled (${points.length} vertices)`);assert.ok(points.every(p=>p.every(Number.isFinite)));
  for(const [x,z] of building(id).p)assert.ok(x>=r.bounds[0]&&x<=r.bounds[2]&&z>=r.bounds[1]&&z<=r.bounds[3],'Footprint inside the tree-free extent');}
-assert.equal(addStavset({T,scene,building:building('191198632'),height,bucket,tri,quad,box}),null,'The old house keeps the generic builder');
+assert.equal(addStavset({T,scene,data,building:building('191198632'),height,bucket,tri,quad,box}),null,'The old house keeps the generic builder');
 // Bunnpris: the big letters on the gable look onto Odd Husbys veg, the road south to Stavset; the car park is on the canopy side.
 const [letters]=named('BUNNPRIS'),n=normal(letters);
 assert.ok(!inRing(building('1037053709').p,letters.position.x+n.x,letters.position.z+n.z),'BUNNPRIS on the outside of the gable');
