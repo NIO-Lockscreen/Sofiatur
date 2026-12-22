@@ -135,3 +135,23 @@ Also from these photos:
 - **Bygger'n Stavset**: height from the survey, colours and the white roof edge from the photo. The timber racks in its yard are not drawn: they were put there after the survey and the photo does not place them. No sign can be read in the photo, so the game has none.
 
 Less certain: 105218791 and 646058753 (seen from the side only), 181024619, 1036716450 and 189462758 (partly hidden). The town roads that are not county roads (Hallset, Dalgård, Stavset) have no such photos: colours there still come from the earlier sources in this file, or are estimates.
+
+## Public shopfronts: what is verified and what is an estimate (22 December 2026)
+
+"Survey" is Kartverket's laser survey of 2022: heights and roof shape. "Road photo" is Statens vegvesen's Vegbilder of 14 July 2025 (NLOD), only looked at. A place no road
+photo shows was not checked again in this pass; its earlier source stands.
+
+| Place | Shape | Walls, front and sign | Estimate |
+| --- | --- | --- | --- |
+| Stavset senter, Rema 1000 | survey | road photo (west), the user's photos (entrance, car park) | height of the entrance block, how the glass is divided, sign colours, the logo towards Byåsveien |
+| Uno-X Munkvoll | survey | road photo | place of columns and pumps, how far the paving reaches |
+| Bygger'n Stavset | survey | road photo | windows on the sides the photo does not show |
+| KIWI Dalgård | survey | the chain's aerial photo of 2017 | changes since then |
+| Palermo, Sunny Beach, Byåsen Fotklinikk, Sabrura, Lille Szechuan | survey | road photo, Palermo's own gallery | sizes of signs |
+| Pizzabakeren, the tram museum, the old tram hall | survey | open photos, 2023 for the museum and the hall | sizes of signs, date of Pizzabakeren's photo |
+| Boreal workshop | survey | the user's photo, road photo | width of the door, size of the sign |
+| Extra Ugla | prospectus (built after the survey) | the developer's prospectus | windows |
+| Bunnpris Ugla | by eye | the user's photos | all measures |
+| iPhonREP (189462740) | survey | wall and window colours from a road photo | the sign: the photo does not show it, so none is drawn |
+| Circle K at Stavset | outline from OpenStreetMap | no open photo | colours, height, columns |
+| Mikalsen Bakeri at Dalgård, Galleri Lilje | survey | no open photo | all of the front; no sign is drawn |

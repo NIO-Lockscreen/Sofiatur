@@ -120,7 +120,7 @@ function addSenter({T,scene,data,building,height,bucket,tri,quad,box}){
  for(const [d0,d1] of [[.9,3],[6.9,len-.8]]){pane(d0,d1,.3,.95,REMA_BLUE,.1);pane(d0,d1,.95,2.9,GLASS,.1);for(let d=d0+1.2;d<d1-.2;d+=1.2)pane(d-.04,d+.04,.95,2.9,'#1a1d1f',.12);}
  picture(T,scene,'Bare lave priser',at(len-3.6,y+.62,.13),n,2.6,.3,(q,w,h)=>{q.fillStyle='#fff';q.font=`bold ${h*.62}px Arial`;q.textAlign='center';q.textBaseline='middle';q.fillText('Bare lave priser',w/2,h*.55,w*.95);},256);
  // Granite blocks in front of the entrance (photo 3).
- for(const [d,o] of [[-2.2,4.4],[1.2,6.8],[4.8,7.4],[8.4,7],[12,5.2]]){const [x,,z]=at(d,0,o);box(b,x,height(x,z)+.4,z,.9,.8,.9,'#b9b8b1',angle+.3);}
+ for(const [d,o] of [[-2.2,3.7],[1.2,6.1],[4.8,6.7],[8.4,6.3],[12,4.5]]){const [x,,z]=at(d,0,o);box(b,x,height(x,z)+.4,z,.9,.8,.9,'#b9b8b1',angle+.3);}
  // Shop signs along the front, on the white edge, where OSM puts the shops; a second REMA 1000 logo faces Byåsveien.
  const near=(x,z)=>shops.filter(s=>s.len>4.8).map(s=>{const t=Math.max(2.3,Math.min(s.len-2.3,(x-s.e.a[0])*s.e.dx+(z-s.e.a[1])*s.e.dz)),q=s.e.at(t,0);return {...s,t,dist:Math.hypot(q[0]-x,q[2]-z)};}).sort((a,b)=>a.dist-b.dist)[0];
  for(const [name,x,z,fg,bg,w] of [['Byåsen Bakeri',143.9,1358.7,'#f6ecd4','#6b4a33',4.2],['APOTEK 1',165,1358,'#ffffff','#00843d',3.4],['FIINBECK & FIA',176.2,1347.6,'#303234','#f4f3ef',4.4],['MESTER GRØNN',192,1346,'#ffffff','#2f7d3a',4.2]]){

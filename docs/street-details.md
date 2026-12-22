@@ -91,6 +91,14 @@ within about 20 m (the photos stand 20 m apart). **Estimates:** metre 5413 to 55
 show fresh asphalt without lines, takes the pattern of the road beside it. Left out: the left-turn lane at metre 5015, and places where one of the two
 lines is dashed. No line is drawn over a zebra crossing.
 
+**The lights at Munkvoll** (22 December 2026; road photos of FV6656, metres 2110 to 2233). The crossing on Bøckmans veg (OSM `crossing=traffic_signals`, way 963312312) is
+striped in four photos, so it is striped here (`m` in `street.crossings`; no blue signs seen). The stop line lies 5.4 m before the middle of the crossing; the game had it
+between the crossing and the junction. The same distance is used on Selsbakkvegen, where no photo shows it (**estimate**). The lights stand by the stop lines.
+Not drawn: the straight-on and right-turn arrows west of the junction. The road is about 8.7 m wide with three lanes there; the game's is 6.1 m with two.
+
+**Ends of paths** (22 December 2026, `dist/path-bed.js`). A path that ends within 9 m of a mapped crossing, but misses the road straight ahead, turns to the kerb at the crossing.
+Any other end that stands over the ground gets a grass bank. Nothing is joined where no crossing is mapped.
+
 **Bridges and the mast at Stavset** (22 December 2026, the same photos). Dalgårdbrua and Kystadbrua have a blue-green railing with grey mesh panels
 and a grey pipe rail in front (it was a grey rail on a concrete wall). Stavset Gangbru has a dark green railing. The phone mast beside it is a
 slim lattice on a square base clad in brown boards: base about 3.7 m wide and 6.9 m high by sight lines, mast at least 35 m (35 drawn, estimate).
