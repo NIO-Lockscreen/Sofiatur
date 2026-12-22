@@ -265,23 +265,27 @@ export function addMunkvollDetails({T,scene,data,wallBase,height=null,bucket,qua
 }
 function insidePolygon(poly,x,z){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,az]=poly[j],[bx,bz]=poly[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;}return inside;}
 
-// Uno-X Munkvoll (22 December 2026): the canopy's shape and size are the surveyed OSM footprint, like any building=roof; the yellow colour, the
-// red-and-white logo on the fascia and the row of pumps underneath are read from a road photo beside it. The pumps' exact number and spacing is an
-// estimate (docs/munkvoll-references.md); everything else here is as photographed.
-export function addFuelCanopy({T,scene,data,building,height,bucket,tri,quad,box}){
- if(String(building.id)!=='211034767')return null;
- const p=building.p.slice(0,-1),n=p.length,cx=p.reduce((s,v)=>s+v[0],0)/n,cz=p.reduce((s,v)=>s+v[1],0)/n,b=bucket(cx,cz);
- const hs=p.map(v=>height(...v)),y=Math.max(...hs),area=Math.abs(p.reduce((s,v,i)=>{const w=p[(i+1)%n];return s+v[0]*w[1]-w[0]*v[1];},0))/2,top=y+(parseFloat(building.t.height)||(area>60?4.8:2.4));
- for(const f of T.ShapeUtils.triangulateShape(p.map(v=>new T.Vector2(...v)),[])){tri(b,...f.map(i=>[p[i][0],top,p[i][1]]),'#f2c21a');tri(b,...f.map(i=>[p[i][0],top-.35,p[i][1]]),'#d9ad12');}
- let longest=null;
- for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];quad(b,[a[0],top-.35,a[1]],[c[0],top-.35,c[1]],[c[0],top,c[1]],[a[0],top,a[1]],'#f2c21a');
-  const x=a[0]+(cx-a[0])*.12,z=a[1]+(cz-a[1])*.12;box(b,x,(height(x,z)+top)/2,z,.22,top-height(x,z),.22,'#e8e6df');
-  const len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(!longest||len>longest.len)longest={a,c,len};}
- // the fascia sign faces outward from the canopy's centre, on its longest edge
- {const {a,c}=longest,mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz)||1,nx=dz/l,nz=-dx/l,out=(nx*(mx-cx)+nz*(mz-cz))>=0?1:-1,at=[mx+nx*out*.15,top-.18,mz+nz*out*.15];
-  drawSign(T,scene,[['Uno',null,1],['X','#d9322e',1]],at,[nx*out,nz*out],Math.min(3.2,l*.6),1,'#1d1d1d','#f2c21a');}
- // a short row of pumps under the canopy, spaced along its length: an estimate of how many and where
- const span=Math.max(...p.map(v=>v[0]))-Math.min(...p.map(v=>v[0])),depth=Math.max(...p.map(v=>v[1]))-Math.min(...p.map(v=>v[1])),along=span>=depth,count=Math.max(1,Math.min(3,Math.floor((along?span:depth)/3)));
- for(let i=0;i<count;i++){const t=(i+.5)/count,x=along?Math.min(...p.map(v=>v[0]))+span*t:cx,z=along?cz:Math.min(...p.map(v=>v[1]))+depth*t;box(b,x,height(x,z)+.65,z,.55,1.3,.45,'#eef0ee');box(b,x,height(x,z)+1.32,z,.5,.12,.4,'#2d3234');}
- return {bounds:[Math.min(...p.map(v=>v[0]))-1,Math.min(...p.map(v=>v[1]))-1,Math.max(...p.map(v=>v[0]))+1,Math.max(...p.map(v=>v[1]))+1]};
+// Uno-X Munkvoll (22 December 2026, docs/munkvoll-references.md): a yellow canopy in the shape of a shallow V. Measured from the air: 5.4 m along both long edges, 4.95 m
+// over the middle, and the 7 m price pylon beside it. From a road photo: two grey columns on concrete bases down the middle, a pump at each, a paved forecourt,
+// the logo at the corner by the road. Estimated: where along the canopy the columns stand (the photo gives 7 to 8 m between them), how far the paving reaches, the pumps' details, and the pylon's panels (no prices are shown).
+export const FUEL={id:'211034767',edge:5.4,middle:4.95,columns:[4.4,12.4],pylon:[6.2,10.4,7],paving:[-3.5,20.5,-4,9.2]};
+export function addFuelCanopy({T,scene,building,height,bucket,tri,quad,box,groundPoly=null}){
+ if(String(building.id)!==FUEL.id)return null;
+ const p=building.p.slice(0,-1),o=p[0],L=Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]),W=Math.hypot(p[1][0]-o[0],p[1][1]-o[1]),U=[(p[2][0]-p[1][0])/L,(p[2][1]-p[1][1])/L],V=[(p[1][0]-o[0])/W,(p[1][1]-o[1])/W]; // u along the canopy, v towards the road
+ const xz=(u,v)=>[o[0]+U[0]*u+V[0]*v,o[1]+U[1]*u+V[1]*v],y=Math.max(...p.map(v=>height(...v))),P=(u,v,yy)=>{const [x,z]=xz(u,v);return [x,y+yy,z];},b=bucket(...xz(L/2,W/2)),angle=Math.atan2(-U[1],U[0]);
+ const YELLOW='#f3c02c',UNDER='#e0ad25',GREY='#8b9091',CONCRETE='#c9c6bb',DARK='#33383a',{edge,middle}=FUEL,EDGE=.28,DEEP=.45,both=(a,c,d,e,col)=>{quad(b,a,c,d,e,col);quad(b,e,d,c,a,col);};
+ const [u0,u1,v0,v1]=FUEL.paving;groundPoly?.([xz(u0,v0),xz(u1,v0),xz(u1,v1),xz(u0,v1)],'#62686c',.08);groundPoly?.([xz(.6,.5),xz(L-.6,.5),xz(L-.6,W-.5),xz(.6,W-.5)],'#bfbeb6',.11);
+ for(const [a,c] of [[0,W/2],[W,W/2]]){both(P(0,a,edge),P(L,a,edge),P(L,c,middle),P(0,c,middle),YELLOW);both(P(0,a,edge-EDGE),P(L,a,edge-EDGE),P(L,c,middle-DEEP),P(0,c,middle-DEEP),UNDER);both(P(0,a,edge-EDGE),P(L,a,edge-EDGE),P(L,a,edge),P(0,a,edge),YELLOW);
+  for(const u of [0,L])both(P(u,a,edge-EDGE),P(u,c,middle-DEEP),P(u,c,middle),P(u,a,edge),YELLOW);}
+ for(const u of FUEL.columns){const [x,z]=xz(u,W/2),g=height(x,z),top=y+middle-DEEP;box(b,x,(g+top)/2,z,.34,top-g,.34,GREY,angle);box(b,x,g+.95,z,.8,1.9,.8,CONCRETE,angle);box(b,x,g+.3,z,.84,.12,.84,DARK,angle);
+  // the pump beside the column
+  const [px,pz]=xz(u+1.15,W/2),h=height(px,pz);box(b,px,h+.12,pz,1.1,.24,.9,'#dcdbd3',angle);box(b,px,h+1,pz,.75,1.55,.5,'#eceeea',angle);box(b,px,h+1.42,pz,.5,.42,.56,DARK,angle);box(b,px,h+.55,pz,.55,.4,.54,'#e2562f',angle);}
+ drawUnoX(T,scene,P(.95,W+.09,edge-.15),V,1.7,.85);
+ const [pu,pv,ph]=FUEL.pylon,[sx,sz]=xz(pu,pv),foot=height(sx,sz),g=y;box(b,sx,(foot+g+3)/2,sz,.3,g+3-foot,.3,YELLOW,angle);box(b,sx,g+(ph+2.6)/2,sz,.34,ph-2.6,1.9,YELLOW,angle);
+ for(const k of [-1,1]){const at=(yy,o=.19)=>[sx+U[0]*k*o,g+yy,sz+U[1]*k*o],n=[U[0]*k,U[1]*k];drawUnoX(T,scene,at(ph-.75),n,1.7,.85);
+  for(const yy of [4.6,3.5]){const c=at(yy),q=(a,h)=>[c[0]-U[1]*a,c[1]+h,c[2]+U[0]*a];both(q(-.75,-.36),q(.75,-.36),q(.75,.36),q(-.75,.36),DARK);}}
+ const all=[...p,xz(u0,v0),xz(u1,v0),xz(u1,v1),xz(u0,v1),[sx,sz]],xs=all.map(v=>v[0]),zs=all.map(v=>v[1]);return {bounds:[Math.min(...xs)-1,Math.min(...zs)-1,Math.max(...xs)+1,Math.max(...zs)+1]};
 }
+// "Uno" in black on yellow and a white X on a red square, on one line.
+function drawUnoX(T,scene,at,normal,w,h){const c=document.createElement('canvas');c.width=256;c.height=128;const q=c.getContext('2d');q.fillStyle='#f3c02c';q.fillRect(0,0,256,128);q.fillStyle='#cf3a2a';q.fillRect(156,20,88,88);q.textAlign='center';q.textBaseline='middle';q.font='bold 66px sans-serif';q.fillStyle='#1d1d1b';q.fillText('Uno',82,68,136);q.fillStyle='#ffffff';q.font='bold 88px sans-serif';q.fillText('X',200,68);
+ const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide}));m.name='Uno-X';m.position.set(...at);m.rotation.y=Math.atan2(normal[0],normal[1]);scene.add(m);return m;}

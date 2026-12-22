@@ -28,6 +28,17 @@ function clusterPlanes(patches){
  const groups=new Map();for(const p of patches){const r=find(p);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(p);}
  const plane=new Map();for(const l of groups.values()){const f=fitPlane(l);for(const p of l)plane.set(p,f);}return plane;
 }
+// The lane lines of Byåsveien, the one road with a centre line in the game (22 December 2026; docs/street-details.md): each point is where a road photo of July 2025 shows
+// the pattern, and a place on the road takes the nearest one. short: yellow dashes of 3 m with 1 m between, no edge lines; long: 9 m with 3 m between; double: two unbroken
+// yellow lines; long and double have white edge lines. Points marked 0 lie where the photos show fresh asphalt without lines: there the pattern of the road beside it is an estimate.
+export const LINES=[...[[1565,-703],[1540,-450],[1513,-298],[1516,-122],[1541,-5],[1477,181],[1409,271],[1321,331],[1295,361]].map(p=>[...p,'short']),
+ ...[[1267,390],[1247,418],[1204,467],[1151,569],[1122,627],[1084,736],[1058,795],[1030,865],[910,1111],[867,1154],[811,1191],[712,1242],[673,1253],[416,1259],[336,1256],[248,1259],[209,1268],
+  [190,1274,0],[152,1289,0],[116,1306,0],[61,1346,0],[-26,1434],[-66,1481],[-121,1563],[-172,1627],[-227,1708],[-280,1770]].map(([x,z])=>[x,z,'long']),
+ ...[[1012,923],[994,1001],[962,1050],[935,1080],[640,1258],[594,1265],[536,1266],[496,1262],[456,1261],[28,1375],[-1,1403]].map(p=>[...p,'double'])];
+const lineAt=(x,z)=>{let best=null,m=Infinity;for(const q of LINES){const d=(q[0]-x)**2+(q[1]-z)**2;if(d<m){m=d;best=q;}}return best[2];};
+// What is painted in every 12 m: for which patterns, how far from the centre line, half the width, and the pieces (1.5 m at most, so that they follow the road).
+const RUN=(...ends)=>ends.flatMap(([a,b])=>{const n=Math.ceil((b-a)/1.5),d=(b-a)/n;return Array.from({length:n},(_,k)=>[a+k*d,a+(k+1)*d]);});
+const PAINT=[[['short'],[0],.065,'centre',RUN([0,3],[4,7],[8,11])],[['long'],[0],.065,'centre',RUN([0,9])],[['double'],[.13,-.13],.055,'centre',RUN([0,12])],[['long','double'],null,.06,'edge',RUN([0,12])]];
 export function createRoadSurface(roads,height,data,tune={}){
  const geo=createRoadGeometry(data||{roads,edges:[],nodes:{}},height,tune),R=geo.roads;
  // Steep corners: where two neighbouring arms leave at levels too far apart for the short curb return between them (a step face), the corner takes the mean of the
@@ -285,12 +296,16 @@ if(tr)buildGrid();
  if(tr){for(const rib of ribs){if(rib.bridge)continue;const {st,sc,hw,wp,wm}=rib,n=st.X.length;for(const ri of rib.roads)own[ri]=1;
    for(const side of [1,-1]){const ex=[],ey=[],ez=[],nx=[],nz=[];for(let k=0;k<n;k++){const o=(hw+KERB)*side*sc.MF[k];ex.push(st.X[k]+sc.NX[k]*o);ez.push(st.Z[k]+sc.NZ[k]*o);ey.push(rib.plane?rib.plane(ex[k],ez[k])-KERB_DROP:st.Y[k]-KERB_DROP+(side>0?wp[k]:wm[k]));nx.push(sc.NX[k]*side);nz.push(sc.NZ[k]*side);}verge(ex,ey,ez,nx,nz);}for(const ri of rib.roads)own[ri]=0;}
   for(const e of edges)verge(e.map(p=>p.x),e.map(p=>p.y),e.map(p=>p.z),e.map(p=>p.nx),e.map(p=>p.nz));}
- // Centre-line dashes on marked roads: 1.5 m pieces every 9 m along each chain, wherever a ribbon (not a patch) lies, just above the asphalt.
- const dashes=[],byChain=new Map();for(const rb of geo.ribbons){if(!byChain.has(rb.c))byChain.set(rb.c,[]);byChain.get(rb.c).push(rb);}
+ // Lane lines on marked roads (LINES, from road photos), in pieces of 1.5 m wherever a ribbon (not a patch) lies, just above the asphalt, and never over a zebra crossing.
+ const dashes=[],edgeLines=[],byChain=new Map(),zebras=(data.street?.crossings||[]).filter(c=>c.z);for(const rb of geo.ribbons){if(!byChain.has(rb.c))byChain.set(rb.c,[]);byChain.get(rb.c).push(rb);}
  for(const [c,list] of byChain){if(!c.ri.some(ri=>R[ri].road.mark)||c.plane)continue;let i=0; // a roundabout ring has no centre line
-  const pos=sv=>{while(i<c.s.length-2&&c.s[i+1]<=sv)i++;while(i>0&&c.s[i]>sv)i--;const f=Math.max(0,Math.min(1,(sv-c.s[i])/((c.s[i+1]-c.s[i])||1))),dx=c.x[i+1]-c.x[i],dz=c.z[i+1]-c.z[i],l=Math.hypot(dx,dz)||1;return {x:c.x[i]+dx*f,z:c.z[i]+dz*f,nx:-dz/l*.065,nz:dx/l*.065,y:c.at(sv)+.04};};
-  for(let sv=3;sv+1.5<c.len-2;sv+=9){if(!list.some(rb=>sv>=rb.s0+.5&&sv+1.5<=rb.s1-.5))continue;if(!R[c.ri[Math.min(c.ri.length-1,Math.round(sv/c.len*(c.ri.length-1)))]].road.mark)continue;
-   const a=pos(sv),b=pos(sv+1.5);dashes.push([[a.x+a.nx,a.y,a.z+a.nz],[a.x-a.nx,a.y,a.z-a.nz],[b.x-b.nx,b.y,b.z-b.nz],[b.x+b.nx,b.y,b.z+b.nz]]);}}
+  const pos=sv=>{while(i<c.s.length-2&&c.s[i+1]<=sv)i++;while(i>0&&c.s[i]>sv)i--;const f=Math.max(0,Math.min(1,(sv-c.s[i])/((c.s[i+1]-c.s[i])||1))),dx=c.x[i+1]-c.x[i],dz=c.z[i+1]-c.z[i],l=Math.hypot(dx,dz)||1;return {x:c.x[i]+dx*f,z:c.z[i]+dz*f,nx:-dz/l,nz:dx/l,y:c.at(sv)+.04};};
+  const strip=(a,b,o,w)=>[[o+w,a],[o-w,a],[o-w,b],[o+w,b]].map(([q,p])=>[p.x+p.nx*q,p.y,p.z+p.nz*q]);
+  for(let cell=3;cell<c.len-2;cell+=12)for(const [kinds,offs,half,store,runs] of PAINT)for(const [from,to] of runs){
+   const s0=cell+from,s1=cell+to,rb=s1<c.len-2&&list.find(rb=>s0>=rb.s0+.5&&s1<=rb.s1-.5);if(!rb||!R[c.ri[Math.min(c.ri.length-1,Math.round(s0/c.len*(c.ri.length-1)))]].road.mark)continue;
+   const a=pos(s0),b=pos(s1),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(!kinds.includes(lineAt(mx,mz)))continue;
+   if(zebras.some(q=>{const dx=mx-q.p[0],dz=mz-q.p[1];return Math.abs(dx*a.nx+dz*a.nz)<6&&Math.abs(dx*a.nz-dz*a.nx)<3;}))continue;
+   for(const o of store==='edge'?[rb.hw-.3,.3-rb.hw]:offs)(store==='edge'?edgeLines:dashes).push(strip(a,b,o,half));}}
  // Highest drawn road at (x,z), or null off the road. With near (a level), the highest surface no more than 1.5 m above it, if there is one: a road under a bridge deck stays on its road.
  function heightAt(x,z,near){if(!grid)buildGrid();const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;if(i<0||i>=grid.GW||j<0||j>=grid.GH)return null;const c=j*grid.GW+i,ids=grid.ids,box=grid.box;let top=null;
   for(let k=grid.start[c],e=grid.start[c+1];k<e;k++){const t=ids[k],b4=4*t;if(x<box[b4]-.001||x>box[b4+2]+.001||z<box[b4+1]-.001||z>box[b4+3]+.001)continue;const o=t*9,px=T9[o],py=T9[o+1],pz=T9[o+2],qx=T9[o+3],qy=T9[o+4],qz=T9[o+5],rx=T9[o+6],ry=T9[o+7],rz=T9[o+8],d=(qz-rz)*(px-rx)+(rx-qx)*(pz-rz);if(Math.abs(d)<1e-9)continue;
@@ -315,7 +330,9 @@ if(tr)buildGrid();
  function paint(fn,which=['ribbon','patch','verge']){for(const w of which){const s=stores[w].a,N=stores[w].n;for(let o=0;o<N;){const cls=s[o]&7,flip=(s[o]&8)>0,ri=s[o+1],n=s[o+2];for(let k=0;k<n*3;k++)scratch[k]=s[o+3+k];fn(cls,R[ri].road,n,scratch,flip,w);o+=3+n*3;}}}
  const view=w=>{const out=[];paint((cls,road,n,c,flip)=>{const corners=[];for(let k=0;k<n;k++)corners.push([c[3*k],c[3*k+1],c[3*k+2]]);out.push({road,kerb:cls===1||cls===4,grass:cls===2,flip,x:c[0],z:c[2],corners});},[w]);return out;};
  const lazy=(w)=>{let v=null;return {get:()=>v||(v=view(w))};};
- const surface={dashes,heightAt,meshAt,lowerAt,groundTop,edgeLine,paint,geometry:geo,turning};
+ // where two roads run together the higher one is what is seen: no line under it
+ const seen=d=>d.every(([x,y,z])=>{const h=heightAt(x,z,y);return h!==null&&y-h>.01&&y-h<.09;}),lines=dashes.length+edgeLines.length;for(const list of [dashes,edgeLines]){const keep=list.filter(seen);list.length=0;for(const d of keep)list.push(d);}
+ const surface={dashes,edgeLines,linesHidden:lines-dashes.length-edgeLines.length,heightAt,meshAt,lowerAt,groundTop,edgeLine,paint,geometry:geo,turning};
  Object.defineProperties(surface,{quads:lazy('ribbon'),extra:lazy('patch'),verges:lazy('verge')});
  return surface;
 }

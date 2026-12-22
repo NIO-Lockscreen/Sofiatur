@@ -121,7 +121,7 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
     Q(b,[a.x-tz*hw,a.y+h+.01,a.z+tx*hw],[d.x-tz*hw,d.y+h+.01,d.z+tx*hw],[d.x+tz*hw,d.y+h+.01,d.z-tx*hw],[a.x+tz*hw,a.y+h+.01,a.z-tx*hw],cap);}
    if(t==='glass')for(const p of ps)post2(bucket(p.x,p.z),p.x,p.y-.1,p.z,.06,h+.05,'#6d7574');
   }else if(k==='guardrail'){
-   const ps=samples(line,2),steel=meta&&meta.post==='stål',pc=steel?'#8f9695':'#8a6a47',c=colour||'#b2b8b7';
+   const ps=samples(line,2),steel=meta&&meta.post==='stål',pc=steel?'#8f9695':'#968c7d',c=colour||'#cdd1cf'; // wooden posts weathered to grey under a bright steel beam, as in the road photos (22 December 2026)
    for(const p of ps)post(bucket(p.x,p.z),p.x,p.y-.05,p.z,.07,h*.98,pc);
    for(let i=0;i<ps.length-1;i++){const a=ps[i],d=ps[i+1],b=bucket(a.x,a.z);
     if(t==='tube'){for(const f of [.66,.93])Q(b,[a.x,a.y+h*f-.05,a.z],[d.x,d.y+h*f-.05,d.z],[d.x,d.y+h*f+.05,d.z],[a.x,a.y+h*f+.05,a.z],c);}
@@ -153,7 +153,14 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
  function flagpole(x,z){const b=bucket(x,z),y=ground(x,z);pole(b,x,y,z,.09,.04,9,5,'#d9dcdc');const fy=y+8.6;Q(b,[x,fy,z],[x+1.9,fy+.02,z+.3],[x+1.9,fy-1.15,z+.3],[x,fy-1.15,z],'#c8202f');
   Q(b,[x+.5,fy-.02,z+.08],[x+.72,fy-.02,z+.11],[x+.72,fy-1.13,z+.11],[x+.5,fy-1.13,z+.08],'#fdfdfd');Q(b,[x,fy-.46,z],[x+1.9,fy-.44,z+.3],[x+1.9,fy-.68,z+.3],[x,fy-.68,z],'#fdfdfd');
   Q(b,[x+.54,fy-.04,z+.085],[x+.68,fy-.04,z+.105],[x+.68,fy-1.11,z+.105],[x+.54,fy-1.11,z+.085],'#1c3f8f');Q(b,[x,fy-.51,z+.002],[x+1.9,fy-.49,z+.302],[x+1.9,fy-.63,z+.302],[x,fy-.63,z+.002],'#1c3f8f');}
+ // 'b': the phone mast at Stavset Gangbru, a slim grey lattice on a square base clad in brown boards (road photos of July 2025; 22 December 2026, it was a thick red and white pole)
  function mast(x,z,m,h0){const b=bucket(x,z),y=ground(x,z);
+  if(m==='b'){const h=h0||35,ang=-1.25,l=L(x,z,ang),W=1.85,BASE=6.9;bx(b,x,y+BASE/2-.2,z,2*W,BASE+.4,2*W,'#6b4636',ang);bx(b,x,y+BASE+.06,z,2*W+.2,.12,2*W+.2,'#4a3229',ang);
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const [px,pz]=l(u*(W-.25),v*(W-.25));bx(b,px,y+.2,pz,.8,.6,.8,'#aeb0a9',ang);}
+   for(const s of [-1,1])for(let k=-W+.3;k<W;k+=.42)for(const flip of [0,1]){const [px,pz]=flip?l(k,s*(W+.01)):l(s*(W+.01),k);bx(b,px,y+BASE/2+.25,pz,.05,BASE-.6,.05,'#553629',ang);}
+   const c='#9aa1a2',R=.42,legs=[0,1,2].map(i=>[x+Math.cos(i*2.094)*R,z+Math.sin(i*2.094)*R]);for(const [px,pz] of legs)bx(b,px,y+(BASE+h)/2,pz,.09,h-BASE,.09,c,0);
+   for(let yy=BASE,k=0;yy<h-1.2;yy+=1.4,k++)for(let i=0;i<3;i++){const p=legs[i],q=legs[(i+1)%3],[a,d]=k%2?[p,q]:[q,p];Q(b,[a[0],y+yy,a[1]],[d[0],y+yy+1.4,d[1]],[d[0],y+yy+1.47,d[1]],[a[0],y+yy+.07,a[1]],c);}
+   for(let i=0;i<3;i++){const a=i*2.094+1;bx(b,x+Math.cos(a)*.7,y+h-1.3,z+Math.sin(a)*.7,.22,1.8,.12,'#d9dcdc',-a);}return;}
   if(m==='c'){const h=h0||24;for(let i=0;i<6;i++)pole(b,x,y+h/6*i,z,.44-.04*i*.9,.44-.04*(i+1)*.9,h/6,6,i%2?'#f2f2ee':'#c7332d');for(let i=0;i<3;i++){const a=i*2.094;bx(b,x+Math.cos(a)*.55,y+h-1.4,z+Math.sin(a)*.55,.25,1.4,.12,'#d9dcdc',-a);}}
   else{const h=h0||18;pole(b,x,y,z,.26,.15,h,6,'#8a9290');bx(b,x,y+h+.15,z,2.8,.3,.5,'#c9cbc4',.7);for(let i=-1;i<=1;i++)bx(b,x+Math.cos(.7)*i*.9,y+h-.05,z-Math.sin(.7)*i*.9,.7,.22,.36,'#f5f1d2',.7);}}
  // Power: a lattice tower (steel, about 27 m) with two cross arms across the line, conductors in catenaries between them

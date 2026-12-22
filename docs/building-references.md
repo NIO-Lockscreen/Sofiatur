@@ -118,7 +118,10 @@ Buildings are named by their OpenStreetMap id. Which building is which was worke
 | FV6656 Bøckmans veg, metre 1890 | 189457452: `#cfccd2`, `#45403f`, standing boards |
 | FV6656 Bøckmans veg, metre 1891 | 1036715868: `#e6e4dc`, `#3b3431`, lying boards; 189462740: `#dfddd5`, `#3b3431`, lying boards |
 | FV6650 Byåsveien, metre 4583 to 4815 | 23 row houses between 160674197 and 160674226: `#c2c9cc`, `#4c4541`, standing boards, white barge boards |
-| FV6650 Byåsveien, metre 5534 and 5553 (near Stavset) | 1424849198: `#f1f0ea`, `#3a3835`; 1424849197: `#f1f0ea`, `#3a3835` — new white-panel apartments with brown window frames and a flat roof, 5 storeys (not in the 2022 survey, built since); brown vertical panels between the windows in the photo are only suggested here by the frame colour, their exact spacing is not measured |
+| FV6650 Byåsveien, metre 5452 | 1424849196: `#f1f0ea`, `#4a4442`; 1424849199: `#f1f0ea`, `#4a4442` (new flats, white with brown parts) |
+| FV6650 Byåsveien, metre 5492 | 1424849149: `#f1f0ea`, `#4a4442`, dark brown top floor; 466342862: `#8a3b31`, `#8d908f`, deep white roof edge (the shop Bygger'n Stavset) |
+| FV6650 Byåsveien, metre 5534 | 1424849198: `#f1f0ea`, `#4a4442`, stair clad in brown boards 11 to 14.6 m along the long wall by the road |
+| FV6650 Byåsveien, metre 5553 | 1424849197: `#f1f0ea`, `#4a4442`, stair clad in brown boards 14.3 to 18.5 m along the long wall by the road |
 
 Also from these photos:
 
@@ -127,5 +130,8 @@ Also from these photos:
 - **186841234** (metre 2210 on Bøckmans veg): white picket fence round the garden at the corner; roof tiles browner than before.
 - **Noise fences** are weathered grey-brown boards nearly everywhere, not orange-brown (`roadside.js`, `add-roadside.py`). Along OSM way 1329191724 the fence is timber; the road database has a short glass screen there, and its material had been given to the whole line.
 - **Red roof tiles** are browner and duller than the game's palette had them (`house-looks.js`).
+
+- **The five new blocks of flats at Stavset** were not built when the laser survey was flown (2022), so there is no measured shape: the outline is OpenStreetMap's. Seen in the photos: whitewashed brick over a pale brick ground floor, dark red-brown window frames, flat roofs, five storeys, and stairs clad in brown boards with low, wide windows. The place of the brown bays on 1424849197 and 1424849198 is worked out from sight lines (within about a metre). **Estimates:** the storey height, which blocks step down and by how much (the photos show parts one storey lower; the game draws one level roof), where the brown parts of 1424849196 and 1424849199 are (left out), and the number of storeys of 1424849149 (three are visible over the shop in front; four drawn).
+- **Bygger'n Stavset**: height from the survey, colours and the white roof edge from the photo. The timber racks in its yard are not drawn: they were put there after the survey and the photo does not place them. No sign can be read in the photo, so the game has none.
 
 Less certain: 105218791 and 646058753 (seen from the side only), 181024619, 1036716450 and 189462758 (partly hidden). The town roads that are not county roads (Hallset, Dalgård, Stavset) have no such photos: colours there still come from the earlier sources in this file, or are estimates.

@@ -151,7 +151,8 @@ export function addStavsetDetails({T,scene,data,wallBase,height,bucket,quad,box,
 }
 
 // Road bridges (OSM bridge=yes: Kystadbrua, and Dalgårdbrua, where Byåsveien crosses the Dalgård valley 16 m up): along the
-// drawn centre line a concrete deck under the road, edge beams and a steel railing on both sides, and piers every 30 m
+// drawn centre line a concrete deck under the road, low edge beams and the railing of the road photos (July 2025) on both sides: blue-green
+// posts and top rail, grey mesh panels, a grey pipe rail in front (22 December 2026; it was a plain grey rail on a concrete wall), and piers every 30 m
 // down to the ground wherever the deck stands more than 3 m above it. The deck itself is the road surface (road-geometry.js).
 export function addBridges({data,roadTop,roadWidth,bucket,quad,box,height,geometry}){
  const lines=geometry?geometry.roads.filter(g=>g.bridge).map(g=>({r:g.road,p:g.pts})):data.roads.filter(r=>r.bridge).map(r=>({r,p:r.p}));
@@ -162,10 +163,11 @@ export function addBridges({data,roadTop,roadWidth,bucket,quad,box,height,geomet
    const at=(d,s,o,h)=>[a[0]+dx*d-dz*s*o,top(d)+h,a[1]+dz*d+dx*s*o];
    for(let d=0;d<len;d+=4){const e=Math.min(len,d+4),bk=bucket(a[0]+dx*d,a[1]+dz*d);
     quad(bk,at(d,-1,w+.4,-1.4),at(e,-1,w+.4,-1.4),at(e,1,w+.4,-1.4),at(d,1,w+.4,-1.4),'#a3a69f'); // underside of the deck
-    for(const s of [-1,1]){quad(bk,at(d,s,w,-.6),at(e,s,w,-.6),at(e,s,w,.35),at(d,s,w,.35),'#b3b5ae');quad(bk,at(d,s,w,.35),at(e,s,w,.35),at(e,s,w+.4,.35),at(d,s,w+.4,.35),'#c4c6bf');
-     quad(bk,at(d,s,w+.4,-1.4),at(e,s,w+.4,-1.4),at(e,s,w+.4,.35),at(d,s,w+.4,.35),'#a9aba4');
-     for(const h of [.8,1.15])quad(bk,at(d,s,w+.2,h),at(e,s,w+.2,h),at(e,s,w+.2,h+.07),at(d,s,w+.2,h+.07),'#8d9496');
-     const q=at(d,s,w+.2,.78);box(bk,q[0],q[1],q[2],.08,.9,.08,'#8d9496');}}
+    for(const s of [-1,1]){quad(bk,at(d,s,w,-.6),at(e,s,w,-.6),at(e,s,w,.16),at(d,s,w,.16),'#b3b5ae');quad(bk,at(d,s,w,.16),at(e,s,w,.16),at(e,s,w+.4,.16),at(d,s,w+.4,.16),'#c4c6bf');
+     quad(bk,at(d,s,w+.4,-1.4),at(e,s,w+.4,-1.4),at(e,s,w+.4,.16),at(d,s,w+.4,.16),'#a9aba4');
+     const n=Math.max(1,Math.round((e-d)/2));quad(bk,at(d,s,w+.24,.34),at(e,s,w+.24,.34),at(e,s,w+.24,1.14),at(d,s,w+.24,1.14),'#a3aaa4');quad(bk,at(e,s,w+.27,.34),at(d,s,w+.27,.34),at(d,s,w+.27,1.14),at(e,s,w+.27,1.14),'#a3aaa4'); // the mesh, seen from the road and from outside
+     for(const [o0,o1,h0,h1,col] of [[.19,.32,1.14,1.24,'#35606b'],[.02,.13,.5,.61,'#a7abab']]){quad(bk,at(d,s,w+o0,h0),at(e,s,w+o0,h0),at(e,s,w+o0,h1),at(d,s,w+o0,h1),col);quad(bk,at(d,s,w+o0,h1),at(e,s,w+o0,h1),at(e,s,w+o1,h1),at(d,s,w+o1,h1),col);quad(bk,at(e,s,w+o1,h0),at(d,s,w+o1,h0),at(d,s,w+o1,h1),at(e,s,w+o1,h1),col);}
+     for(let k=0;k<n;k++){const q=at(d+(e-d)*k/n,s,w+.22,.7);box(bk,q[0],q[1],q[2],.11,1.08,.11,'#35606b',across);}}}
    for(;nextPier<run+len;nextPier+=30){const d=nextPier-run,x=a[0]+dx*d,z=a[1]+dz*d,deck=top(d)-1.4;if(!height||deck-height(x,z)<3)continue;
     const bk=bucket(x,z);box(bk,x,deck-.4,z,2*w,.8,1.4,'#aeb0a9',across); // pier cap across the deck
     for(const s of [-1,1]){const px=x-dz*s*(hw-1.3),pz=z+dx*s*(hw-1.3),g=height(px,pz)-.6;box(bk,px,(g+deck-.8)/2,pz,1.2,deck-.8-g,1.2,'#b9bbb4',across);}

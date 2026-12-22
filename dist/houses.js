@@ -109,7 +109,7 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   const lean=LEAN.has(id);
   const wallCol=look.wall,trim=look.trim,frameCol=look.frame,plinthCol=look.plinth;
   // the basement storey: clad like the house on most timber houses, otherwise rendered concrete a little lighter than the plinth
-  const rs=rng(seedOf(id)^0x51ed27),sokkelCol=(look.panel==='h'||look.panel==='v')&&rs()<.65?wallCol:mix(plinthCol,'#f2efe6',.3);
+  const rs=rng(seedOf(id)^0x51ed27),sokkelCol=style.sokkel||((look.panel==='h'||look.panel==='v')&&rs()<.65?wallCol:mix(plinthCol,'#f2efe6',.3));
   const sgn=p.reduce((s,a,i)=>{const c=p[(i+1)%p.length];return s+a[0]*c[1]-c[0]*a[1];},0)>0?1:-1;
   const walls=[];
   const pieces=measured?measured.walls:p.map((a,i)=>({a,c:p[(i+1)%p.length],edge:i,part:null,last:true}));
@@ -189,7 +189,9 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
    const h=w.h,top0=y+h;if(h<=.5||dug)continue;
    quad(b,[a[0],y+.5,a[1]],[c[0],y+.5,c[1]],[c[0],top0,c[1]],[a[0],top0,a[1]],wallCol);
    if(style.sections&&w.len>25){for(let j=0;j<4;j++)panel(w,w.len*(j+.5)/4,y+.5,w.len/4,h-.5,style.sections[j],.04);}
-   if(style.upperWall)panel(w,w.len/2,y+h*.65,w.len,h*.35,style.upperWall,.08);
+   if(style.ground)panel(w,w.len/2,y+.5,w.len,Math.min(floor+.2,h-.5),style.ground,.02);
+   for(const [edge,u0,u1] of style.bays||[])if(edge===w.i)panel(w,(u0+u1)/2,y+floor+.7,u1-u0,h-floor-.7,style.bay,.035); // a stair clad in boards, from over the ground floor to the roof
+   if(style.upperWall){const part=style.upperPart||.35;panel(w,w.len/2,y+h*(1-part),w.len,h*part,style.upperWall,.045);}
    if(style.lowerWall)panel(w,w.len/2,y+.5,w.len,Math.min(2.25,h-.5),style.lowerWall,.08);
    if(style.floorBands)for(let f=1;f<levels;f++)panel(w,w.len/2,y+.35+f*floor,w.len,.42,style.floorBands,.18);
    if(style.flat&&style.parapet)panel(w,w.len/2,top0-.65,w.len,.65,style.parapet,.19);
@@ -235,8 +237,8 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
    else if(slots.length)doorSlots.add(slots.length===1?0:(r()<.5?Math.floor((slots.length-1)/2):r()<.5?0:slots.length-1));
    else if(front.len>=2.4)doorU=front.len/2;
   }
-  const glassBot=look.glass||'#5a7680',glassTone=look.glass?mix(look.glass,'#ffffff',.3):null;
-  function window(w,u,f,lod){
+  const rand=r,glassBot=look.glass||'#5a7680',glassTone=look.glass?mix(look.glass,'#ffffff',.3):null;
+  function window(w,u,f,lod,r=rand){
    let wh=1.25;const ww=big?1.5:1.05,y0=y+sill+f*floor,room=Math.min(w.topAt(u-ww/2-.1),w.topAt(u+ww/2+.1))-(f?.25:.12)-y0;if(y0<y+.5||u<ww/2+.2||u>w.len-ww/2-.2)return;
    if(room<wh){if(!w.part||room<(f>=levels?.6:.8))return;wh=room;} // under a gable's slope or low eaves: a lower window
    stats.windows++;
@@ -252,7 +254,8 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
    const slots=slotsOf(w);
    // in a gable there is room for one more floor, two in a high one; the slots of a gable are its own, so that one of them is under the ridge
    const rows=w.part?Math.min(levels+2,Math.max(0,Math.floor((w.peak-sill-.7)/floor)+1)):levels;
-   slots.forEach((u,k)=>{for(let f=0;f<(w.part?rows:levels);f++){if(f===0&&w===front&&doorSlots.has(k))continue;window(w,u,f,w.lod);}});
+   slots.forEach((u,k)=>{for(let f=0;f<(w.part?rows:levels);f++){if(f===0&&w===front&&doorSlots.has(k))continue;if(f&&style.bays?.some(([edge,u0,u1])=>edge===w.i&&u>u0-.6&&u<u1+.6))continue;window(w,u,f,w.lod);}});
+   for(const [edge,u0,u1] of style.bays||[])if(edge===w.i)for(let f=1;f<levels;f++){const u=u0+(u1-u0)*.3,yy=y+f*floor+1.5;panel(w,u,yy-.08,1.76,.66,frameCol,.05);panel(w,u,yy,1.6,.5,glassBot,.07);stats.windows++;} // the low, wide windows of the stair
   }
   // a small window or two on some garages (not on the door wall)
   if(garage&&!dug&&area>=35&&r()<.3){const w=walls.filter(q=>q!==front&&q.len>3).sort((x,z)=>z.len-x.len)[0];if(w)window(w,w.len/2,0,Math.min(1,w.lod));}
@@ -323,7 +326,13 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   }:null;
   let roofTops;
   if(!measured)roofTops=[addBuildingRoof({T,p,cx,cz,y,h,style,t,area,b,tri,quad,colour:wallCol,roofcolour:look.roof,overhang,fascia,onPlane})];
-  else{const low=Math.min(...measured.parts.map(q=>q.h));
+  else{const low=Math.min(...measured.parts.map(q=>q.h)),r2=rng(seedOf(id)^0x3c6ef372);
+   // Windows in the wall of a higher part over a lower roof or a terrace: these walls were bare, three storeys of them on the blocks at Uglagjerdet (22 December 2026).
+   // They sit on the building's own floors, clear of the roof in front of them.
+   if(!garage&&!lean&&bl)for(const q of measured.parts)q.p.forEach((a,i)=>{const c=q.p[(i+1)%q.p.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(q.tag[i]>=0||len<2.4)return;
+    const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len,w={part:q,a,c,len,dx,dz,nx:sgn*dz,nz:-sgn*dx,topAt:u=>y+q.top([a[0]+dx*u,a[1]+dz*u])},sd=paths.front((a[0]+c[0])/2,(a[1]+c[1])/2,w.nx,w.nz,62);
+    const over=u=>Math.max(...[-.7,0,.7].map(d=>{const v=F(w,Math.max(0,Math.min(len,u+d)),0,.3),o=measured.parts.find(k=>k!==q&&insidePoly(k.p,v[0],v[2]));return o?o.top([v[0],v[2]]):0;}));
+    for(const u of slotsOf(w)){const from=over(u);for(let f=0;f<levels+2;f++)if(sill+f*floor>from+.3)window(w,u,f,sd<26?2:sd<52?1:0,r2);}});
    roofTops=measured.parts.map(q=>{const inner=q.p.map((v,i)=>q.tag[i]<0),extend=q.p.map((v,i)=>inner[i]?runIn(q,i,measured.parts):0);
     // an inner edge: the wall of a higher part above a lower one, and no eaves where a higher part stands behind
     const against=q.p.map((v,i)=>{if(!inner[i])return false;const w=q.p[(i+1)%q.p.length],m=[(v[0]+w[0])/2,(v[1]+w[1])/2],own=q.top(m);return measured.parts.some(o=>o!==q&&o.top(m)>own-.05&&onOutline(o.p,m));});

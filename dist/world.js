@@ -123,8 +123,8 @@ export function createWorld(canvas, data) {
  const va=[0,0,0],vb=[0,0,0],vc=[0,0,0],vd=[0,0,0],roadCol=new Float32Array(12),paintRoad=createRoadPainter(ground);
  roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol);va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];
   if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else{vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}}});
- // Centre-line dashes sit on the drawn road in 1.5 m pieces, so they neither float above nor sink into it.
- for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);
+ // Lane lines sit on the drawn road in pieces of 1.5 m, so they neither float above nor sink into it.
+ for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);for(const d of roadSurface.edgeLines||[])quad(bucket(d[0][0],d[0][2]),...d,'#f1f1e8');
  // The car rides 8 cm above the drawn road (wheel bottoms on the asphalt), on terrain elsewhere.
  const roadTop=(x,z)=>roadSurface.heightAt(x,z)??height(x,z)+.39,carHeight=(x,z)=>roadTop(x,z)+.08;
  // Trees, bus stops and the like keep clear of the smoothed centre lines.
@@ -140,7 +140,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  for(const building of data.buildings){let p=building.p.slice(0,-1);if(p.length<3)continue;let cx=p.reduce((a,b)=>a+b[0],0)/p.length,cz=p.reduce((a,b)=>a+b[1],0)/p.length;
  let area=0;for(let i=0;i<p.length;i++)area+=p[i][0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*p[i][1];area=Math.abs(area/2);if(area<4)continue;
  drawing=seeThrough?seeThrough.add(p):0; // what this building draws can fade out (see-through.js)
- const landmark=addMunkvoll({T,scene,data,building,height,bucket,tri,quad,box})||addFuelCanopy({T,scene,data,building,height,bucket,tri,quad,box})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
+ const landmark=addMunkvoll({T,scene,data,building,height,bucket,tri,quad,box})||addFuelCanopy({T,scene,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
  if(String(building.id)==='526443228'){const result=addKiwi({T,scene,building,height,bucket,tri,quad,box,groundPoly:pavedPoly,ribbon});houseBounds.push(result.bounds);continue;}
  // Roofs without walls (building=roof: fuel canopies, bicycle and bus shelters) stand on posts at their corners.
  if(building.t.building==='roof'){const hs=p.map(v=>height(...v)),y=Math.max(...hs),top=y+(parseFloat(building.t.height)||(area>60?4.8:2.4)),b=bucket(cx,cz);

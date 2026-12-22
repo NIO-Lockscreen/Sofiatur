@@ -436,6 +436,9 @@ for rid,t,rel in RELS:
 # whole OSM line, and the white picket fence round the corner garden at the Munkvoll lights, which neither source has.
 for b in barriers:
  if b['o'].startswith('w1329191724+'):b['t']='timber';b['h']=2.0
+# The phone mast at Stavset Gangbru stands on a timber-clad base (road photos FV6650 metre 5396 to 5436, July 2025: base about 3.7 m wide and 6.9 m high, mast at least 35 m)
+for f in furn:
+ if f['o']=='n12615739928':f['m']='b';f['h']=35.0
 barriers.append({'k':'fence','t':'picket','p':[[1549.5,143.9],[1559.5,141.3],[1561.2,137.5],[1560.2,131.5]],'h':1.0,'c':'#f1efe8','o':'svv:FV06656-m02210'})
 D['roadside']={'barriers':barriers,'ways':ways_out,'trees':trees,'forest':forest,'scrub':scrub,'shrubs':shrubs,'ar5':ar5,'furniture':furn,'power_lines':lines,'parking':parking,
  'source':'OpenStreetMap (ODbL), byasen.osm; Statens vegvesen NVDB (NLOD 2.0), nvdb-roadside.json; NIBIO AR5 (NLOD / CC BY 4.0), ar5-skog.json; see docs/roadside.md'}

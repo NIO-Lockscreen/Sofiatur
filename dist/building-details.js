@@ -58,7 +58,11 @@ const ROAD_PHOTOS={
  '189462777':['#edebe5','#4a4745',{horizontalSiding:true,s:'k1690'}],'189462756':['#e6e5e0','#4a4745',{horizontalSiding:true,s:'k1690'}],
  '189462757':['#8b9182','#6b6259',{siding:true,door:'#e9e7df',s:'k1730'}],'1036716149':['#7c8674','#4a4745',{siding:true,s:'k1730'}],
  '189457419':['#aab5c2','#4c4a4b',{levels:2,siding:true,trim:'#f3f1e9',s:'k1750'}],'189457488':['#ecebe5','#7b5a4a',{s:'k1750'}],
- '1424849198':['#f1f0ea','#3a3835',{levels:5,plain:true,trim:'#8a5a3a',flat:true,s:'b5534'}],'1424849197':['#f1f0ea','#3a3835',{levels:5,plain:true,trim:'#8a5a3a',flat:true,s:'b5553'}],
+ // two new blocks at Stavset, whitewashed brick over a pale brick ground floor; bays: [wall of the footprint, from, to] in metres, brown boards round the stairs (sight lines from two photos)
+ '1424849198':['#f1f0ea','#4a4442',{levels:5,plain:true,flat:true,frame:'#5b332a',ground:'#d3c1b6',bay:'#94523d',bays:[[6,11,14.6]],s:'b5534'}],'1424849197':['#f1f0ea','#4a4442',{levels:5,plain:true,flat:true,frame:'#5b332a',ground:'#d3c1b6',bay:'#94523d',bays:[[4,14.3,18.5]],s:'b5553'}],
+ '1424849196':['#f1f0ea','#4a4442',{levels:5,plain:true,flat:true,frame:'#5b332a',ground:'#d3c1b6',s:'b5452'}],'1424849199':['#f1f0ea','#4a4442',{levels:5,plain:true,flat:true,frame:'#5b332a',ground:'#d3c1b6',s:'b5452'}],'1424849149':['#f1f0ea','#4a4442',{levels:4,plain:true,flat:true,frame:'#5b332a',upperWall:'#5f4640',upperPart:.24,s:'b5492'}],
+ // Bygger'n Stavset: dark red under a deep white roof edge
+ '466342862':['#8a3b31','#8d908f',{plain:true,flat:true,upperWall:'#eceae4',upperPart:.3,sokkel:'#8a3b31',s:'b5492'}],
  '189462781':['#dcd7c9','#6d5f56',{horizontalSiding:true,s:'k1831'}],'189462753':['#dcd7c9','#6b5c52',{s:'k1831'}],'189457400':['#4b3b31','#35322f',{siding:true,s:'k1831'}],
  '189457452':['#cfccd2','#45403f',{levels:2,siding:true,s:'k1890'}],'1036715868':['#e6e4dc','#3b3431',{horizontalSiding:true,s:'k1891'}],'189462740':['#dfddd5','#3b3431',{horizontalSiding:true,s:'k1891'}]
 };

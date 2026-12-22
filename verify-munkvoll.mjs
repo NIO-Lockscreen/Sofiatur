@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from './dist/vendor/three.js';
-import {addMunkvoll,addTransit,addMunkvollDetails,addVintageTram} from './dist/munkvoll.js';
+import {addMunkvoll,addTransit,addMunkvollDetails,addVintageTram,addFuelCanopy,FUEL} from './dist/munkvoll.js';
 import {streetSegments,projectPoint,createRailProfiles} from './dist/transit-geometry.js';
 
 // Canvas-backed signs only need a 2D context that accepts drawing calls.
@@ -29,11 +29,12 @@ const streets=streetSegments(data.roads.filter(r=>r.type!=='service'));
 for(const p of tram){for(const [a,b,w] of streets)assert.ok(projectPoint([p[0],p[2]],a,b).distance>w/2+.3,'Tram clear of the street');
  for(const id of ['89233524','89233421','89233428'])assert.ok(!inside(data.buildings.find(b=>b.id===id).p,p[0],p[2]),'Tram clear of depot building '+id);}
 
-// Uno-X Munkvoll: a yellow branded canopy instead of the plain one every other building=roof gets (docs/munkvoll-references.md).
-import {addFuelCanopy} from './dist/munkvoll.js';
-{const b211=data.buildings.find(b=>b.id==='211034767');points=[];assert.ok(addFuelCanopy({T,scene,data,building:b211,height,bucket,tri,quad,box}),'Uno-X canopy model');
- assert.ok(points.length>40,'Uno-X canopy geometry');assert.equal(named('Uno X').length,1,'Uno-X logo sign');
- assert.ok(addFuelCanopy({T,scene,data,building:{id:'1',p:[[0,0],[4,0],[4,3],[0,3],[0,0]],t:{building:'roof'}},height,bucket,tri,quad,box})===null,'only the fuel station gets this treatment');}
+// Uno-X Munkvoll: the canopy stands as measured from the air, on its two columns, with the logo at the road and on the pylon; the pylon and the paving keep off the street.
+{const b=data.buildings.find(q=>q.id===FUEL.id),paved=[];points=[];assert.ok(addFuelCanopy({T,scene,building:b,height,bucket,tri,quad,box,groundPoly:p=>paved.push(p)}),'Uno-X canopy');
+ const y=Math.max(...b.p.map(v=>height(...v))),over=points.filter(v=>inside(b.p,v[0],v[2])).map(v=>v[1]-y);assert.ok(Math.max(...over)<=FUEL.edge+.01&&Math.max(...over)>4.9,'canopy height');assert.ok(Math.max(...points.map(v=>v[1]))-y>6.5,'the pylon stands above the canopy');
+ assert.equal(named('Uno-X').length,3,'the logo on the canopy and both sides of the pylon');assert.equal(paved.length,2,'forecourt and slab');
+ for(const v of [...paved[0],...points.map(q=>[q[0],q[2]])])for(const [a,c,w] of streetSegments(data.roads.filter(r=>r.type!=='service')))assert.ok(projectPoint(v,a,c).distance>w/2,'clear of the street');
+ assert.equal(addFuelCanopy({T,scene,building:{id:'1',p:b.p,t:b.t},height,bucket,tri,quad,box}),null,'no other roof is touched');}
 
 // Junction landmarks: Palermo with the solarium signs, Sabrura and the Lille Szechuan house replace their generic boxes.
 for(const id of ['89233446','186841226','186841234'])assert.ok(addMunkvoll({T,scene,building:data.buildings.find(b=>b.id===id),height,bucket,tri,quad,box}),'Landmark model '+id);
