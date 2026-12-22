@@ -8,10 +8,10 @@ import {createFreeDrive} from './dist/free-drive.js';
 import {createMusic} from './dist/music.js';
 import {createBoy} from './dist/boy.js';
 import {createDuckRunner,createDucklingRunner} from './dist/duck-runner.js';
-import {createDog,createRideDuck,createRocket,createUnicorn,createFireTruck,createBalloon,createTRex,createPig,BEACONS} from './dist/rides.js';
+import {createDog,createRideDuck,createUnicorn,createTRex,createPig} from './dist/rides.js';import {createRocket,createFireTruck,createBalloon,BEACONS} from './dist/machines.js';
 import {createBubbles} from './dist/bubbles.js';
 import {createRainbowTrail} from './dist/rainbow-trail.js';
-import {createCat} from './dist/cat-model.js';
+import {createCat,CAT_TABBY} from './dist/cat-model.js';
 import {createET5} from './dist/car-model.js';
 import {createGirlModel} from './dist/girl.js';
 import {setSantaSeason} from './dist/santa-hat.js';
@@ -47,7 +47,7 @@ assert.equal(game.world.colour,'#14171c');assert.equal(game.world.trail,false);
 // First arrival: the colour picker unlocks and the button leads to the start screen, where it is shown.
 game.test.arrive();assert.equal(game.test.progress().arrivals,1);assert.equal(game.element('unlock').hidden,false);assert.match(game.element('unlock').textContent,/farge/);
 game.element('again').onclick();assert.equal(game.element('welcome').hidden,false);assert.equal(game.element('rewards').hidden,false);assert.equal(game.element('trailRow').hidden,true);
-const swatches=game.element('carColours').children;assert.equal(swatches.length,13);assert.equal(swatches[11].hidden,true,'The rainbow colour waits for the eleventh trip');assert.equal(swatches[12].hidden,true,'The KIWI car is a secret until parked at KIWI');assert.ok(swatches[0].classes.has('on'),'Black is picked to begin with');
+const swatches=game.element('carColours').children;assert.equal(swatches.length,14);assert.equal(swatches[12].hidden,true,'The rainbow colour waits for the eleventh trip');assert.equal(swatches[13].hidden,true,'The KIWI car is a secret until parked at KIWI');assert.ok(swatches[0].classes.has('on'),'Black is picked to begin with');
 swatches[3].onclick();assert.equal(game.world.colour,'#7b4cc2');assert.ok(swatches[3].classes.has('on')&&!swatches[0].classes.has('on'));assert.equal(game.world.trail,false,'No trail yet');
 swatches[3].onclick();
 assert.ok(!fs.readFileSync('dist/index.html','utf8').includes('type="color"'),'No free colour wheel, only the ten colours (and the rainbow and KIWI)');
@@ -62,7 +62,7 @@ console.log('First arrival unlocks the colour picker on the start screen: OK');
 game=await launch(()=>storage);assert.equal(game.world.colour,'#7b4cc2');assert.equal(game.element('rewards').hidden,false);assert.match(game.element('rewardTeaser').textContent,/én gang til/);
 game.test.arrive();assert.equal(game.test.progress().arrivals,2);assert.equal(game.world.model,'cat');assert.match(game.element('unlock').textContent,/katt/);assert.match(game.element('again').textContent,/katten/);
 game.element('again').onclick();assert.equal(game.element('modelRow').hidden,false);assert.ok(game.element('model-cat').classes.has('on'));assert.equal(game.element('model-dog').hidden,true,'The dog waits for the fifth trip');assert.equal(game.element('trailRow').hidden,true,'The trail waits for the third trip');assert.equal(game.element('rewardTeaser').hidden,false,'More surprises to come');
-assert.equal(game.world.trail,false);assert.equal(game.world.colour,'#14171c','the new cat comes in its own colour, black, not the purple of the car (4 November 2026)');
+assert.equal(game.world.trail,false);assert.equal(game.world.colour,CAT_TABBY,'the new cat comes in its own colour, the brown of a tabby (22 December 2026; black before), not the purple of the car (4 November 2026)');
 game.element('carColours').children[3].onclick();assert.equal(game.world.colour,'#7b4cc2','and can then be painted purple');
 game.element('model-car').onclick();assert.equal(game.world.model,'car');game=await launch(()=>storage);assert.equal(game.world.model,'car','Car remembered');
 game.element('model-cat').onclick();game=await launch(()=>storage);assert.equal(game.world.model,'cat','Cat remembered');
@@ -71,14 +71,14 @@ console.log('Second arrival turns the car into a running cat; the switch survive
 
 // Third arrival: the rainbow trail (on by default), with its switch on the start screen, remembered after a reload.
 game.test.arrive();assert.equal(game.test.progress().arrivals,3);assert.equal(game.world.trail,true);assert.match(game.element('unlock').textContent,/regnbuespor/);assert.equal(game.world.boy,false,'Ludvig waits for a visit');assert.equal(game.element('ludvigRow').hidden,true);
-game.element('again').onclick();assert.equal(game.element('trailRow').hidden,false);assert.equal(game.element('trail').checked,true);assert.equal(game.element('carColours').children[11].hidden,true,'The rainbow colour waits for the eleventh trip');
+game.element('again').onclick();assert.equal(game.element('trailRow').hidden,false);assert.equal(game.element('trail').checked,true);assert.equal(game.element('carColours').children[12].hidden,true,'The rainbow colour waits for the eleventh trip');
 game.element('trail').onchange({target:{checked:false}});assert.equal(game.world.trail,false);
 game=await launch(()=>storage);assert.equal(game.world.trail,false,'Trail switch is remembered');assert.equal(game.element('trail').checked,false);game.element('trail').onchange({target:{checked:true}});
 console.log('Third arrival unlocks the rainbow trail; the trail switch survives a reload: OK');
 
 // Fourth arrival (11 October 2026, swapped with the rainbow colour, which was the fourth): the horn, with its button on the start screen; the colour is left as it is and the rainbow waits for the eleventh trip.
 game.test.arrive();assert.equal(game.test.progress().arrivals,4);assert.equal(game.world.colour,'#7b4cc2','the colour is left as it was');assert.match(game.element('unlock').textContent,/tute/);assert.equal(game.element('horn').hidden,false,'The horn button');assert.match(game.element('again').textContent,/tute/);
-game.element('again').onclick();assert.equal(game.element('carColours').children[11].hidden,true,'The rainbow colour still waits');assert.equal(game.element('rewardTeaser').hidden,false,'More surprises after the fourth trip');game.test.start();game.element('horn').onclick();assert.equal(game.world.honks,1,'Honking makes the ride react');
+game.element('again').onclick();assert.equal(game.element('carColours').children[12].hidden,true,'The rainbow colour still waits');assert.equal(game.element('rewardTeaser').hidden,false,'More surprises after the fourth trip');game.test.start();game.element('horn').onclick();assert.equal(game.world.honks,1,'Honking makes the ride react');
 game.test.honkKey();assert.equal(game.world.honks,2,'H honks too');
 game=await launch(()=>storage);assert.equal(game.world.colour,'#7b4cc2','Colour remembered');assert.equal(game.world.model,'cat','A purple cat');assert.equal(game.world.trail,true);assert.equal(game.element('horn').hidden,false,'The horn is remembered');
 // Fifth, sixth and seventh arrival (3 October 2026): the dog, the duck and the rocket, each chosen at once and kept after a reload; then no more.
@@ -93,7 +93,7 @@ game.test.arrive();assert.match(game.element('unlock').textContent,/såpebobler/
 game.element('trail').onchange({target:{checked:true}});assert.equal(game.world.trail,true);assert.equal(game.world.bubbles,false,'The trail switches the bubbles off');game.element('bubbles').onchange({target:{checked:true}});assert.equal(game.world.bubbles,true);assert.equal(game.world.trail,false);
 game.test.arrive();assert.equal(game.world.model,'firetruck');assert.equal(game.world.colour,'#c62828','The fire engine comes red, the standard one');assert.match(game.element('unlock').textContent,/brannbil/);assert.equal(game.element('horn').hidden,false,'The horn has been there since the fourth trip');
 game.test.arrive();assert.equal(game.test.progress().arrivals,11);assert.equal(game.world.colour,'rainbow','The rainbow colour that changes all the time, picked at once');assert.match(game.element('unlock').textContent,/regnbuebil/);assert.match(game.element('again').textContent,/regnbuebilen/);
-game.element('again').onclick();{const rainbowButton=game.element('carColours').children[11];assert.equal(rainbowButton.hidden,false);assert.ok(rainbowButton.classes.has('on'));game.element('carColours').children[1].onclick();assert.equal(game.world.colour,'#c62828','a colour can still be picked');rainbowButton.onclick();assert.equal(game.world.colour,'rainbow');}
+game.element('again').onclick();{const rainbowButton=game.element('carColours').children[12];assert.equal(rainbowButton.hidden,false);assert.ok(rainbowButton.classes.has('on'));game.element('carColours').children[1].onclick();assert.equal(game.world.colour,'#c62828','a colour can still be picked');rainbowButton.onclick();assert.equal(game.world.colour,'rainbow');}
 game=await launch(()=>storage);assert.equal(game.world.colour,'rainbow','Rainbow colour remembered');
 game.test.arrive();assert.equal(game.world.model,'balloon');assert.match(game.element('unlock').textContent,/luftballong/);game.element('again').onclick();assert.equal(game.element('rewardTeaser').hidden,false);
 game.test.arrive();assert.equal(game.test.progress().arrivals,13);assert.equal(game.world.model,'trex');assert.match(game.element('unlock').textContent,/T-rex/);assert.match(game.element('unlock').textContent,/alle overraskelsene/);
@@ -144,7 +144,7 @@ console.log('Secrets: counted on the start card once the thirteen trips are made
 
 // Rewards that are not unlocked yet cannot be forced through storage.
 store.set('sofiatur.fremgang',JSON.stringify({arrivals:1,colour:'rainbow',model:'cat'}));game=await launch(()=>storage);assert.equal(game.world.colour,'#14171c');assert.equal(game.world.model,'car');assert.equal(game.world.trail,false);
-store.set('sofiatur.fremgang',JSON.stringify({arrivals:3,colour:'rainbow',model:'cat'}));game=await launch(()=>storage);assert.equal(game.world.colour,'#14171c','Rainbow colour only after four trips');assert.equal(game.world.model,'cat');
+store.set('sofiatur.fremgang',JSON.stringify({arrivals:3,colour:'rainbow',model:'cat'}));game=await launch(()=>storage);assert.equal(game.world.colour,CAT_TABBY,'Rainbow colour only after four trips; the cat is brown again');assert.equal(game.world.model,'cat');
 console.log('Locked rewards stay locked: OK');
 
 // Blocked or damaged storage starts from scratch.
@@ -216,7 +216,7 @@ console.log('Free driving counts visits: KIWI, Ludvig, Lianvannet, the kindergar
  tap(g,'reAward');assert.equal(g.test.progress().arrivals,0,'RE-ward: all progress is gone');assert.equal(g.world.model,'car');assert.equal(g.world.colour,'#14171c');assert.equal(g.world.trail,false);assert.equal(g.world.boy,false);assert.equal(g.world.duckRunner,false);assert.equal(g.world.bubbles,false);assert.equal(g.world.skin,null);
  assert.equal(g.element('horn').hidden,true);assert.equal(g.test.state(),'intro');assert.equal(g.element('welcome').hidden,false);assert.equal(g.element('rewards').hidden,true,'no colours yet');assert.equal(g.element('rewardTeaser').hidden,false);assert.equal(g.element('ludvigRow').hidden,true);assert.equal(g.element('duckRunnerRow').hidden,true);assert.equal(g.element('menu').open,false,'the menu closes');
  assert.match(g.element('toast').textContent,/RE-ward/);assert.equal(g.element('reAward').disabled,true,'and there is nothing new to save yet');assert.equal(g.element('reAward').textContent,'RE-ward');
- assert.deepEqual(JSON.parse(store.get('sofiatur.fremgang')),{arrivals:0,colour:'#14171c',trail:'on',behind:'trail',kiwi:'off',ludvig:'off',duck:'off',model:'car',ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off'},'the new game is the saved progress');
+ assert.deepEqual(JSON.parse(store.get('sofiatur.fremgang')),{arrivals:0,colour:'#14171c',trail:'on',behind:'trail',kiwi:'off',ludvig:'off',duck:'off',model:'car',ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off',tabby:'on'},'the new game is the saved progress');
  assert.deepEqual(JSON.parse(store.get('sofiatur.re-ward')).saves,[big2(big)],'the old game is kept');
  assert.equal(g.element('reAwardRollback').hidden,false);assert.equal(g.element('reAwardSaved').hidden,false);assert.equal(g.element('reAwardSaved').textContent,'Lagret spill: 11 turer · KIWI · Ludvig · anda');
  // The new game is played: trips unlock again from the first (a colour, a cat), not the old ones.
@@ -243,16 +243,16 @@ console.log('Free driving counts visits: KIWI, Ludvig, Lianvannet, the kindergar
  store.set('sofiatur.re-ward',JSON.stringify({v:1,saves:Array.from({length:30},(_,i)=>({arrivals:i+1}))}));g=await launch(()=>storage);assert.equal(g.test.stash().length,20,'at most 20 saved games');assert.equal(g.test.stash().at(-1).arrivals,30);
  // Blocked storage: the game still works, and the RE-ward and the rollback work for as long as the page is open.
  const blocked={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};g=await launch(()=>blocked);g.test.arrive();g.element('again').onclick();assert.equal(g.element('reAward').disabled,false);tap(g,'reAward');tap(g,'reAward');assert.equal(g.test.progress().arrivals,0);tap(g,'reAwardRollback');tap(g,'reAwardRollback');assert.equal(g.test.progress().arrivals,1,'blocked storage');
- function big2(x){return {ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off',...x,trail:'off'};}} // a save as the game writes it: what the test leaves out is as in a new game
+ function big2(x){return {ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off',tabby:'on',...x,trail:'off'};}} // a save as the game writes it: what the test leaves out is as in a new game
 console.log('RE-ward: saves everything unlocked and starts over, the rollback brings the saved game back (two taps each, a stack, kept on the device): OK');
 // RE-ward and what came after it (7 October 2026): the places visited, the taxi, the pig, the hover car and the house are saved, cleared and brought back too.
-{const tap=(g,id)=>g.element(id).onclick(),full={arrivals:13,colour:'#1f63c6',model:'pig',behind:'bubbles',kiwi:'on',ludvig:'on',duck:'on',ishall:'on',rema:'on',taxi:'on',pig:'on',inside:'on',hoverSeen:'on',hover:'off',spider:'off'};
+{const tap=(g,id)=>g.element(id).onclick(),full={arrivals:13,colour:'#1f63c6',model:'pig',behind:'bubbles',kiwi:'on',ludvig:'on',duck:'on',ishall:'on',rema:'on',taxi:'on',pig:'on',inside:'on',hoverSeen:'on',hover:'off',spider:'off',tabby:'on'};
  store.clear();store.set('sofiatur.fremgang',JSON.stringify(full));let g=await launch(()=>storage);
  assert.equal(g.world.model,'pig');assert.equal(g.world.balloonGirl,true);assert.equal(g.world.hover,false,'the hover switch is off in this save');assert.equal(g.element('model-taxi').hidden,false);assert.equal(g.element('hoverRow').hidden,false);assert.equal(g.element('hornHome').hidden,false);
  tap(g,'reAward');tap(g,'reAward');
  // a new game: none of it is left
  assert.equal(g.world.model,'car');assert.equal(g.world.balloonGirl,false,'she is in the balloon again only once she has been inside');assert.equal(g.element('model-taxi').hidden,true);assert.equal(g.element('model-pig').hidden,true);assert.equal(g.element('hoverRow').hidden,true);assert.equal(g.element('hornHome').hidden,true);
- assert.deepEqual(JSON.parse(store.get('sofiatur.fremgang')),{arrivals:0,colour:'#14171c',trail:'on',behind:'trail',kiwi:'off',ludvig:'off',duck:'off',model:'car',ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off'});
+ assert.deepEqual(JSON.parse(store.get('sofiatur.fremgang')),{arrivals:0,colour:'#14171c',trail:'on',behind:'trail',kiwi:'off',ludvig:'off',duck:'off',model:'car',ishall:'off',rema:'off',taxi:'off',pig:'off',inside:'off',hoverSeen:'off',hover:'on',spider:'off',tabby:'on'});
  assert.equal(g.element('reAwardSaved').textContent,'Lagret spill: 13 turer · KIWI · Ludvig · anda · taxi · gris · svevebil','the label names the taxi, the pig and the hover car');
  // the new game can find them again from the start: the places count, and the taxi is announced again
  g.test.park();g.test.ludvig();g.test.ishall();g.test.arrive();g.element('again').onclick();assert.equal(g.element('model-taxi').hidden,true,'the taxi needs Rema 1000 too');g.test.rema();assert.equal(g.element('model-taxi').hidden,false);assert.match(g.element('toast').textContent,/Taxi låst opp/,'and is announced again in the new game');
@@ -463,16 +463,16 @@ console.log('The duckling follows the small duck 1.2 m behind it, driving and st
   for(let i=0;i<240;i++){const z=-i/60*10;pos.set(0,ground(z)+.08,z);trail.update(1/60,pos,face);if(i<60)continue;const g=trail.mesh.geometry,p=g.attributes.position.array;
    for(let k=0;k<=g.drawRange.count/42;k++)for(const e of [0,13]){const o=(k*14+e)*3;low=Math.min(low,p[o+1]-ground(p[o+2]));}}
   assert.ok(low>.2,`The rainbow trail on a ${slope*100} % road stays ${(low*100).toFixed(0)} cm above the road (hover 30 cm), it is not buried`);}
- {const scene=new T.Scene(),b=createBubbles({T,scene}),pos=new T.Vector3(0,100,0),face=new T.Vector3(0,0,-1),col=new T.Color(),seen=new Map();b.setOn(true);let changed=0;const tints=new Set();
-  for(let i=0;i<240;i++){pos.z-=10/60;b.update(1/60,pos,face);b.bubbles.forEach((q,j)=>{b.mesh.getColorAt(b.bubbles.length-1-j,col);const hex=col.getHexString();tints.add(hex);if(seen.has(q)&&seen.get(q)!==hex)changed++;seen.set(q,hex);});}
+ {const scene=new T.Scene(),b=createBubbles({T,scene}),pos=new T.Vector3(0,100,0),face=new T.Vector3(0,0,-1),seen=new Map();b.setOn(true);let changed=0;const tints=new Set();
+  for(let i=0;i<240;i++){pos.z-=10/60;b.update(1/60,pos,face);b.bubbles.forEach((q,j)=>{const tint=b.mesh.geometry.attributes.film.getX(j);tints.add(tint);if(seen.has(q)&&seen.get(q).age<q.age&&seen.get(q).tint!==tint)changed++;seen.set(q,{tint,age:q.age});});} // a popped bubble is used again for a new one: its age starts over
   assert.equal(changed,0,'A bubble keeps its own tint when others pop or are blown');assert.ok(tints.size>=4,'and they are tinted differently ('+tints.size+' tints)');}
 }
 console.log('Followers move smoothly: no hops in the distance behind the car, no steps of yaw in a bend, steps in the road are ramps, the same at any frame rate; the rainbow trail starts at the bumper and the bubbles keep their tints: OK');
 
 // Debug keys for testing the unlocks: X counts one more trip to the kindergarten, Z one fewer (saved like a real count).
 store.clear();game=await launch(()=>storage);
-for(let i=0;i<4;i++)game.key('x');assert.equal(game.test.progress().arrivals,4);assert.equal(game.world.colour,'#14171c','the rainbow colour is not the fourth any more');assert.equal(game.world.trail,true);assert.equal(game.world.model,'cat');
-assert.equal(game.element('modelRow').hidden,false);assert.equal(game.element('horn').hidden,false,'the horn is the fourth');assert.equal(game.element('carColours').children[11].hidden,true);assert.match(game.element('toast').textContent,/4 · tuting/);
+for(let i=0;i<4;i++)game.key('x');assert.equal(game.test.progress().arrivals,4);assert.equal(game.world.colour,CAT_TABBY,'the rainbow colour is not the fourth any more');assert.equal(game.world.trail,true);assert.equal(game.world.model,'cat');
+assert.equal(game.element('modelRow').hidden,false);assert.equal(game.element('horn').hidden,false,'the horn is the fourth');assert.equal(game.element('carColours').children[12].hidden,true);assert.match(game.element('toast').textContent,/4 · tuting/);
 game.key('X');assert.equal(game.test.progress().arrivals,5);game.key('z');
 game.key('z');assert.equal(game.test.progress().arrivals,3);assert.equal(game.element('horn').hidden,true,'The horn locked again below 4');assert.equal(game.world.model,'cat');
 game.key('Z');assert.equal(game.test.progress().arrivals,2);assert.equal(game.world.trail,false,'Trail locked again below 3');assert.equal(game.element('trailRow').hidden,true);assert.equal(game.world.model,'cat');
@@ -481,11 +481,13 @@ game.key('z');assert.equal(game.world.model,'car','Cat locked again below 2');as
 for(let i=0;i<4;i++)game.key('z');assert.equal(game.test.progress().arrivals,0,'Never below 0');assert.equal(game.element('rewards').hidden,true);
 game.key('x',{tagName:'INPUT'});assert.equal(game.test.progress().arrivals,0,'Not while typing in a field');
 // The rainbow colour is the eleventh (it was the fourth until 11 October 2026): picked at once on the way up, locked and taken off on the way down.
-store.clear();game=await launch(()=>storage);for(let i=0;i<10;i++)game.key('x');assert.equal(game.test.progress().arrivals,10);assert.equal(game.element('carColours').children[11].hidden,true,'the rainbow waits at ten');assert.notEqual(game.world.colour,'rainbow');
-game.key('x');assert.equal(game.test.progress().arrivals,11);assert.equal(game.world.colour,'rainbow');assert.equal(game.element('carColours').children[11].hidden,false);assert.match(game.element('toast').textContent,/11 · regnbuebil/);
-game.key('z');assert.equal(game.test.progress().arrivals,10);assert.equal(game.world.colour,'#14171c','Rainbow colour locked again below 11');assert.equal(game.element('carColours').children[11].hidden,true);
+store.clear();game=await launch(()=>storage);for(let i=0;i<10;i++)game.key('x');assert.equal(game.test.progress().arrivals,10);assert.equal(game.element('carColours').children[12].hidden,true,'the rainbow waits at ten');assert.notEqual(game.world.colour,'rainbow');
+game.key('x');assert.equal(game.test.progress().arrivals,11);assert.equal(game.world.colour,'rainbow');assert.equal(game.element('carColours').children[12].hidden,false);assert.match(game.element('toast').textContent,/11 · regnbuebil/);
+game.key('z');assert.equal(game.test.progress().arrivals,10);assert.equal(game.world.colour,'#14171c','Rainbow colour locked again below 11');assert.equal(game.element('carColours').children[12].hidden,true);
 console.log('Debug keys: X and Z count trips up and down, unlocking and locking the rewards: OK');
 
+// The rides draw their glows and lettering on a canvas (ride-kit.js): a stand-in for it.
+globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:(o,p)=>/Gradient$/.test(p)?()=>({addColorStop(){}}):p==='measureText'?()=>({width:10}):()=>{}}),width:0,height:0})};
 // The cat wears the KIWI logo on both flanks with the KIWI skin (world.js shows it): hidden to begin with, one on each side,
 // just outside the fur and facing out, the size of the logo on the car's doors.
 {const logo=new T.MeshBasicMaterial(),cat=createCat(T,{logos:{kiwi:logo}});cat.group.updateMatrixWorld(true);
@@ -505,22 +507,23 @@ for(const [name,make] of [['dog',createDog],['duck',createRideDuck],['rocket',cr
  assert.ok(size.z>3&&size.z<6.5&&size.x>1.2&&size.x<3.2&&size.y>1.5&&size.y<3.4,`${name}: about the car's size (${size.toArray().map(v=>v.toFixed(1))})`);
  assert.ok(box.min.y>-.05&&box.min.y<.9,`${name}: on (or just over) the ground (${box.min.y.toFixed(2)})`);
  assert.equal(ride.skins.kiwi.length,2);assert.ok(ride.skins.kiwi.every(m=>!m.visible&&m.material===logo),name+': logos hidden until the KIWI skin');
- const sides=ride.skins.kiwi.map(m=>{m.geometry.computeBoundingBox();const b=m.geometry.boundingBox,n=m.geometry.attributes.normal;let out=0;for(let i=0;i<n.count;i++)out+=Math.sign(n.getX(i))*Math.sign(b.min.x+b.max.x);return {b,out:out/n.count};});
+ const sides=ride.skins.kiwi.map(m=>{const g=m.geometry.clone().applyMatrix4(m.matrixWorld);g.computeBoundingBox();const b=g.boundingBox,n=g.attributes.normal;let out=0;for(let i=0;i<n.count;i++)out+=Math.sign(n.getX(i))*Math.sign(b.min.x+b.max.x);return {b,out:out/n.count};}); // where they are on the ride (the duck's lie on its wings)
  assert.ok(sides[0].b.max.x<-.4&&sides[1].b.min.x>.4&&sides.every(s=>s.out>.99),name+': one logo on each flank, facing out');
  const pink=new T.Color('#ec6aa8');ride.update(.05,0,1,pink);let painted=false;ride.group.traverse(o=>{if(o.material&&o.material.color&&o.material.color.equals(pink))painted=true;});assert.ok(painted,name+' takes the paint colour');
  const pose=()=>{const v=[];ride.group.traverse(o=>{if(o.isGroup||o.isMesh)v.push(o.rotation.x,o.position.y,o.scale.y);});return v;};
  const still=pose();for(let i=0;i<10;i++)ride.update(.05,14,1+i*.05,pink);const moving=pose();assert.ok(still.some((v,i)=>Math.abs(v-moving[i])>.05),name+' moves at speed');
 }
-{const rocket=createRocket(T);rocket.update(.05,0,1);const flame=()=>{let len=0;rocket.group.traverse(o=>{if(o.isMesh&&o.material.isMeshBasicMaterial&&o.material.transparent)len=Math.max(len,o.scale.y);});return len;};
- const idle=flame();rocket.update(.05,50,1);assert.ok(flame()>idle*3,'The rocket\'s flame grows with the speed');}
+{const rocket=createRocket(T);rocket.update(.05,0,1);const flame=()=>{let len=0;rocket.group.traverse(o=>{if(o.isMesh&&o.renderOrder===3&&o.material.transparent)len=Math.max(len,o.scale.z);});return len;}; // the flames point backwards (z)
+ const idle=flame();for(let i=0;i<30;i++)rocket.update(.05,50,1+i*.05);assert.ok(flame()>idle*3,'The rocket\'s flame grows with the speed');}
 console.log('The dog, the duck and the rocket: car-sized, painted, KIWI logos on both flanks, moving: OK');
 
 // Trips 8 to 13: the unicorn, the fire engine, the hot-air balloon (floating) and the T. rex: their sizes, the KIWI logos,
 // the paint, movement, and honk (the T. rex opens its jaws).
-for(const [name,make,{x,y,z,minY,paints}] of [['unicorn',createUnicorn,{x:[1,2.5],y:[3,4.2],z:[3.5,5.5],minY:[-.05,.2],paints:true}],['firetruck',createFireTruck,{x:[2,2.6],y:[2.4,3],z:[5,6.5],minY:[-.1,.1],paints:true}],
+for(const [name,make,{x,y,z,minY,paints}] of [['unicorn',createUnicorn,{x:[1,2.5],y:[3,4.2],z:[3.5,5.5],minY:[-.05,.2],paints:true}],['firetruck',createFireTruck,{x:[2,2.9],y:[2.4,3.1],z:[5,6.5],minY:[-.1,.1],paints:true}],
   ['balloon',createBalloon,{x:[3,4],y:[4.5,7],z:[3,4],minY:[.5,1.3],paints:true}],['trex',createTRex,{x:[1.5,2.5],y:[3,4],z:[6,8.5],minY:[-.05,.4],paints:true}]]){
  const logo=new T.MeshBasicMaterial(),ride=make(T,{logos:{kiwi:logo}});ride.group.updateMatrixWorld(true);
- const box=new T.Box3().setFromObject(ride.group),size=box.getSize(new T.Vector3()),within=(v,[a,b])=>v>=a&&v<=b;
+ const box=new T.Box3();ride.group.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)box.expandByObject(o,true);}); // its solid parts (the fire engine with its mirrors), not the glow round the lamps
+ const size=box.getSize(new T.Vector3()),within=(v,[a,b])=>v>=a&&v<=b;
  assert.ok(within(size.x,x)&&within(size.y,y)&&within(size.z,z)&&within(box.min.y,minY),`${name}: size ${size.toArray().map(v=>v.toFixed(1))}, lowest point ${box.min.y.toFixed(2)}`);
  assert.equal(ride.skins.kiwi.length,2,name+': a KIWI logo on each side');assert.ok(ride.skins.kiwi.every(m=>!m.visible),name+': hidden until the KIWI skin');
  const pink=new T.Color('#ec6aa8');ride.update(.05,0,1,pink);let painted=false;ride.group.traverse(o=>{if(o.material?.color?.equals(pink))painted=true;});assert.equal(painted,paints,name+(paints?' takes the paint colour':' keeps its own colour'));
@@ -545,7 +548,7 @@ for(const [name,make,{x,y,z,minY,paints}] of [['unicorn',createUnicorn,{x:[1,2.5
   duck.honk();duck.update(.05,0,3);duck.honk();duck.update(.05,0,3.05);duck.update(.05,0,3.1);duck.update(.05,0,3.15);duck.update(.05,0,3.2);assert.ok(gap()>shut+.2,'A new honk starts the quacks over');}
 console.log('The duck quacks with the horn: the lower bill drops open for each of the two quacks, shuts in between and after, the head lifts a little: OK');
 {const scene=new T.Scene(),b=createBubbles({T,scene}),pos=new T.Vector3(0,100,0),facing=new T.Vector3(0,0,-1);assert.equal(b.mesh.visible,false);b.setOn(true);
- for(let i=0;i<60;i++){pos.z-=10*.05;b.update(.05,pos,facing);}assert.ok(b.mesh.count>15,'Soap bubbles are blown ('+b.mesh.count+')');assert.ok(b.bubbles.every(q=>q.y>pos.y),'and rise above the car');
+ for(let i=0;i<60;i++){pos.z-=10*.05;b.update(.05,pos,facing);}assert.ok(b.mesh.geometry.instanceCount>15,'Soap bubbles are blown ('+b.mesh.geometry.instanceCount+')');assert.ok(b.bubbles.every(q=>q.y>pos.y),'and rise above the car');
  assert.ok(b.bubbles.reduce((a,q)=>a+q.z,0)/b.bubbles.length>pos.z+1,'behind it');for(let i=0;i<120;i++)b.update(.05,pos,facing);assert.ok(b.bubbles.every(q=>q.age<=q.life),'and pop');b.setOn(false);assert.equal(b.mesh.visible,false);}
 console.log('Unicorn, fire engine, hot-air balloon and T. rex: sizes, logos, paint, movement, honk; soap bubbles blown, rising and popping: OK');
 // The KIWI logo must not hide under another part of its ride (7 October 2026: the fire engine's locker doors, the duck's folded wings and, at the ends, the rocket's body
@@ -563,7 +566,7 @@ console.log('The KIWI logo is visible on every ride: nothing else of the ride li
  assert.deepEqual(truck.beaconColours(),['#2a6bff','#2a6bff'],'Red, the standard: blue lights');truck.beacons('kiwi');assert.deepEqual(truck.beaconColours(),['#39d353','#ffffff'],'KIWI: green and white');
  const pairs=new Set();for(const [name,hex] of palette){assert.ok(BEACONS[hex],name+' has its own lights');truck.beacons(hex);pairs.add(truck.beaconColours().join());}
  assert.equal(pairs.size,palette.length,'a different pair for each of the '+palette.length+' colours');
- truck.update(.05,0,1,new T.Color('#eef0ef'));assert.equal('#'+truck.stripe.color.getHexString(),'#c62828','On the white paint the stripe turns red');truck.update(.05,0,1,new T.Color('#1f63c6'));assert.equal('#'+truck.stripe.color.getHexString(),'#f2f1ec','and white again on blue');
+ truck.update(.05,0,1,new T.Color('#eef0ef'));assert.equal('#'+truck.stripe.color.getHexString(),'#c62828','On the white paint the stripe turns red');truck.update(.05,0,1,new T.Color('#1f63c6'));assert.equal('#'+truck.stripe.color.getHexString(),'#f6f5f0','and white again on blue');
  truck.beacons('rainbow');truck.update(.05,0,1);const a=truck.beaconColours().join();truck.update(.05,0,2);assert.notEqual(truck.beaconColours().join(),a,'The rainbow beacons change colour');
  const w=fs.readFileSync('dist/world.js','utf8');assert.ok(w.includes("car.userData.colour=hex;paintBeacons();")&&w.includes("showModel();paintBeacons();}"),'world.js sets the beacons with the colour and the skin');}
 console.log('The fire engine takes the colour; its beacons follow it (red: blue, KIWI: green and white, one pair a colour, the rainbow): OK');
@@ -638,12 +641,12 @@ const house=g=>{g.element('goInside').onclick();return g.inside.enters.at(-1).it
  // the colour can still be changed on the taxi, and is remembered; choosing the taxi again from the car paints it yellow
  g.element('carColours').children[4].onclick();assert.equal(g.world.colour,'#1f63c6','a blue taxi');assert.equal(g.world.model,'taxi');g.element('model-taxi').onclick();assert.equal(g.world.colour,'#1f63c6','tapping the taxi button while it is the taxi leaves the colour');
  g=await launch(()=>storage);assert.equal(g.world.model,'taxi');assert.equal(g.world.colour,'#1f63c6','the blue taxi survives a reload');assert.ok(g.element('carColours').children[4].classes.has('on'));
- g.element('carColours').children[11].onclick();assert.equal(g.world.colour,'rainbow','a rainbow taxi');g.element('carColours').children[12].onclick();assert.equal(g.world.colour,'#5fae36');assert.equal(g.world.skin,'kiwi','the KIWI paint on the taxi, with its door logos');
+ g.element('carColours').children[12].onclick();assert.equal(g.world.colour,'rainbow','a rainbow taxi');g.element('carColours').children[13].onclick();assert.equal(g.world.colour,'#5fae36');assert.equal(g.world.skin,'kiwi','the KIWI paint on the taxi, with its door logos');
  g.element('model-car').onclick();assert.equal(g.world.model,'car');assert.equal(g.world.colour,'#14171c','switched to, the car is black again, its own colour, not the KIWI paint of the taxi (4 November 2026)');assert.equal(g.world.skin,null);g.element('carColours').children[0].onclick();assert.equal(g.world.colour,'#14171c');g.element('model-taxi').onclick();assert.equal(g.world.colour,'#f3c531','from another ride, the taxi is painted yellow');assert.equal(g.world.skin,null);assert.ok(g.element('carColours').children[7].classes.has('on'));
  // The duck (11 October 2026): choosing it from another ride gives it its own dark grey body, the small duck's (the "Grå" swatch), like the taxi's yellow and the pig's pink; the colour can still be changed, and tapping the duck while it is the duck leaves the colour
  {save({arrivals:11,colour:'#ec6aa8',model:'car'});let g=await launch(()=>storage);assert.equal(g.world.colour,'#ec6aa8');g.element('model-duck').onclick();assert.equal(g.world.model,'duck');assert.equal(g.world.colour,'#9a9186','from a pink car, the duck gets its own dark grey body, the small duck\'s');assert.ok(g.element('carColours').children[10].classes.has('on'),'and the Grå swatch (the last of the plain colours) shows it');assert.equal(g.element('carColours').children[10].title,'Grå');g.element('carColours').children[0].onclick();assert.equal(g.world.colour,'#14171c','Svart is still there for a black duck');g.element('carColours').children[10].onclick();assert.equal(g.world.colour,'#9a9186','and Grå brings the grey back');
   g.element('carColours').children[4].onclick();assert.equal(g.world.colour,'#1f63c6','a blue duck');g.element('model-duck').onclick();assert.equal(g.world.colour,'#1f63c6','tapping the duck button while it is the duck leaves the colour');
-  g.element('carColours').children[11].onclick();assert.equal(g.world.colour,'rainbow');g.element('model-car').onclick();g.element('model-duck').onclick();assert.equal(g.world.colour,'#9a9186','a rainbow car turns into the plain duck');
+  g.element('carColours').children[12].onclick();assert.equal(g.world.colour,'rainbow');g.element('model-car').onclick();g.element('model-duck').onclick();assert.equal(g.world.colour,'#9a9186','a rainbow car turns into the plain duck');
   g.element('model-pig').onclick();assert.equal(g.world.colour,'#ec6aa8');g.element('model-duck').onclick();assert.equal(g.world.colour,'#9a9186','from the pink pig too');
   save({arrivals:11,colour:'kiwi',kiwi:'on',model:'car'});g=await launch(()=>storage);assert.equal(g.world.skin,'kiwi');g.element('model-duck').onclick();assert.equal(g.world.skin,null,'the KIWI paint does not follow it');assert.equal(g.world.colour,'#9a9186');}
  // a KIWI-painted car that becomes the taxi is yellow; a visit to KIWI paints the taxi KIWI green with the logos
@@ -835,8 +838,8 @@ console.log('Horn on the start screen: a button beside "Gå inn" once the horn i
  g.element('carColours').children[4].onclick();assert.equal(g.world.colour,'#1f63c6','a blue pig');assert.equal(g.world.model,'pig');assert.equal(g.world.skin,null);
  g.element('model-pig').onclick();assert.equal(g.world.colour,'#1f63c6','tapping the pig button while it is the pig leaves the colour');
  g=await launch(()=>storage);assert.equal(g.world.model,'pig');assert.equal(g.world.colour,'#1f63c6','the blue pig survives a reload');assert.ok(g.element('carColours').children[4].classes.has('on'));
- g.element('carColours').children[12].onclick();assert.equal(g.world.colour,'#5fae36');assert.equal(g.world.skin,'kiwi','the KIWI paint on the pig, with its flank logos');
- g.element('carColours').children[11].onclick();assert.equal(g.world.colour,'rainbow','a rainbow pig');
+ g.element('carColours').children[13].onclick();assert.equal(g.world.colour,'#5fae36');assert.equal(g.world.skin,'kiwi','the KIWI paint on the pig, with its flank logos');
+ g.element('carColours').children[12].onclick();assert.equal(g.world.colour,'rainbow','a rainbow pig');
  g.element('model-dog').onclick();assert.equal(g.world.colour,'#14171c','the dog comes in its own black, not the pig\'s rainbow (4 November 2026)');g.element('model-pig').onclick();assert.equal(g.world.colour,'#ec6aa8','and back to the pig it is pink again');
  // found in the house from another ride, then recoloured
  save({arrivals:3,model:'cat',colour:'#1f63c6'});g=await launch(()=>storage);g.element('goInside').onclick();g.tap({type:'pig'});
@@ -849,20 +852,20 @@ console.log('Horn on the start screen: a button beside "Gå inn" once the horn i
  save({pig:'on',model:'pig'});g=await launch(()=>storage);assert.equal(g.world.colour,'#ec6aa8','a saved pig with no colour and no trips');
  save({kiwi:'on',pig:'on',model:'pig',colour:'kiwi'});g=await launch(()=>storage);assert.equal(g.world.colour,'#5fae36');assert.equal(g.world.skin,'kiwi','KIWI with no trips: green with the logos');}
 console.log('The pig takes the paint: pink when chosen or found (also with no trips), any colour afterwards and remembered, KIWI green with its logos, the rainbow: OK');
-// Every switch of ride paints it its own colour (4 November 2026): black for the car and most rides, yellow for the taxi, pink for the pig, grey for the duck,
+// Every switch of ride paints it its own colour (4 November 2026): black for the car and most rides, yellow for the taxi, pink for the pig, grey for the duck, brown for the cat (22 December 2026),
 // red for the fire engine. Another colour can then be picked (kept after a reload, and when the same ride's button is tapped again), until the next switch.
-{const own={car:'#14171c',cat:'#14171c',dog:'#14171c',duck:'#9a9186',rocket:'#14171c',unicorn:'#14171c',firetruck:'#c62828',balloon:'#14171c',trex:'#14171c',taxi:'#f3c531',pig:'#ec6aa8'};
+{const own={car:'#14171c',cat:CAT_TABBY,dog:'#14171c',duck:'#9a9186',rocket:'#14171c',unicorn:'#14171c',firetruck:'#c62828',balloon:'#14171c',trex:'#14171c',taxi:'#f3c531',pig:'#ec6aa8'};
  save({arrivals:13,...placesDone,taxi:'on',kiwi:'on',pig:'on',model:'car',colour:'#7b4cc2'});let g=await launch(()=>storage);assert.equal(g.world.colour,'#7b4cc2','the saved colour is kept on loading');
  let from='car';for(const m of ['cat','dog','duck','rocket','unicorn','firetruck','balloon','trex','taxi','pig','car','firetruck','cat']){
   g.element('carColours').children[from==='cat'?5:3].onclick();assert.notEqual(g.world.colour,own[m],'a colour of her own on the '+from);
   g.element('model-'+m).onclick();assert.equal(g.world.model,m);assert.equal(g.world.colour,own[m],`from a ${from} in another colour, the ${m} comes in its own`);assert.equal(g.world.skin,null);from=m;}
- g.element('carColours').children[12].onclick();assert.equal(g.world.skin,'kiwi','KIWI on the cat');g.element('model-cat').onclick();assert.equal(g.world.skin,'kiwi','tapping the same ride keeps it');
+ g.element('carColours').children[13].onclick();assert.equal(g.world.skin,'kiwi','KIWI on the cat');g.element('model-cat').onclick();assert.equal(g.world.skin,'kiwi','tapping the same ride keeps it');
  g=await launch(()=>storage);assert.equal(g.world.skin,'kiwi','and so does a reload');g.element('model-rocket').onclick();assert.equal(g.world.colour,'#14171c');assert.equal(g.world.skin,null,'a switch takes the KIWI paint off');
- g.element('carColours').children[11].onclick();g.element('model-unicorn').onclick();assert.equal(g.world.colour,'#14171c','and the rainbow');
+ g.element('carColours').children[12].onclick();g.element('model-unicorn').onclick();assert.equal(g.world.colour,'#14171c','and the rainbow');
  // a ride unlocked on a trip comes in its own colour too, and so does one the debug keys take back
  save({arrivals:9,model:'unicorn',colour:'#1f63c6'});g=await launch(()=>storage);g.test.arrive();assert.equal(g.world.model,'firetruck');assert.equal(g.world.colour,'#c62828');
  g.element('carColours').children[4].onclick();g.key('z');assert.equal(g.world.model,'unicorn','Z takes the fire engine back');assert.equal(g.world.colour,'#14171c','and the unicorn comes in its own black');}
-console.log('Every switch of ride gives it its own colour (black, the taxi yellow, the pig pink, the duck grey, the fire engine red); a colour picked afterwards stays until the next switch: OK');
+console.log('Every switch of ride gives it its own colour (black, the cat brown, the taxi yellow, the pig pink, the duck grey, the fire engine red); a colour picked afterwards stays until the next switch: OK');
 
 // The new models with real three.js: the pig, the car's hinged wheels and taxi, the fire engine's wheels, the girl and the balloon's seat.
 {const globalDocument=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:(o,p)=>/Gradient$/.test(p)?()=>({addColorStop(){}}):()=>{}}),width:0,height:0})}; // the car's number plate and decals draw on a canvas
@@ -893,8 +896,8 @@ console.log('Every switch of ride gives it its own colour (black, the taxi yello
   const bands=w=>e.taxi.children.filter(c=>c.geometry?.type==='PlaneGeometry'&&Math.abs(c.geometry.parameters.width-w)<.01).map(c=>c.visible);
   assert.deepEqual([...bands(2.04)],[true,true]);assert.deepEqual([...bands(1.94)],[false,false]);e.taxi.userData.dress('kiwi');assert.deepEqual([...bands(2.04)],[false,false]);assert.deepEqual([...bands(1.94)],[true,true]);e.taxi.userData.dress(null);assert.deepEqual([...bands(2.04)],[true,true]);}
  // The fire engine: six hinged wheels that fold flat, a glow under each.
- {const f=createFireTruck(T);assert.equal(f.hinges.length,6);assert.equal(f.wheels.length,6);f.hover(1,0);assert.ok(f.hinges.every(h=>Math.abs(Math.abs(h.rotation.z)-Math.PI/2)<1e-9),'all six lie flat');assert.ok(f.hinges.every(h=>Math.abs(Math.abs(h.position.x)-1.05)<.01&&h.position.y<.3&&h.position.y>.15),'at the sides, under the body (half-width 1.1, floor at .4): about half of each tyre sticks out');
-  f.hover(0,0);assert.ok(f.hinges.every(h=>h.rotation.z===0&&Math.abs(Math.abs(h.position.x)-1)<1e-9&&Math.abs(h.position.y-.48)<1e-9),'and come back');f.update(.1,10,1);assert.ok(f.wheels.every(w=>w.rotation.x<0),'still rolling');}
+ {const f=createFireTruck(T);assert.equal(f.hinges.length,6);assert.equal(f.wheels.length,6);f.hover(1,0);assert.ok(f.hinges.every(h=>Math.abs(Math.abs(h.rotation.z)-Math.PI/2)<1e-9),'all six lie flat');assert.ok(f.hinges.every(h=>Math.abs(Math.abs(h.position.x)-1.08)<.01&&h.position.y<.3&&h.position.y>.15),'at the sides, under the body (half-width 1.1, floor at .4): about half of each tyre sticks out');
+  f.hover(0,0);assert.ok(f.hinges.every(h=>h.rotation.z===0&&Math.abs(Math.abs(h.position.x)-1.06)<1e-9&&Math.abs(h.position.y-.5)<1e-9),'and come back');f.update(.1,10,1);assert.ok(f.wheels.every(w=>w.rotation.x<0),'still rolling');}
  // The girl: about 1.05 m, brown hair, a fringe and two pigtails that swing; she waves with her right arm.
  {const g=createGirlModel(T),d=size(g.group);assert.ok(d.y>1&&d.y<1.1,'about 1.05 m ('+d.y.toFixed(2)+' m)');assert.ok(colours(g.group).has('6b4226'),'brown hair');assert.ok(colours(g.group).has('e5528f'),'a raspberry top');assert.equal(g.pigtails.length,2);
   const rest=g.pigtails.map(p=>p.rotation.z);for(let i=0;i<20;i++)g.update(.05,1.4,i*.05);assert.ok(g.pigtails.some((p,i)=>Math.abs(p.rotation.z-rest[i])>.05),'the pigtails swing when she walks');

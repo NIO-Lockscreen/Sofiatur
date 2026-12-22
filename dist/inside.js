@@ -13,8 +13,10 @@
 // {friends: {ludvig, duckling}}). Visiting Ludvig, the same room is his (enter(list, {place: 'ludvig'})): other walls, his own things, no podium and no pig.
 import {createGirlModel} from './girl.js';
 import {createET5} from './car-model.js';
-import {createCat} from './cat-model.js';
-import {createDog,createRideDuck,createRocket,createUnicorn,createFireTruck,createBalloon,createTRex,createPig,PIG_SKIN} from './rides.js';
+import {createCat,CAT_TABBY} from './cat-model.js';
+import {createDog,createRideDuck,createUnicorn,createTRex,createPig,PIG_SKIN} from './rides.js';
+import {createRocket,createFireTruck,createBalloon} from './machines.js';
+import {mergeRide} from './merge.js';
 import {createBoyModel} from './boy.js';
 import {createDuckRunnerModel} from './duck-runner.js';
 import {createDream} from './dream.js';
@@ -26,7 +28,7 @@ import {createFriends} from './friends.js';
 export const STEPS=[{ids:['colour','cat','trail','horn','dog','duck','rocket'],top:.35,z:-.5,w:8.6},{ids:['unicorn','bubbles','firetruck','rainbow','balloon','trex'],top:.7,z:-1.7,w:7.4},{ids:['kiwi','ludvig','duckRunner','taxi','pig','hover','spider'],top:1.05,z:-2.9,w:8.6}];
 const SLOT=1.2,TARGET=1,ROOM={x:4.5,front:3,back:-3.5,height:3.6}; // slot spacing; the size a model is fitted to (m); the room's half width, front and back edges, wall height
 // What each model is dressed in on the podium (the colour its ride would take; the cars and the rainbow have their own; the pig is always pig-pink).
-const PAINT={pig:PIG_SKIN,cat:'#e07b39',dog:'#b9824a',duck:'#8a7a68',rocket:'#d94a4a',unicorn:'#f4efff',firetruck:'#c62828',balloon:'#e5528f',trex:'#4caf50',spider:SPIDER_PURPLE};
+const PAINT={pig:PIG_SKIN,cat:CAT_TABBY,dog:'#b9824a',duck:'#8a7a68',rocket:'#d94a4a',unicorn:'#f4efff',firetruck:'#c62828',balloon:'#e5528f',trex:'#4caf50',spider:SPIDER_PURPLE};
 const RIM={colour:'#ff6b6b',trail:'#5ccf66',bubbles:'#41a7f4',horn:'#ffc83d',hover:'#8b6cf0'}; // a medallion's rim
 const HIDE={x:-4.2,z:2.65},OUT={x:.95,z:1.95,yaw:Math.PI-.5}; // the pig behind the sofa, and on the rug once found
 // The sofa bed: where she takes hold of the seat, facing the sofa, and where she stands once she has pulled it out (PULL m); how she lies (her feet towards the open front, her head on the pillow at the back, propped up
@@ -114,7 +116,7 @@ export function createInside({T,renderer,canvas,on=()=>{}}){ // on(name, at): ga
   model.group.position.set(-c.x,-b.min.y,-c.z);spin.scale.setScalar(k);const holder=new T.Group();holder.add(spin);return {group:holder,spin,tick};}
  function build(id){const red=new T.Color(PAINT[id]||'#d93a3a');
   const rides={cat:createCat,dog:createDog,duck:createRideDuck,rocket:createRocket,unicorn:createUnicorn,firetruck:createFireTruck,balloon:createBalloon,trex:createTRex,pig:createPig,spider:(T)=>createSpider(T)}; // the spider without a rider: Sofia walks about in the room herself
-  if(rides[id]){const m=rides[id](T);m.update(0,0,0,red);return fitted(m,(dt,time)=>m.update(dt,0,time,red));}
+  if(rides[id]){const m=rides[id](T);mergeRide(T,m);m.update(0,0,0,red);return fitted(m,(dt,time)=>m.update(dt,0,time,red));}
   if(id==='ludvig'){const m=createBoyModel(T);return fitted(m,(dt,time)=>m.update(dt,0,time));}
   if(id==='duckRunner'){const m=createDuckRunnerModel(T);return fitted(m,(dt,time)=>m.update(dt,0,time));}
   if(id==='kiwi'||id==='rainbow'||id==='taxi'){const e=createET5(T);e.paint.metalness=.25;e.paint.roughness=.35;
@@ -138,7 +140,7 @@ export function createInside({T,renderer,canvas,on=()=>{}}){ // on(name, at): ga
   slot.content=c;slot.holder.add(c.group);}
  // ---- The girl and the pig ----
  const girl=createGirlModel(T);girl.group.rotation.order='YXZ';scene.add(girl.group); // YXZ: lying down tips her back, then turns her
- const pig=createPig(T);pig.group.scale.setScalar(.18);home.add(pig.group);
+ const pig=createPig(T);mergeRide(T,pig);pig.group.scale.setScalar(.18);home.add(pig.group);
  const pigHit=box(1.4,1,1.1,new T.MeshBasicMaterial({color:'#ff00ff'}),-3.95,.5,3,home,'pig');pigHit.visible=false;
  let gx=0,gz=1.4,yaw=Math.PI,walk=null,arrive=null,waveLeft=0,pigOut=false,hop=-1;
  const meal=createMeal({T,scene,girl,walkTo:(x,z,face,free)=>walkTo(x,z,face,free),route:(...a)=>route(...a),arrived:()=>!walk&&!!arrive&&Math.abs(Math.atan2(Math.sin(arrive.yaw-yaw),Math.cos(arrive.yaw-yaw)))<.12,

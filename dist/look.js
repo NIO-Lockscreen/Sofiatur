@@ -10,11 +10,14 @@ export const SKY={horizon:'#c8dde9',low:'#9fc6ee',mid:'#74a9e5',zenith:'#558fd4'
 export const FOG={colour:SKY.horizon,near:110,far:560}; // the fog is the colour of the sky at the horizon, so the far ground melts into it
 // The sun stands in the west-south-west, 33 degrees up (afternoon light, long soft shadows); the sky light is blue above
 // and warm olive from the ground, so shadows come out cool and lit grass warm.
-export const SUN={azimuth:238,elevation:37,colour:'#ffd9a6',intensity:2.9,distance:230};
-export const HEMI={sky:'#b0c9ea',ground:'#869160',intensity:2.05};
+// 22 December 2026: Khronos' neutral tone curve instead of ACES, which had greyed the sky, the grass and the white houses and crushed the dark ones to black. It keeps the
+// colours written in this file, so the lights are a little stronger, and a weak cool light from the east (FILL, no shadow) gives the walls on the shaded side some shape.
+export const SUN={azimuth:238,elevation:37,colour:'#ffdcae',intensity:3.5,distance:230};
+export const HEMI={sky:'#b0c9ea',ground:'#869160',intensity:2.5};
+export const FILL={azimuth:62,elevation:26,colour:'#cfe0ff',intensity:.55};
 // The shadow box (2 October 2026: 124 m, 30 m ahead of the car, was 108 m and 18 m) reaches about 90 m ahead, near where the fog begins, so shadows no longer
 // appear just in front of the car; a shadow-map texel is 6 cm.
-export const RENDER={exposure:1.12,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
+export const RENDER={exposure:1.28,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
 // Ground, in sRGB hex. The ground is painted per vertex from these, by land cover, slope and a little noise.
 export const GROUND={lawn:['#80a857','#8fb05e','#77a052'],meadow:['#a2a95d','#b1b064','#97a259'],forest:['#476b44','#3e5e3c','#58703f'],rock:'#8d8b7b',earth:'#9b8d6c',sand:'#a9a684',reed:'#7a8f55'};
 // Roads, kerbs and paths. Asphalt a touch darker and bluer than before, the kerb band a clean light concrete grey.
@@ -32,7 +35,7 @@ export function hash2(i,j){let h=(Math.imul(i|0,374761393)+Math.imul(j|0,6682652
 // Smooth value noise in [0,1], from a 256 x 256 table of hashes (it repeats after 256 cells: 2.4 km at the finest scale used here).
 const LATTICE=new Float32Array(65536);for(let j=0;j<256;j++)for(let i=0;i<256;i++)LATTICE[j<<8|i]=hash2(i,j);
 export function vnoise(x,z){const fi=Math.floor(x),fj=Math.floor(z),u=x-fi,v=z-fj,i=fi&255,j=fj&255,i1=(i+1)&255,j1=(j+1)&255,a=LATTICE[j<<8|i],b=LATTICE[j<<8|i1],c=LATTICE[j1<<8|i],d=LATTICE[j1<<8|i1],su=u*u*(3-2*u),sv=v*v*(3-2*v);return a+(b-a)*su+(c-a)*sv+(a-b-c+d)*su*sv;}
-const sunDirection=()=>{const az=SUN.azimuth*Math.PI/180,el=SUN.elevation*Math.PI/180;return [Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];}; // x east, z south
+const sunDirection=(l=SUN)=>{const az=l.azimuth*Math.PI/180,el=l.elevation*Math.PI/180;return [Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];}; // x east, z south
 
 // Sets layer[index]=value for every vertex of the grid inside a polygon (even-odd over all the rings given: an outline and its islands),
 // row by row: the cost is the rows times the edges, not every cell times every edge.
@@ -46,7 +49,7 @@ function fillRings(rings,layer,value,nx,nz,step,x0,z0){
 // ---------------------------------------------------------------- renderer, lights, fog
 export function configureRenderer(T,renderer){
  renderer.setPixelRatio(Math.min(devicePixelRatio,RENDER.maxPixelRatio));
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=RENDER.exposure;
+ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=RENDER.exposure;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 }
 // Sun and sky light. follow() moves the shadow box with the car, a little ahead of it, in whole shadow-map texels so the shadow
@@ -59,6 +62,7 @@ export function createLights(T,scene){
  sun.shadow.normalBias=.08;sun.shadow.bias=-.0012;
  // Bias found by trial: less shows a sawtooth shadow of the 9 cm kerb step on the kerb band, and a larger normal bias makes that worse.
  sun.position.set(off[0],off[1],off[2]);scene.add(sun);scene.add(sun.target);
+ const fill=new T.DirectionalLight(FILL.colour,FILL.intensity);fill.position.set(...sunDirection(FILL));scene.add(fill); // its target stays at the origin: only the direction counts
  // The light's own axes (the shadow camera looks from the sun at the target with y up): x = up × sunDir, y = sunDir × x.
  let rx=d[2],rz=-d[0];const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=d[1]*rz,uy=d[2]*rx-d[0]*rz,uz=-d[1]*rx,texel=2*half/RENDER.shadowSize;
  function follow(px,py,pz,hx,hz){
@@ -67,7 +71,7 @@ export function createLights(T,scene){
   tx+=da*rx+db*ux;ty+=db*uy;tz+=da*rz+db*uz;
   sun.target.position.set(tx,ty,tz);sun.position.set(tx+off[0],ty+off[1],tz+off[2]);sun.target.updateMatrixWorld();
  }
- return {hemi,sun,follow,direction:d};
+ return {hemi,sun,follow,fill,direction:d};
 }
 // A small sky-and-ground reflection map for the car's paint (MeshStandardMaterial only; the world's own material ignores it).
 export function createEnvironment(T){

@@ -48,7 +48,7 @@ const distanceSegment=(x,z,a,b)=>projectPoint([x,z],a,b).distance;
 // world.js's clear(), as it is there (the assertion on the source below keeps the copy honest)
 const clear=(x,z)=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const a=obstacles.get((Math.floor(x/40)+dx)+','+(Math.floor(z/40)+dz))||[];for(const o of a){if(o.road&&distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4)return false;if(o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3])return false;}}return true;};
 const world=fs.readFileSync('dist/world.js','utf8');
-assert.ok(world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4'),'clear() is the rule this test copies');
+assert.ok(world.includes('function clear(x,z,margin=4)')&&world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+margin'),'clear() is the rule this test copies');
 assert.ok(world.includes('addRoadside({')&&world.includes('segments:roadSegments')&&world.includes('index,clear'),'world.js draws the roadside with the road segments, its obstacle index and clear()');
 assert.ok(!world.includes('for(let n=0;n<12000;n++)'),'The old random tree loops are gone');
 assert.ok(world.includes('chunks.push(...roadside.chunks)'),'The instanced trees are chunks like the rest (distance and shadow culling)');

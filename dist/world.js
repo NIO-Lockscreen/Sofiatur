@@ -4,7 +4,11 @@ import {roadWidth} from './transit-geometry.js';
 import {createRoadSurface} from './road-surface.js';
 import {createET5} from './car-model.js';
 import {createCat} from './cat-model.js';
-import {createDog,createRideDuck,createRocket,createUnicorn,createFireTruck,createBalloon,createTRex,createPig} from './rides.js';
+import {createDog,createRideDuck,createUnicorn,createTRex,createPig} from './rides.js';
+import {createRocket,createFireTruck,createBalloon} from './machines.js';
+import {BLANKETS,saddleUp} from './ride-kit.js';
+import {createRider} from './riding.js';
+import {mergeRide} from './merge.js';
 import {createGirlModel} from './girl.js';
 import {createSpider} from './spider.js';
 import {createBubbles} from './bubbles.js';
@@ -28,6 +32,13 @@ import {addRoadside} from './roadside.js';
 import {createSchoolyard} from './schoolyard.js';
 import {createCameraControls} from './camera-controls.js';
 import {SoftwareRenderer} from './software-renderer.js';
+import {createRoadStars} from './road-stars.js';
+import {createPuffs} from './puffs.js';
+import {createMeadow} from './meadow.js';
+import {createGulls} from './gulls.js';
+import {createWelcomeKids} from './welcome-kids.js';
+import {createBodyMotion} from './body-motion.js';
+import {flatNormals} from './merge.js';
 import * as T from './vendor/three.js';
 export { T };
 export function createWorld(canvas, data) {
@@ -43,7 +54,7 @@ export function createWorld(canvas, data) {
  const scene=new T.Scene(),mood=createLook({T,scene});
  // Small procedural sky/ground reflection map keeps the black sedan's curvature readable on mobile, without an external HDR download or a mirror-render pass.
  scene.environment=mood.environment();
- const camera=new T.PerspectiveCamera(51,1,.2,1700);
+ const FOV=51,camera=new T.PerspectiveCamera(FOV,1,.2,1700);let fov=FOV;
  const orbit=createCameraControls(canvas);
  let renderer; const supported=!!document.createElement('canvas').getContext('webgl2'); if(supported){renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});}else{renderer=new SoftwareRenderer(canvas);console.info('WebGL unavailable: using software 3D renderer');}
  mood.configureRenderer(renderer);if(!supported)mood.sky.group.visible=false; // the software rasteriser draws no sky; water is see-through, which it skips, so the lake bed shows
@@ -98,6 +109,8 @@ export function createWorld(canvas, data) {
   g.visible=true;g.position.set(duck.centre[0]+Math.cos(a)*duck.R,duck.y-(1-r)*4,duck.centre[1]+Math.sin(a)*duck.R);g.rotation.y=Math.atan2(Math.sin(a),-Math.cos(a));g.scale.setScalar(1.4*Math.max(.01,pop));
   duck.model.update(dt,time);
  }
+ // A tap on it (22 December 2026): it quacks with its bill, and every other time it beats its wings, flies up and lands with a splash.
+ let tricks=0;function duckTrick(){if(!duck?.shown||duck.model.flying)return;duck.model.quack();if(tricks++%2)duck.model.leap(()=>{const p=duck.model.group.position;puffs.splash(p.x,p.y,p.z,4);});}
  const gravel=new Set(data.roads.filter(road=>['gravel','compacted','unpaved'].includes(road.surface)||(road.name==='Herlofsons veg'&&road.p.some(p=>Math.hypot(p[0],p[1])<58))));
  // Asphalt, kerb band, island grass, verge and steep faces get their colour per corner (look.js); the verges take the colour of the ground beside them.
  const va=[0,0,0],vb=[0,0,0],vc=[0,0,0],vd=[0,0,0],roadCol=new Float32Array(12),paintRoad=createRoadPainter(ground);
@@ -137,7 +150,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const obstacles=new Map();function index(x,z,val){let k=Math.floor(x/40)+','+Math.floor(z/40);if(!obstacles.has(k))obstacles.set(k,[]);obstacles.get(k).push(val);}
  for(const r of roadSegments){const [a,b]=r;let len=Math.hypot(a[0]-b[0],a[1]-b[1]);for(let d=0;d<=len;d+=15){let t=len?d/len:0;index(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,{road:r});}index(b[0],b[1],{road:r});}
  for(const b of houseBounds)for(let x=Math.floor(b[0]/40)*40;x<=b[2];x+=40)for(let z=Math.floor(b[1]/40)*40;z<=b[3];z+=40)index(x,z,{house:b});
- function clear(x,z){if(lakeAt(x,z))return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){let a=obstacles.get((Math.floor(x/40)+dx)+','+(Math.floor(z/40)+dz))||[];for(const o of a){if(o.road&&distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4)return false;if(o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3])return false;}}return true;}
+ function clear(x,z,margin=4){if(lakeAt(x,z))return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){let a=obstacles.get((Math.floor(x/40)+dx)+','+(Math.floor(z/40)+dz))||[];for(const o of a){if(o.road&&distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+margin)return false;if(o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3])return false;}}return true;}
  function cone(b,x,y,z,r,h,c,sides=7){for(let i=0;i<sides;i++){let a=i/sides*Math.PI*2,a2=(i+1)/sides*Math.PI*2;tri(b,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(a2)*r,y,z+Math.sin(a2)*r],[x,y+h,z],c);}}
  addLandmarkGround({height,bucket,quad,box,groundPoly,ribbon});
  addMunkvollDetails({T,scene,data,wallBase,bucket,quad,box});
@@ -158,12 +171,13 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const chunks=[],buildingMeshes=[];
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
  // 8-bit too (normalised integers), which halves the memory and the upload: about 105 MB. Positions stay 32-bit floats.
- function packed(g){const n=g.attributes.normal.array,c=g.attributes.color.array,N=new Int8Array(n.length),C=new Uint8Array(c.length);
-  for(let i=0;i<n.length;i++)N[i]=Math.round(n[i]*127);for(let i=0;i<c.length;i++)C[i]=Math.round(Math.min(1,Math.max(0,c[i]))*255);
+ // The normals are worked out in one tight loop (merge.js flatNormals, 22 December 2026) instead of three.js' general one: a second less of loading on an iPad, the same numbers.
+ function packed(g){const c=g.attributes.color.array,N=flatNormals(g.attributes.position.array),C=new Uint8Array(c.length);
+  for(let i=0;i<c.length;i++)C[i]=Math.round(Math.min(1,Math.max(0,c[i]))*255);
   g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));return g;}
- for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;g.computeVertexNormals();packed(g);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z});
+ for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z});
   const t=b.twin;if(!t)continue;const tg=new T.BufferGeometry(),ids=new Uint16Array(t.n/3);for(let i=0;i<ids.length;i++)ids[i]=t.d[Math.floor(i/3)];
-  tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;tg.computeVertexNormals();packed(tg);tg.computeBoundingSphere();
+  tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;packed(tg);tg.computeBoundingSphere();
   const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
  seeThrough?.index();
 
@@ -172,23 +186,30 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const labels=[];labels.push(label('⌂  Hjemme',0,0,'#654d3e',10));for(const l of lakes)if(l.label)labels.push(label('≈  '+l.name,...l.label,'#2f6f96',12));for(const p of data.pois)if(['supermarket','school','kindergarten','fuel','bakery','sports_centre'].includes(p.type))labels.push(label(p.name,p.x,p.z,p.type==='kindergarten'?'#c98938':p.type==='sports_centre'?'#2f5f8a':'#3b6955',p.name.length>19?17:13));
  const goalPos=data.nodes[data.goal];const goalRing=new T.Mesh(new T.TorusGeometry(4,.18,6,48),new T.MeshBasicMaterial({color:'#ffe17a'}));goalRing.rotation.x=Math.PI/2;goalRing.position.set(goalPos[0],height(...goalPos)+.7,goalPos[1]);scene.add(goalRing);labels.push(label('⚑  Her er barnehagen!',...goalPos,'#c58b29',14));
  const trafficLights=createTrafficLights({T,scene,height,data});
- const {car,wheels,paint,skins,taxi,glow,hover:carHover}=createET5(T);scene.add(car);
+ const {car,wheels,hinges,paint,skins,taxi,glow,hover:carHover,brakeLight,seat:carSeat}=createET5(T);scene.add(car);
  // The running cat (the reward for the second trip) rides in the car's group and takes its place: model 'car' or 'cat'.
  // The cat wears the car's skin logos on its flanks (the KIWI logo with the KIWI skin).
  // The dog, the duck and the rocket (rides.js, the rewards for the fifth, sixth and seventh trip) ride in it the same way: model 'dog', 'duck' or 'rocket'.
  // The taxi (5 October 2026) is the car's bodywork with the taxi group on top; the KIWI logos, the taxi group and the hover glow follow rules of their own (showModel).
  const bodywork=[...car.children],skinParts=new Set([...Object.values(skins).flat(),taxi,glow]),logos=Object.fromEntries(Object.entries(skins).map(([k,list])=>[k,list[0].material]));
- const rides={cat:createCat(T,{logos}),dog:createDog(T,{logos}),duck:createRideDuck(T,{logos}),rocket:createRocket(T,{logos}),unicorn:createUnicorn(T,{logos}),firetruck:createFireTruck(T,{logos}),balloon:createBalloon(T,{logos}),trex:createTRex(T,{logos}),pig:createPig(T,{logos}),spider:createSpider(T,{logos,rider:createGirlModel(T)})}; // the spider (11 November 2026) always has Sofia on its saddle
- for(const r of Object.values(rides)){r.group.visible=false;car.add(r.group);}
+ // A ride is built the first time it is wanted (22 December 2026; all ten used to be built while the game loaded, and carried along hidden): prepareRide does it ahead of time,
+ // while nothing moves. Its still parts are joined (merge.js), the animals get a saddle, and Sofia sits on whatever is driven (riding.js); the spider has always had her (11 November 2026).
+ const MAKE={cat:createCat,dog:createDog,duck:createRideDuck,rocket:createRocket,unicorn:createUnicorn,firetruck:createFireTruck,balloon:createBalloon,trex:createTRex,pig:createPig,spider:createSpider},rides={},rider=createRider(T);
+ function ride(name){if(rides[name]||!MAKE[name])return rides[name];const r=rides[name]=MAKE[name](T,name==='spider'?{logos,rider:createGirlModel(T)}:{logos});if(BLANKETS[name])r.saddle=saddleUp(T,r.group,name);if(supported)mergeRide(T,r);
+  if(name==='balloon')r.seat.add(balloonGirl.group);r.group.visible=false;mount.add(r.group);if(name==='firetruck')paintBeacons();return r;}
+ function prepareRide(name){if(rides[name]||!MAKE[name])return;const r=ride(name);if(supported)renderer.compile(r.group,camera,scene);} // its shaders too, so an arrival that unlocks it does not stutter
+ // The body on its springs (body-motion.js, 22 December 2026): the bodywork hangs in `chassis` and leans, dips and bounces over the wheels, which stay on the road; the rides
+ // hang in `mount` and lean into the turns instead, as a running animal does.
+ const chassis=new T.Group(),mount=new T.Group(),motion=createBodyMotion();car.add(chassis,mount);for(const o of bodywork)if(!hinges.includes(o)&&o!==glow)chassis.add(o);
  // An easter egg (5 October 2026): once Sofia has been inside the house, a small girl with brown hair rides in the hot-air balloon's basket (no announcement, not an unlock).
- const balloonGirl=createGirlModel(T);balloonGirl.group.scale.setScalar(1.75);balloonGirl.group.position.x=.5;balloonGirl.group.visible=false;rides.balloon.seat.add(balloonGirl.group);
+ const balloonGirl=createGirlModel(T);balloonGirl.group.scale.setScalar(1.75);balloonGirl.group.position.x=.5;balloonGirl.group.visible=false;
  function setBalloonGirl(on){balloonGirl.group.visible=!!on;}
  let model='car',skin=null,rainbow=false;
- function showModel(){const drive=model==='car'||model==='taxi';for(const o of bodywork)if(!skinParts.has(o))o.visible=drive;taxi.visible=model==='taxi';for(const [k,list] of Object.entries(skins))for(const m of list)m.visible=drive&&k===skin;for(const [name,r] of Object.entries(rides)){for(const [k,list] of Object.entries(r.skins))for(const m of list)m.visible=k===skin;r.group.visible=model===name;}}
+ function showModel(){const drive=model==='car'||model==='taxi',now=drive?null:ride(model);rider.sit(model,drive?carSeat:now.saddle||(model==='balloon'||model==='spider'?null:now.seat));for(const o of bodywork)if(!skinParts.has(o))o.visible=drive;taxi.visible=model==='taxi';for(const [k,list] of Object.entries(skins))for(const m of list)m.visible=drive&&k===skin;for(const [name,r] of Object.entries(rides)){for(const [k,list] of Object.entries(r.skins))for(const m of list)m.visible=k===skin;r.group.visible=model===name;}}
  function setCarSkin(name){skin=name||null;car.userData.skin=skin;taxi.userData.dress(skin);showModel();paintBeacons();}
  // The fire engine's beacons follow the colour chosen (rides.js BEACONS): KIWI green and white, the rainbow round the rainbow.
- function paintBeacons(){rides.firetruck.beacons(skin==='kiwi'?'kiwi':rainbow?'rainbow':car.userData.colour);}
- function setCarModel(name){model=rides[name]||name==='taxi'?name:'car';car.userData.body=model;showModel();}
+ function paintBeacons(){rides.firetruck?.beacons(skin==='kiwi'?'kiwi':rainbow?'rainbow':car.userData.colour);}
+ function setCarModel(name){model=MAKE[name]||name==='taxi'?name:'car';car.userData.body=model;showModel();}showModel();
  // The horn (the reward for the fourth trip): a little hop, and the ride's own reaction (the T. rex opens its jaws).
  const holdAt=new T.Vector3(),holdQ=new T.Quaternion();
  let hopT=0;function honk(){hopT=.55;rides[model]?.honk?.();}function hop(){hopT=.55;} // hop: a jump for joy on arrival, without the ride's horn face
@@ -198,6 +219,12 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // 'rainbow' (the reward for the eleventh trip) runs through all the colours in a little over three seconds; update() turns it.
  function setCarColour(hex){rainbow=hex==='rainbow';car.userData.colour=hex;paintBeacons();if(rainbow){paint.metalness=.3;paint.roughness=.28;return;}paint.color.set(hex);const c=paint.color,dark=Math.max(c.r,c.g,c.b)<.06;paint.metalness=dark?.72:.38;paint.roughness=dark?.24:.3;}
  const trail=createRainbowTrail({T,scene}),boy=createBoy({T,scene}),duckRunner=createDuckRunner({T,scene}),duckling=createDucklingRunner({T,scene}),bubbles=createBubbles({T,scene}); // behind the car: the rainbow trail, Ludvig running after it (boy.js), a running duck (duck-runner.js) or soap bubbles (bubbles.js), one at a time
+ // What makes the drive feel alive (22 December 2026): stars to sweep up, dust and glitter, tufts and flowers by the road, gulls, and three children waiting at the kindergarten.
+ const puffs=createPuffs({T,scene,draw:supported}),stars=createRoadStars({T,scene,line:path=>roadSurface.edgeLine(path,.08),onTake:o=>{puffs.glitter(o.x,o.y,o.z);starTaken?.(o);}});let starTaken=null;
+ const still=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches; // no wind in the trees and the grass for those who have asked for less motion
+ const meadow=supported?createMeadow({T,scene,free:(x,z)=>roadSurface.heightAt(x,z)===null&&clear(x,z,3),ground:roadSurface.groundTop,colour:ground.sample}):null,gulls=supported?createGulls({T,scene}):null; // the software fallback colours an instanced mesh by its material only
+ const lastRoad=data.edges.find(e=>e.to===data.goal),[ga,gb]=lastRoad.path.slice(-2).map(n=>data.nodes[n]),gl=Math.hypot(gb[0]-ga[0],gb[1]-ga[1])||1;
+ const kids=createWelcomeKids({T,scene,at:goalPos,dir:[(gb[0]-ga[0])/gl,(gb[1]-ga[1])/gl],ground:roadSurface.groundTop});
  // Soft contact shadow remains visible with economical mobile shadows.
  const shc=document.createElement('canvas');shc.width=64;shc.height=64;const sc=shc.getContext('2d'),gr=sc.createRadialGradient(32,32,6,32,32,32);gr.addColorStop(0,'rgba(24,40,35,.48)');gr.addColorStop(1,'rgba(24,40,35,0)');sc.fillStyle=gr;sc.fillRect(0,0,64,64);const sm=new T.Mesh(new T.PlaneGeometry(3.4,6),new T.MeshBasicMaterial({map:new T.CanvasTexture(shc),transparent:true,depthWrite:false}));sm.rotation.x=-Math.PI/2;scene.add(sm);
  // Arrival confetti (rebuilt 11 November 2026): 140 pieces in seven colours as seven InstancedMeshes (20 each, one draw call and one material per colour; one mesh per colour and not per-instance colours,
@@ -222,7 +249,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const arrowTexture=new T.CanvasTexture(arrowCanvas);arrowTexture.colorSpace=T.SRGBColorSpace;const arrowMat=new T.SpriteMaterial({map:arrowTexture,transparent:true,depthTest:false,depthWrite:false});const turnArrow=new T.Sprite(arrowMat);turnArrow.scale.set(4.8,4.8,1);turnArrow.visible=false;scene.add(turnArrow);
  function paintTurnArrow(symbol,label){arrowCtx.clearRect(0,0,256,256);arrowCtx.fillStyle='#f5c656';arrowCtx.beginPath();arrowCtx.arc(128,128,108,0,Math.PI*2);arrowCtx.fill();arrowCtx.strokeStyle='#fff8dd';arrowCtx.lineWidth=10;arrowCtx.stroke();arrowCtx.fillStyle='#173e3c';arrowCtx.textAlign='center';arrowCtx.textBaseline='middle';arrowCtx.font='bold 112px Arial';arrowCtx.fillText(symbol,128,120);arrowCtx.font='bold 22px Arial';arrowCtx.fillText(label.toUpperCase(),128,210);arrowTexture.needsUpdate=true;}
  function setTurnArrow(info){if(!info){turnArrow.visible=false;return;}paintTurnArrow(info.symbol,info.label);turnArrow.visible=true;}
- const look=new T.Vector3(),target=new T.Vector3();let initialized=false,overview=false;
+ const look=new T.Vector3(),target=new T.Vector3();let initialized=false,overview=false,puffCount=0,sprayDue=0;
  const up=new T.Vector3(0,1,0),horizontal=new T.Vector3(),orbitDirection=new T.Vector3(),camLook=new T.Vector3(),facing=new T.Euler(0,0,0,'YXZ'),rot=new T.Quaternion();
  const follows={high:{back:26,up:22,ahead:13},intro:{back:14,up:7,ahead:2},introCar:{back:14,up:7,ahead:2},follow:{back:14,up:7.8,ahead:8},arrived:{back:14,up:7.8,ahead:0}}; // arrived (11 November 2026): at the kindergarten the camera looks at the car itself, not 8 m ahead of it, so the view shift puts the car in the middle of the free part beside the finish card
  // Adaptive resolution, judged over ~1.5 s: when many frames are slow (under ~45 fps) the pixel ratio steps down; with steady headroom it steps
@@ -236,27 +263,37 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
   frames=slowFrames=fastFrames=frameTime=0;
  }
  function update(dt,pos,tangent,velocity,mode,finished,time,carFacing=tangent){
- adaptResolution();
- const carrying=model==='trex'&&boy.isOn();rides.trex.carrying=carrying; // the easter egg: the T. rex carries Ludvig in its mouth
+ adaptResolution();const pace=Math.abs(velocity);
+ const carrying=model==='trex'&&boy.isOn();if(rides.trex)rides.trex.carrying=carrying; // the easter egg: the T. rex carries Ludvig in its mouth
  trail.update(dt,pos,carFacing);boy.update(dt,pos,carFacing,velocity,time,{held:carrying});duckRunner.update(dt,pos,carFacing,velocity,time);duckling.update(dt,pos,carFacing,velocity,time);bubbles.update(dt,pos,carFacing);trafficLights.update(dt,pos);updateDuck(dt,pos,time);
- if(rainbow)paint.color.setHSL((time*.3)%1,.9,.42);if(rides[model])rides[model].update(dt,Math.abs(velocity),time,paint.color);
+ if(rainbow)paint.color.setHSL((time*.3)%1,.9,.42);if(rides[model])rides[model].update(dt,pace,time,paint.color);
  if(model==='balloon'&&balloonGirl.group.visible)balloonGirl.update(dt,0,time,Math.min(1,Math.max(0,Math.sin(time*.5)*1.7-.9))); // she waves now and then
- const wheeled=model==='car'||model==='taxi'||model==='firetruck';hv=wheeled?hv+((hoverOn?1:0)-hv)*(1-Math.exp(-dt*3)):0;carHover(model==='firetruck'?0:hv,time);rides.firetruck.hover(model==='firetruck'?hv:0,time);
+ const wheeled=model==='car'||model==='taxi'||model==='firetruck';hv=wheeled?hv+((hoverOn?1:0)-hv)*(1-Math.exp(-dt*3)):0;carHover(model==='firetruck'?0:hv,time);rides.firetruck?.hover(model==='firetruck'?hv:0,time);
  car.position.copy(pos);car.position.y+=hv*(.85+Math.sin(time*2.3)*.07); // the contact shadow stays on the ground and shows the height
  if(hopT>0){hopT=Math.max(0,hopT-dt);car.position.y+=Math.sin(Math.PI*hopT/.55)*.45;}const yaw=Math.atan2(-carFacing.x,-carFacing.z);rot.setFromEuler(facing.set(Math.atan2(carFacing.y,Math.hypot(carFacing.x,carFacing.z)),yaw,0));car.quaternion.slerp(rot,1-Math.exp(-dt*9));wheels.forEach(w=>w.rotation.x-=velocity*dt/.39);
+ // The springs, the steering front wheels, the brake light and the dust under the wheels.
+ const flying=model==='rocket'||model==='balloon'||hv>.4,body=motion.update(dt,velocity,yaw,hopT>0,flying?0:Math.acos(Math.min(1,Math.max(-1,tangent.x*carFacing.x+tangent.z*carFacing.z))));
+ chassis.rotation.set(body.pitch,0,body.roll);chassis.position.set(.35*body.roll,body.heave,-.35*body.pitch);const lean=model==='firetruck'?.5:model==='balloon'?0:-.7;mount.rotation.set(body.pitch*.4,0,body.roll*lean);mount.position.y=body.heave*.5;
+ rider.update(dt,pace,time,-body.steer*1.6,finished||hopT>0?1:0);if(model==='firetruck')for(const h of rides.firetruck.hinges)if(h.position.z<-1)h.rotation.y=body.steer*(1-hv);
+ for(const h of hinges)if(h.position.z<0)h.rotation.y=body.steer*(1-hv);brakeLight(body.brake);
+ if(!flying)for(let n=body.dust;n>0;n--){const s=(puffCount++%2)*2-1,c=Math.cos(yaw),q=Math.sin(yaw),lx=s*.9,lz=body.landed?(puffCount%4<2?-1.4:1.4):1.55;puffs.dust(pos.x+lx*c+lz*q,pos.y,pos.z-lx*q+lz*c,carFacing.x*velocity*.12+(body.landed?s*c*1.6:0),carFacing.z*velocity*.12-(body.landed?s*q*1.6:0));}
+ if(rides[model]?.spraying){sprayDue+=dt*46;car.updateMatrixWorld(true);rides[model].jet.getWorldPosition(holdAt);for(;sprayDue>=1;sprayDue--)puffs.water(holdAt.x,holdAt.y,holdAt.z,carFacing.x*(9+pace),4.6,carFacing.z*(9+pace));} // the fire engine's cannon on the horn
+ puffs.update(dt);stars.update(dt,pos,time,!finished&&mode!=='intro'&&mode!=='introCar');meadow?.update(pos,still?0:time);if(!still)roadside.wind?.(time);kids.update(dt,pos,time,finished);
  if(carrying){car.updateMatrixWorld(true);boy.hold(rides.trex.grip.getWorldPosition(holdAt),rides.trex.grip.getWorldQuaternion(holdQ),dt,time);}
  sm.position.set(pos.x,height(pos.x,pos.z)+.25,pos.z);sm.rotation.z=-yaw;turnArrow.position.set(pos.x,pos.y+6.2+Math.sin(time*3)*.22,pos.z);turnArrow.scale.setScalar(4.5+Math.sin(time*3)*.16);if(finished)turnArrow.visible=false;
- const follow=follows[mode]||follows.follow;
+ const follow=follows[mode]||follows.follow;if(pace>2)orbit.settle(dt); // a while after a swipe the camera swings back behind the car
  horizontal.set(tangent.x,0,tangent.z).normalize();if(horizontal.lengthSq()<.1)horizontal.set(0,0,-1);
  orbitDirection.copy(horizontal).applyAxisAngle(up,orbit.yaw);
  const orbitAngle=Math.atan2(follow.up,follow.back)+orbit.tilt,orbitDistance=Math.hypot(follow.back,follow.up);
  target.copy(pos).addScaledVector(orbitDirection,-Math.cos(orbitAngle)*orbitDistance);target.y=Math.max(pos.y+Math.sin(orbitAngle)*orbitDistance,height(target.x,target.z)+2.5);
  camLook.copy(pos).addScaledVector(orbitDirection,orbit.active?0:follow.ahead);camLook.y+=1;
  // Face the home's photographed west-facing gables before setting off.
- if(mode==='intro'&&!orbit.active){target.set(-27,height(-27,-15)+5,-15);camLook.set(0,height(-7,-3)+2.4,0);}
+ if(mode==='intro'&&!orbit.active){target.set(-27,height(-27,-15)+5,-15);camLook.set(0,height(-7,-3)+2.4,0);if(camera.aspect<1.15)camLook.set(pos.x,pos.y+2,pos.z);} // on a tall screen there is only room for the car beside the card, not for the whole house
  // With the colour picker on the start screen, look at the parked car: the view shift below puts it in the middle of the screen beside the card.
  if(mode==='introCar'&&!orbit.active){target.set(-27,height(-27,-15)+5,-15);camLook.set(pos.x,pos.y+2,pos.z);}
- if(!initialized){camera.position.copy(target);look.copy(camLook);initialized=true;shiftX=wantShiftX;shiftY=wantShiftY;}else{camera.position.lerp(target,1-Math.exp(-dt*3));look.lerp(camLook,1-Math.exp(-dt*4));}camera.lookAt(look);
+ if(!initialized){camera.position.copy(target);look.copy(camLook);initialized=true;shiftX=wantShiftX;shiftY=wantShiftY;}else{const keep=Math.max(0,pace-12)*.09;camera.position.lerp(target,1-Math.exp(-dt*(3+keep)));look.lerp(camLook,1-Math.exp(-dt*(4+keep)));}camera.lookAt(look); // keep: at speed the camera follows closer (it fell 18 m behind at 200 km/h, and the car became small)
+ // ... and the picture widens a little at speed (22 December 2026).
+ {const want=FOV+7*Math.min(1,Math.max(0,(pace-14)/36));fov+=(want-fov)*(1-Math.exp(-dt*1.8));if(Math.abs(fov-camera.fov)>.02){camera.fov=fov;camera.updateProjectionMatrix();}}
  // The view shift (3 October 2026): the start card covers the left of the screen (the bottom on a phone), so the picture's middle, where the camera looks,
  // is moved into the free part (a view offset, in CSS pixels; setViewShift). It eases there and back (and jumps with the camera), so the car is never behind
  // the card, also after a swipe has turned the camera round it.
@@ -265,6 +302,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // See-through buildings: those in the line from the camera to the car fade out; only their chunks draw with the see-through material meanwhile.
  if(seeThrough){const now=seeThrough.update(dt,camera.position,seeAt.set(pos.x,pos.y+1.2,pos.z));
   for(const m of cutMeshes)if(!now.has(m)){m.material=staticMaterial;cutMeshes.delete(m);}for(const m of now)if(!cutMeshes.has(m)){m.material=seeThrough.material;cutMeshes.add(m);}}
+ gulls?.update(dt,pos,orbitDirection.x,orbitDirection.z,time,height);
  mood.update(time,camera.position,pos,orbitDirection.x,orbitDirection.z); // the sun's shadow box follows the car, the sky follows the camera
  // Shadow casters: every chunk whose square reaches into the sun's shadow box (look.js), widened by how far a tall building's shadow falls, so a shadow
  // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m.
@@ -279,13 +317,17 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const seeAt=new T.Vector3(),cutMeshes=new Set();let shiftX=0,shiftY=0,wantShiftX=0,wantShiftY=0,shifted=false;function setViewShift(x=0,y=0){wantShiftX=x;wantShiftY=y;}
  // Warm-up (2 October 2026): every chunk's geometry goes to the GPU and every shader is compiled while the game loads, into a tiny target with the culling
  // off and every chunk casting, instead of the first time a chunk comes into view or into the shadow box while driving. Each of those was a stall of
- // tens of milliseconds on an iPad: the stutter and the pop-in after the graphics polish.
- if(supported){const rt=new T.WebGLRenderTarget(8,8),keep=chunks.map(c=>[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]);
+ // tens of milliseconds on an iPad: the stutter and the pop-in after the graphics polish. Drawn in a corner of the canvas itself, which resize() clears before anyone
+ // sees it (22 December 2026): for an off-screen target three.js builds every shader a second time, without the tone mapping, never to be used again.
+ if(supported){const keep=chunks.map(c=>[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]);
   for(const c of chunks){c.mesh.visible=true;c.mesh.frustumCulled=false;c.mesh.castShadow=true;}
-  confettiShow(true); // the confetti's instanced shader too, so there is no hitch at the moment of arrival
-  renderer.compile(scene,camera);renderer.setRenderTarget(rt);renderer.render(scene,camera);
+  puffs.mesh.visible=stars.mesh.visible=true;confettiShow(true); // the confetti's instanced shader too, so there is no hitch at the moment of arrival
+  renderer.setViewport(0,0,8,8);renderer.compile(scene,camera);renderer.render(scene,camera);
   for(const m of buildingMeshes)m.material=seeThrough.material;renderer.compile(scene,camera);renderer.render(scene,camera);for(const m of buildingMeshes)m.material=staticMaterial; // the see-through shader, compiled now
-  renderer.setRenderTarget(null);rt.dispose();confettiShow(false);
+  confettiShow(false);puffs.mesh.visible=false;
   chunks.forEach((c,i)=>{[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]=keep[i];});}
- resize();window.addEventListener('resize',resize);return {houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
+ // What a tap on the picture hits: 'car', 'duck' (the big one in the lake) or null; x and y in CSS pixels. At least a finger's width (44 px) round the middle of it.
+ const tapAt=new T.Vector3();function near(p,radius,x,y){tapAt.copy(p).project(camera);if(tapAt.z>1)return false;const w=canvas.clientWidth||1,h=canvas.clientHeight||1,r=Math.max(44,radius/(p.distanceTo(camera.position)*Math.tan(camera.fov*Math.PI/360))*h/2);return Math.hypot((tapAt.x+1)/2*w-x,(1-tapAt.y)/2*h-y)<r;}
+ const tapPoint=new T.Vector3();function pick(x,y){if(near(tapPoint.copy(car.position).setY(car.position.y+1),2.5,x,y))return 'car';if(duck?.shown&&near(tapPoint.copy(duck.model.group.position).setY(duck.model.group.position.y+2.4),4.5,x,y))return 'duck';return null;}
+ resize();window.addEventListener('resize',resize);return {pick,layStars(roads,onTake){starTaken=onTake;stars.lay(roads);},refillStars:stars.refill,duckTrick,sparkle(){puffs.glitter(car.position.x,car.position.y+1.7,car.position.z,10);},houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,prepareRide,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;motion.reset();puffs.clear();gulls?.reset();orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
 }

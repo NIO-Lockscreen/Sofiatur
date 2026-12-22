@@ -235,6 +235,6 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
  lap('cars and car parks');
  // ---- Trees, last: they keep off everything above (index) ---------------------------------------------------------------------------------------
  const trees=addTrees({T,scene,data,ground,idx,segments:segs,clear,lakeAt,onSurface,offWays,inBuilding,density});
- lap('trees');out.timing.treesDetail=trees.timing;out.trees=trees.list;out.chunks=trees.chunks;out.counts.trees=trees.list.length;out.treeTriangles=trees.triangles;out.triangles=nTri;
+ lap('trees');out.timing.treesDetail=trees.timing;out.trees=trees.list;out.wind=trees.wind;out.chunks=trees.chunks;out.counts.trees=trees.list.length;out.treeTriangles=trees.triangles;out.triangles=nTri;
  return out;
 }

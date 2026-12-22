@@ -1,46 +1,52 @@
-// More things to drive as (3 October 2026): the rewards for the fifth, sixth and seventh trip to the kindergarten, after the cat:
-// a dog, a duck and a rocket. Like the cat (cat-model.js) each takes the car's place and its paint colour, is about the car's size so
+// More things to drive as (3 October 2026): the rewards for the trips to the kindergarten, after the cat: here the animals (a dog, a duck, a unicorn, a T. rex and
+// a pig); the machines are in machines.js. Since 22 December 2026 they are the improved ones of Sofias by (more shape, markings, faces). Like the cat (cat-model.js) each takes the car's place and its paint colour, is about the car's size so
 // the camera frames it the same way, has forward −z and the ground at y = 0, and update(dt, speed, time, colour) animates it at the
 // car's speed. With the KIWI skin they wear the KIWI logo on both sides (logos: skin name -> material), as the car and the cat do.
-import {hoverGlow} from './car-model.js';
 import {addSantaHat} from './santa-hat.js';
+import {laidLogos} from './ride-kit.js';
 
 // A logo bent onto an ellipsoid body (centre cy, cz, radii rx, ry, rz), 2 cm off it, one on each flank: tail to head on the right,
 // head to tail on the left, as on the car's doors.
-export function flankLogos(T,body,logos,{cy,cz,rx,ry,rz,w,h,y=cy,z=cz}){ // exported for the spider (spider.js)
+export function flankLogos(T,body,logos,{cy,cz,rx,ry,rz,w,h,y=cy,z=cz}){ // exported for the machines (machines.js)
  const skins={};
  for(const [name,material] of Object.entries(logos))skins[name]=[-1,1].map(s=>{const g=new T.PlaneGeometry(w,h,16,4),p=g.attributes.position;
   for(let i=0;i<p.count;i++){const yy=y+p.getY(i),zz=z-s*p.getX(i),e=1-((yy-cy)/ry)**2-((zz-cz)/rz)**2;p.setXYZ(i,s*(rx*Math.sqrt(Math.max(0,e))+.02),yy,zz);}
   g.computeVertexNormals();const m=new T.Mesh(g,material);m.name=name+' logo';m.visible=false;body.add(m);return m;});
  return skins;
 }
-const sphereGeo=T=>new T.SphereGeometry(1,18,12);
+const sphereGeo=T=>new T.SphereGeometry(1,20,14);
+// A darker shade of the paint (k of its light), or a lighter one on a dark paint, where a darker one would not show.
+const toneHsl={h:0,s:0,l:0};
+export function tone(m,c,k=.62){c.getHSL(toneHsl);m.color.setHSL(toneHsl.h,toneHsl.s,toneHsl.l<.2?toneHsl.l+.1:toneHsl.l*k);}
 
 // ---- The dog: a big friendly dog in the car's colour, galloping, with floppy ears, a wagging tail, a red collar and its tongue out ----
 export function createDog(T,{logos={}}={}){
  const group=new T.Group();group.name='Hund';
  const coat=new T.MeshStandardMaterial({color:'#14171c',roughness:.85}),light=new T.MeshStandardMaterial({color:'#efe4d0',roughness:.9});
- const dark=new T.MeshStandardMaterial({color:'#1b1d20',roughness:.6}),pink=new T.MeshStandardMaterial({color:'#ef8aa0',roughness:.6}),red=new T.MeshStandardMaterial({color:'#d8352d',roughness:.6}),gold=new T.MeshStandardMaterial({color:'#e9b934',roughness:.35,metalness:.5});
+ const shade=new T.MeshStandardMaterial({color:'#0e1013',roughness:.85}),dark=new T.MeshStandardMaterial({color:'#1b1d20',roughness:.25}),pink=new T.MeshStandardMaterial({color:'#ef8aa0',roughness:.6}),red=new T.MeshStandardMaterial({color:'#d8352d',roughness:.6}),gold=new T.MeshStandardMaterial({color:'#e9b934',roughness:.35,metalness:.5});
  const eye=new T.MeshBasicMaterial({color:'#2a1a10'}),glint=new T.MeshBasicMaterial({color:'#ffffff'});
  const sphere=sphereGeo(T),limb=new T.CylinderGeometry(1,.85,1,10),taper=new T.CylinderGeometry(.9,1,1,10);
  const body=new T.Group();group.add(body);
  const part=(g,m,[x,y,z],[sx,sy,sz],parent=body)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o;};
  const torso=part(sphere,coat,[0,1.3,.1],[.74,.68,1.42]);part(sphere,coat,[0,1.4,-.85],[.72,.74,.78]);part(sphere,light,[0,1.12,-.95],[.5,.5,.5]);
+ part(sphere,coat,[0,1.74,-1.32],[.46,.5,.46]).rotation.x=.5; // the neck (22 December 2026), and a tuft on the chest
+ part(sphere,light,[0,1.3,-1.42],[.3,.36,.22]);for(const [x,y,z,r] of [[.4,1.72,.35,.32],[-.35,1.78,.75,.26],[.2,1.9,-.05,.2]])part(sphere,shade,[x*1.02,y,z],[r,r*.5,r*1.2]).rotation.z=-x;
  // collar with a tag
  const collar=part(new T.TorusGeometry(1,.16,8,20),red,[0,1.72,-1.3],[.5,.5,.5]);collar.rotation.x=Math.PI/2-.5;part(sphere,gold,[0,1.38,-1.58],[.09,.09,.04]);
  const head=new T.Group();head.position.set(0,2.05,-1.62);body.add(head);
- part(sphere,coat,[0,0,0],[.52,.5,.52],head);part(sphere,light,[0,-.14,-.5],[.3,.25,.42],head);part(sphere,dark,[0,-.04,-.88],[.11,.09,.08],head);
+ part(sphere,coat,[0,0,0],[.52,.5,.52],head);part(sphere,light,[0,-.14,-.5],[.3,.25,.42],head);part(sphere,dark,[0,-.04,-.88],[.12,.1,.09],head);for(const s of [-1,1])part(sphere,light,[s*.14,-.2,-.66],[.17,.14,.22],head);part(sphere,shade,[.22,.14,-.33],[.2,.22,.2],head);
  const tongue=part(sphere,pink,[0,-.36,-.72],[.11,.05,.2],head);
- for(const s of [-1,1]){part(sphere,eye,[s*.2,.12,-.44],[.08,.09,.06],head);part(sphere,glint,[s*.22,.15,-.49],[.025,.025,.02],head);}
- const ears=[-1,1].map(s=>{const ear=new T.Group();ear.position.set(s*.42,.3,0);head.add(ear);part(sphere,coat,[s*.08,-.32,0],[.13,.38,.24],ear);ear.rotation.z=s*.15;return ear;});
+ for(const s of [-1,1]){part(sphere,eye,[s*.2,.12,-.46],[.09,.11,.07],head);part(sphere,glint,[s*.225,.165,-.525],[.032,.036,.02],head);part(sphere,glint,[s*.18,.08,-.528],[.014,.016,.012],head);const b=part(sphere,shade,[s*.2,.3,-.41],[.09,.03,.04],head);b.rotation.z=-s*.3;}
+ const ears=[-1,1].map(s=>{const ear=new T.Group();ear.position.set(s*.42,.3,0);head.add(ear);part(sphere,shade,[s*.08,-.32,0],[.13,.4,.25],ear);ear.rotation.z=s*.15;return ear;});
  const legs=[[-.38,-.85],[.38,-.85],[-.38,.95],[.38,.95]].map(([x,z])=>{const hip=new T.Group();hip.position.set(x,1.15,z);body.add(hip);
   part(limb,coat,[0,-.46,0],[.2,.92,.2],hip);part(sphere,light,[0,-1,-.08],[.22,.14,.28],hip);return hip;});
  const tail=[];let joint=new T.Group();joint.position.set(0,1.6,1.45);body.add(joint);
  for(let i=0;i<5;i++){const r=.13-i*.017;part(taper,coat,[0,.17,0],[r,.34,r],joint);tail.push(joint);const next=new T.Group();next.position.set(0,.34,0);joint.add(next);joint=next;}
+ part(sphere,light,[0,.02,0],[.12,.17,.12],joint);
  const skins=flankLogos(T,body,logos,{cy:1.3,cz:.1,rx:.74,ry:.68,rz:1.42,w:1.3,h:.42,y:1.35,z:.25});
  let phase=0;
  function update(dt,speed,time,colour){
-  if(colour)coat.color.copy(colour);
+  if(colour){coat.color.copy(colour);tone(shade,colour,.58);}
   const run=Math.min(1,speed/6),amp=.22+.7*Math.min(1,speed/14);phase+=dt*(1.5+speed*.42);
   const swing=[0,.3,Math.PI,Math.PI+.3].map(o=>Math.sin(phase+o)*amp*run);legs.forEach((leg,i)=>{leg.rotation.x=swing[i];});
   body.position.y=Math.abs(Math.sin(phase))*.15*run;body.rotation.x=Math.sin(phase+Math.PI/2)*.06*run;torso.scale.y=.68+Math.sin(time*2.6)*.012*(1-run);
@@ -63,7 +69,9 @@ export function createRideDuck(T,{logos={}}={}){
  const body=new T.Group();group.add(body);
  const part=(g,m,[x,y,z],[sx,sy,sz],parent=body)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o;};
  part(sphere,plumage,[0,1.45,.1],[.95,.78,1.55]);part(sphere,chestnut,[0,1.65,-1.05],[.82,.72,.75]);part(sphere,white,[0,1.15,.2],[.7,.35,1.1]);
- const wings=[-1,1].map(s=>{const w=new T.Group();w.position.set(s*.82,1.7,.2);body.add(w);part(sphere,plumage,[s*.12,0,.2],[.26,.42,1.2],w);part(sphere,blue,[s*.36,.05,.5],[.05,.16,.4],w);return w;});
+ const wings=[-1,1].map(s=>{const w=new T.Group();w.position.set(s*.82,1.7,.2);body.add(w);part(sphere,plumage,[s*.12,0,.2],[.26,.42,1.2],w);part(sphere,blue,[s*.36,.05,.5],[.05,.16,.4],w);
+  // rows of feathers down the wing, each tipped with white (22 December 2026)
+  for(let k=0;k<4;k++){const f=part(sphere,k%2?chestnut:plumage,[s*(.2+.02*k),-.1-.04*k,.45+k*.24],[.2,.2-.02*k,.42],w);f.rotation.x=-.12;}part(sphere,white,[s*.33,-.06,.5],[.05,.05,.42],w);part(sphere,white,[s*.33,.2,.5],[.05,.035,.38],w);return w;});
  const tail=new T.Group();tail.position.set(0,1.7,1.55);body.add(tail);part(sphere,black,[0,.12,.25],[.5,.3,.45],tail);
  part(new T.TorusGeometry(1,.45,8,16,Math.PI*1.4),black,[0,.5,.2],[.08,.15,.08],tail).rotation.set(0,Math.PI/2,Math.PI*.6);
  const head=new T.Group();head.position.set(0,2.05,-1.35);body.add(head);
@@ -76,7 +84,6 @@ export function createRideDuck(T,{logos={}}={}){
  // legs from the hips, orange webbed feet
  const legs=[-1,1].map(s=>{const hip=new T.Group();hip.position.set(s*.42,.95,.15);body.add(hip);
   part(limb,orange,[0,-.45,0],[.08,.9,.08],hip);const foot=part(new T.ConeGeometry(1,1,3),orange,[0,-.9,-.22],[.32,.44,.06],hip);foot.rotation.x=-Math.PI/2;return hip;});
- const skins=flankLogos(T,body,logos,{cy:1.45,cz:.1,rx:.95,ry:.78,rz:1.55,w:1.05,h:.36,y:1.08,z:.35}); // 7 October 2026: smaller, below the folded wings (they cover the flank above y 1.3) and above the belly
  let phase=0,quackT=9; // quackT: seconds since the horn (9: not quacking)
  function update(dt,speed,time,colour){
   if(colour)plumage.color.copy(colour);
@@ -91,42 +98,8 @@ export function createRideDuck(T,{logos={}}={}){
   tail.rotation.y=Math.sin(time*6)*.2;hat.update(time);
  }
  update(0,0,0);
+ const skins=laidLogos(T,group,logos,{y:1.46,z:.08,w:1.12,h:.36,lift:.07}); // on the folded wings, the widest part of its side: they flap along
  return {group,update,skins,beak,head,hat,honk(){quackT=0;}};
-}
-
-// ---- The rocket: a rocket in the car's colour that hovers over the road, white nose, red fins, round windows and a flame behind it ----
-export function createRocket(T,{logos={}}={}){
- const group=new T.Group();group.name='Rakett';
- const paint=new T.MeshStandardMaterial({color:'#14171c',roughness:.35,metalness:.35}),white=new T.MeshStandardMaterial({color:'#f2f1ec',roughness:.4});
- const red=new T.MeshStandardMaterial({color:'#d63b2f',roughness:.45}),metal=new T.MeshStandardMaterial({color:'#5b6066',roughness:.35,metalness:.8});
- const glass=new T.MeshStandardMaterial({color:'#7fc4ea',roughness:.1,metalness:.3,emissive:'#1d4b66',emissiveIntensity:.4});
- const R=.72,L=3.1,Y=1.35;
- const body=new T.Group();group.add(body);
- const along=(g,m,z,parent=body)=>{const o=new T.Mesh(g,m);o.rotation.x=-Math.PI/2;o.position.set(0,Y,z);o.castShadow=true;parent.add(o);return o;}; // a solid of revolution along −z
- along(new T.CylinderGeometry(R,R,L,24),paint,0);
- along(new T.ConeGeometry(R,1.5,24),white,-L/2-.75);along(new T.ConeGeometry(.2,.4,16),red,-L/2-1.38);
- along(new T.CylinderGeometry(R*1.01,R*1.01,.22,24),white,-L/2+.25);along(new T.CylinderGeometry(R*1.01,R*1.01,.12,24),red,-L/2+.45);
- along(new T.CylinderGeometry(R*.62,R*.78,.5,20),metal,L/2+.2);
- // round windows down each side, a white frame round blue glass
- const ring=new T.TorusGeometry(.2,.045,8,20),disc=new T.CircleGeometry(.19,20);
- for(const s of [-1,1])for(const z of [-.75,.05]){const f=new T.Mesh(ring,white);f.position.set(s*(R+.01),Y+.15,z);f.rotation.y=s*Math.PI/2;body.add(f);const g=new T.Mesh(disc,glass);g.position.set(s*(R+.015),Y+.15,z);g.rotation.y=s*Math.PI/2;body.add(g);}
- // four red fins at the back, swept back
- for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,fin=new T.Mesh(new T.BoxGeometry(.08,.95,1.1),red);fin.position.set(Math.cos(a)*(R+.4),Y+Math.sin(a)*(R+.4),L/2-.25);fin.rotation.z=a-Math.PI/2;fin.castShadow=true;body.add(fin);}
- // the flame: two see-through cones that grow with the speed and flicker, unlit, no shadow
- const flameOuter=new T.Mesh(new T.ConeGeometry(.42,1,16,1,true),new T.MeshBasicMaterial({color:'#ff8a2b',transparent:true,opacity:.75,depthWrite:false,side:T.DoubleSide}));
- const flameInner=new T.Mesh(new T.ConeGeometry(.24,1,12,1,true),new T.MeshBasicMaterial({color:'#fff1a8',transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));
- for(const f of [flameOuter,flameInner]){f.rotation.x=Math.PI/2;f.position.set(0,Y,L/2+.45);f.renderOrder=3;body.add(f);}
- const skins=flankLogos(T,body,logos,{cy:Y,cz:0,rx:R,ry:R,rz:40,w:1.35,h:.42,y:Y-.32,z:.2}); // 7 October 2026: bent on the cylinder (rz long), so the ends of the logo do not sink into it
- function update(dt,speed,time,colour){
-  if(colour)paint.color.copy(colour);
-  const go=Math.min(1,speed/30),flick=.85+.15*Math.sin(time*37)+.08*Math.sin(time*23);
-  const len=(.5+3.2*go)*flick;for(const [f,k] of [[flameOuter,1],[flameInner,.62]]){f.scale.set(1,len*k,1);f.position.z=L/2+.45+len*k/2;}
-  flameOuter.material.opacity=.45+.35*go;
-  // hovering: a gentle bob and a slow roll; nose a little up at speed
-  body.position.y=.12+Math.sin(time*2.1)*.08;body.rotation.z=Math.sin(time*1.3)*.05;body.rotation.x=.04*go;
- }
- update(0,0,0);
- return {group,update,skins};
 }
 
 // ---- More rewards (3 October 2026, trips 8, 10, 12 and 13): a unicorn, a fire engine, a hot-air balloon and, last of all, a T. rex ----
@@ -201,7 +174,7 @@ export function createUnicorn(T,{logos={}}={}){
  put(hornGeo,gold,horn);
  const helix=[];for(let i=0;i<=40;i++){const u=i/40,r=.08*(1-u*.96)+.008,f=u*Math.PI*2*3.2;helix.push(V(Math.cos(f)*r,u*hornLen*.96,Math.sin(f)*r));}
  horn.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(helix),90,.011,5,false),goldDark));
- const star=new T.Group();star.position.set(.02,hornLen+.1,-.1);horn.add(star);const oct=new T.OctahedronGeometry(1);
+ const star=new T.Group();star.position.set(0,hornLen+.02,0);horn.add(star);const oct=new T.OctahedronGeometry(1);
  for(const sc of [[.15,.035,.035],[.035,.15,.035],[.035,.035,.15]])part(oct,spark,[0,0,0],sc,star);
  head.rotation.x=pitch;head.scale.setScalar(1.25);
  // ---- The mane: six locks (one in each colour) follow the neck down each side from the crest, lifting off it toward their ends; a forelock falls between the ears and the horn ----
@@ -239,73 +212,6 @@ export function createUnicorn(T,{logos={}}={}){
  }
  update(0,0,0);
  return {group,update,skins,honk(){hop=1;}};
-}
-
-// The fire engine: red, with a white stripe, lockers along the sides, a ladder on the roof, blue lights that flash and wheels that turn.
-// The fire engine's beacons, two colours for each colour of game.js's picker (3 October 2026, the user: red is the standard fire engine, with blue
-// lights; KIWI has green and white lights). 'rainbow' sends them round the rainbow; any other colour gets blue.
-export const BEACONS={'#14171c':['#2a6bff','#ff2b2b'],'#c62828':['#2a6bff','#2a6bff'],'#ec6aa8':['#b04cff','#ffffff'],'#7b4cc2':['#ff5fb8','#ffd23a'],'#1f63c6':['#ff2b2b','#ffffff'],
- '#17a2a0':['#ffd23a','#ff5fb8'],'#3b9a43':['#ffd23a','#ffffff'],'#f3c531':['#ff8a00','#ff8a00'],'#f07b22':['#ffd23a','#2a6bff'],'#eef0ef':['#ff2b2b','#2a6bff'],'#9a9186':['#ff8a00','#2a6bff'],kiwi:['#39d353','#ffffff']};
-export function createFireTruck(T,{logos={}}={}){
- const group=new T.Group();group.name='Brannbil';
- const red=new T.MeshStandardMaterial({color:'#c62828',roughness:.45,metalness:.2}),white=new T.MeshStandardMaterial({color:'#f2f1ec',roughness:.5});
- const grey=new T.MeshStandardMaterial({color:'#9aa1a6',roughness:.4,metalness:.6}),tyre=new T.MeshStandardMaterial({color:'#1d1f22',roughness:.9}),glass=new T.MeshStandardMaterial({color:'#2d4654',roughness:.15,metalness:.5});
- const blue=[0,1].map(()=>new T.MeshStandardMaterial({color:'#2a6bff',emissive:'#2a6bff',emissiveIntensity:1,roughness:.3})),lamp=new T.MeshStandardMaterial({color:'#fff6d8',emissive:'#fff1b0',emissiveIntensity:.8});
- const box=new T.BoxGeometry(1,1,1),body=new T.Group();group.add(body);
- const part=(m,[x,y,z],[sx,sy,sz],parent=body,g=box)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o;};
- part(red,[0,1.35,-1.75],[2.2,1.9,1.6]);part(glass,[0,1.75,-2.56],[2,.8,.04]);for(const s of [-1,1])part(glass,[s*1.11,1.8,-1.8],[.03,.65,1.1]);
- part(red,[0,1.45,.75],[2.2,2.1,3.5]);part(white,[0,1.05,-.4],[2.23,.16,5.3]);
- for(const s of [-1,1])for(const z of [-.2,.75,1.7])part(grey,[s*1.115,1.6,z],[.02,1.15,.85]); // the locker doors
- for(const s of [-1,1]){part(grey,[s*.4,2.6,.7],[.07,.1,4.2]);}for(let z=-1.2;z<=2.6;z+=.42)part(grey,[0,2.6,z],[.8,.06,.06]); // the ladder
- const lights=[-1,1].map((s,i)=>part(blue[i],[s*.45,2.4,-2.1],[.5,.2,.3]));
- for(const s of [-1,1])part(lamp,[s*.75,.85,-2.57],[.35,.22,.04]);part(grey,[0,.6,-2.6],[2.1,.25,.12]);
- // Each wheel hangs on a hinge group (5 October 2026), which the hover mode folds flat at the fire engine's side, under its body; the wheel inside it still rolls.
- const hinges=[],wheels=[[-1,-1.8],[1,-1.8],[-1,.6],[1,.6],[-1,1.7],[1,1.7]].map(([s,z])=>{const hinge=new T.Group();hinge.position.set(s*1.0,.48,z);hinge.userData.side=s;body.add(hinge);hinges.push(hinge);const w=new T.Group();hinge.add(w);
-  part(tyre,[0,0,0],[.5,.3,.5],w,new T.CylinderGeometry(1,1,1,16)).rotation.z=Math.PI/2;part(grey,[s*.16,0,0],[.25,.04,.25],w,new T.CylinderGeometry(1,1,1,12)).rotation.z=Math.PI/2;return w;});
- // Hover mode (5 October 2026, "Back to the Future"; 6 October: like the DeLorean's): hover(h, time) with h from 0 to 1 folds the six wheels flat (the tyre's outer face turns
- // down) at the sides of the fire engine, just under its body, so about the outer half of each tyre sticks out; each has a cyan glow. h = 0 puts them back exactly. world.js lifts the fire engine with the same blend.
- const under=hoverGlow(T,hinges.length,2.1);body.add(under.group);
- function hover(h,time=0){under.show(h,time);hinges.forEach((hinge,i)=>{const side=hinge.userData.side;hinge.rotation.z=-side*h*Math.PI/2;hinge.position.x=side*(1+.05*h);hinge.position.y=.48-.26*h;under.discs[i].position.set(hinge.position.x,hinge.position.y-.14,hinge.position.z);});}
- const skins=flankLogos(T,body,logos,{cy:1.45,cz:.75,rx:1.15,ry:20,rz:20,w:1.4,h:.45,y:1.6,z:.75}); // 7 October 2026: on the locker doors (their faces are at 1.125), not behind them
- let flash=0,hop=0,rainbowLights=false;const hsl={h:0,s:0,l:0};
- // The paint is the car's colour (red by default, the standard fire engine); on a pale paint the stripe turns red. The beacons follow the colour chosen.
- function beacons(key){rainbowLights=key==='rainbow';const pair=BEACONS[key]||BEACONS[String(key).toLowerCase()]||['#2a6bff','#2a6bff'];pair.forEach((c,i)=>{blue[i].color.set(c);blue[i].emissive.set(c);});}
- function update(dt,speed,time,colour){
-  if(colour){red.color.copy(colour);white.color.set(colour.getHSL(hsl).l>.75?'#c62828':'#f2f1ec');}
-  if(rainbowLights)blue.forEach((m,i)=>{m.color.setHSL((time*.4+i*.5)%1,1,.55);m.emissive.copy(m.color);});
-  for(const w of wheels)w.rotation.x-=speed*dt/.5;
-  flash+=dt*(hop>0?14:6);const on=Math.sin(flash*Math.PI)>0;blue[0].emissiveIntensity=on?1.4:.1;blue[1].emissiveIntensity=on?.1:1.4;
-  hop=Math.max(0,hop-dt/2);body.position.y=Math.sin(time*9)*.01*Math.min(1,speed/5);
- }
- update(0,0,0);
- return {group,update,skins,beacons,beaconColours:()=>blue.map(m=>'#'+m.emissive.getHexString()),paint:red,stripe:white,honk(){hop=1;},hover,hinges,wheels};
-}
-
-// The hot-air balloon: an envelope of gores in the car's colour and yellow, a basket on ropes, floating over the road; the burner puffs.
-export function createBalloon(T,{logos={}}={}){
- const group=new T.Group();group.name='Luftballong';
- const paint=new T.MeshStandardMaterial({color:'#14171c',roughness:.6}),yellow=new T.MeshStandardMaterial({color:'#ffd34d',roughness:.6});
- const wicker=new T.MeshStandardMaterial({color:'#9a6a3a',roughness:.9}),rope=new T.MeshStandardMaterial({color:'#5a4a3a',roughness:.9});
- const flame=new T.Mesh(new T.ConeGeometry(.16,.6,10,1,true),new T.MeshBasicMaterial({color:'#ffb347',transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}));
- const body=new T.Group();group.add(body);
- const G=12,envY=4.85; // the envelope sits high enough (5 October 2026) for a passenger standing in the basket to clear the burner and the skirt
- for(let k=0;k<G;k++){const g=new T.Mesh(new T.SphereGeometry(1.7,3,12,k*Math.PI*2/G,Math.PI*2/G,0,Math.PI*.78),k%2?yellow:paint);g.scale.set(1,1.12,1);g.position.y=envY;g.castShadow=true;body.add(g);}
- const skirt=new T.Mesh(new T.CylinderGeometry(1.08,.42,1.1,12,1,true),paint);skirt.position.y=envY-1.95;skirt.material=paint;body.add(skirt);
- // A roomy basket (1.6 m wide, its floor at .3 m, its rim at 1.2 m) with a rope from each corner to the skirt of the envelope.
- const basket=new T.Mesh(new T.BoxGeometry(1.6,.9,1.6),wicker);basket.position.y=.75;basket.castShadow=true;body.add(basket);
- for(const [x,z] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const a=new T.Vector3(x*.72,1.2,z*.72),b=new T.Vector3(x*.7,3.3,z*.7),d=b.clone().sub(a),r=new T.Mesh(new T.CylinderGeometry(.025,.025,d.length(),4),rope);r.position.copy(a).addScaledVector(d,.5);r.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());body.add(r);}
- flame.position.y=2.5;body.add(flame);
- // Where a passenger stands (5 October 2026, the girl of world.js): on the basket's floor, inside the solid basket box, so only her waist up shows over the rim; it bobs with the basket.
- const seat=new T.Group();seat.position.y=.32;body.add(seat);
- const skins=flankLogos(T,body,logos,{cy:envY,cz:0,rx:1.72,ry:1.9,rz:1.72,w:1.5,h:.5,y:envY-.2,z:0});
- let hop=0;
- function update(dt,speed,time,colour){
-  if(colour)paint.color.copy(colour);
-  body.position.y=.35+Math.sin(time*1.1)*.18;body.rotation.z=Math.sin(time*.7)*.04;body.rotation.x=-.05*Math.min(1,speed/10);
-  hop=Math.max(0,hop-dt);const puff=Math.max(0,Math.sin(time*1.7)-.6)/.4+hop*1.5;flame.scale.set(1,.2+puff,1);flame.visible=puff>.05;flame.position.y=2.5+.3*(.2+puff)/2;
- }
- update(0,0,0);
- return {group,update,skins,honk(){hop=1;},seat};
 }
 
 // The T. rex (the last reward), redesigned 11 October 2026. A lofted body with a deep chest and a long tail that tapers and sways, a big skull with a brow ridge, big
@@ -356,6 +262,7 @@ export function createTRex(T,{logos={}}={}){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const strip=new T.Mesh(g,belly);strip.userData.open=true;body.add(strip);}
  const backAt=z=>{const r=ringAt(torsoRings,z);return r.cy+r.hy;};
  for(let z=-.8;z<=1.25;z+=.41)part(cone,ridge,[0,backAt(z)+.02,z],[.1,.2,.12]); // the plates down the back
+ for(const z of [-.75,-.3,.95]){const r=ringAt(torsoRings,z),m=put(new T.TorusGeometry(1,.075,6,20,Math.PI*.66),ridge,body);m.position.set(0,r.cy,z);m.rotation.z=Math.PI*.17;m.scale.set(r.hw*.985,r.hy*.985,.9);} // stripes over the back (22 December 2026)
  // ---- The neck, and the head: a skull with its upper jaw, and the lower jaw hinged under it at the back ----
  put(sweep([[0,2.85,-1],[0,3.12,-1.45],[0,3.26,-1.75]],u=>.42-.06*u,u=>.5-.1*u),skin,body);
  const head=new T.Group();head.position.set(0,3.2,-1.7);body.add(head);
@@ -393,7 +300,8 @@ export function createTRex(T,{logos={}}={}){
  const TP=[[0,2.45,1.3],[0,2.5,2.3],[0,2.42,3.3],[0,2.32,4.25],[0,2.22,5.1]],tail=[],W=u=>.44*Math.pow(1-u,1.1)+.03,H=u=>.43*Math.pow(1-u,1.1)+.03;
  let joint=new T.Group();joint.position.set(...TP[0]);body.add(joint);
  for(let i=0;i<4;i++){const a=TP[i],b=TP[i+1],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],t0=i/4,t1=(i+1)/4;
-  put(sweep([[0,0,0],[d[0]/2,d[1]/2,d[2]/2],d],u=>W(t0+(t1-t0)*u),u=>H(t0+(t1-t0)*u),V(1,0,0),6,12),skin,joint);if(i)part(sphere,skin,[0,0,0],[W(t0),H(t0),W(t0)],joint); // the ball covers the bend (the first joint is inside the body)
+  put(sweep([[-d[0]*.1,-d[1]*.1,-d[2]*.1],[d[0]/2,d[1]/2,d[2]/2],[d[0]*1.05,d[1]*1.05,d[2]*1.05]],u=>W(Math.min(1,Math.max(0,t0+(t1-t0)*(u*1.15-.1))))*(u<.02?.9:1),u=>H(Math.min(1,Math.max(0,t0+(t1-t0)*(u*1.15-.1))))*(u<.02?.9:1),V(1,0,0),12,16),skin,joint); // each piece reaches a little into the next, so no seam shows at the bend
+  if(i<3)for(const z of [.25,.65]){const u=t0+(t1-t0)*z,m=put(new T.TorusGeometry(1,.09,6,16,Math.PI*.7),ridge,joint);m.position.set(d[0]*z,d[1]*z,d[2]*z);m.rotation.z=Math.PI*.15;m.scale.set(W(u)*1.0,H(u)*1.0,.6);}
   if(i<3)part(cone,ridge,[0,H(t0)+.02,.45],[.08,.16,.1],joint);
   tail.push(joint);const next=new T.Group();next.position.set(...d);joint.add(next);joint=next;}
  // The KIWI logo, a plane on each flank bent onto the body's own skin (flankLogos is for ellipsoids): 2 cm off it, tail to head on the right, head to tail on the left. It sits on the
@@ -440,6 +348,12 @@ export function createPig(T,{logos={}}={}){
  part(sphere,pink,[0,0,0],[.8,.74,.72],head);
  part(barrel,snoutPink,[0,-.12,-.8],[.38,.36,.38],head).rotation.x=Math.PI/2;part(sphere,snoutPink,[0,-.12,-.97],[.38,.38,.14],head);
  for(const s of [-1,1]){part(sphere,nostril,[s*.14,-.12,-1.1],[.065,.095,.03],head);part(sphere,eye,[s*.42,.2,-.5],[.095,.11,.07],head);part(sphere,glint,[s*.44,.24,-.55],[.03,.03,.02],head);}
+ // Rosy cheeks, a smile and a spotted neckerchief (22 December 2026).
+ const cheek=new T.MeshBasicMaterial({color:'#ff7f9d'}),scarf=std('#e23b3b',.75),dot=std('#ffffff',.75);
+ for(const s of [-1,1])part(sphere,cheek,[s*.55,-.08,-.47],[.14,.09,.06],head).rotation.y=s*.6;
+ {const m=new T.Mesh(new T.TorusGeometry(.2,.024,6,16,Math.PI),nostril);m.position.set(0,-.36,-.82);m.rotation.set(.35,0,Math.PI);head.add(m);}
+ {const knot=part(new T.TorusGeometry(1,.1,8,28),scarf,[0,1.52,-1.05],[.84,.84,.9],body);knot.rotation.x=.18;const flap=part(cone,scarf,[0,.98,-1.5],[.36,.5,.05],body);flap.rotation.set(.5,Math.PI,Math.PI);
+  for(let i=0;i<14;i++){const a=i/14*Math.PI*2;part(sphere,dot,[Math.cos(a)*.905,1.52+Math.sin(a)*.89,-1.05+Math.sin(a)*.16],[.045,.045,.045],body);}}
  const ears=[-1,1].map(s=>{const ear=new T.Group();ear.position.set(s*.46,.56,-.12);head.add(ear);part(cone,pink,[0,.27,0],[.38,.56,.08],ear);part(cone,inner,[0,.25,-.02],[.24,.4,.06],ear);ear.rotation.set(-1.2,0,s*.8);return ear;});
  const legs=[[-.55,-.85],[.55,-.85],[-.55,.95],[.55,.95]].map(([x,z])=>{const hip=new T.Group();hip.position.set(x,1,z);body.add(hip);
   part(limb,pink,[0,-.5,0],[.24,.97,.24],hip);part(sphere,hoof,[0,-.95,-.04],[.27,.1,.31],hip);return hip;});

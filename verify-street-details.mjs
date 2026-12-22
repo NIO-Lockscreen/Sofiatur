@@ -92,7 +92,7 @@ assert.equal(PATH_WIDTH.sidewalk>=2&&PATH_WIDTH.sidewalk<=2.5&&PATH_WIDTH.cyclew
 // world.js keeps trees away with clear(); this is its rule (the assertion on the source keeps the copy honest).
 const world=fs.readFileSync('dist/world.js','utf8');
 assert.ok(world.includes('indexStreetDetails(addStreetDetails('),'world.js indexes the street details as tree obstacles');
-assert.ok(world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4'),'clear() is the rule this test copies');
+assert.ok(world.includes('function clear(x,z,margin=4)')&&world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+margin'),'clear() is the rule this test copies');
 const obstacles=new Map(),cell=n=>Math.floor(n/40);
 indexStreetDetails(result,(x,z,val)=>{const k=cell(x)+','+cell(z);if(!obstacles.has(k))obstacles.set(k,[]);obstacles.get(k).push(val);});
 const segDist=(x,z,a,b)=>projectPoint([x,z],a,b).distance;

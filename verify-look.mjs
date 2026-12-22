@@ -15,11 +15,11 @@ globalThis.devicePixelRatio=3;
 
 // 1. Renderer and output settings.
 {const r={ratio:0,shadowMap:{},setPixelRatio(v){this.ratio=v;}};configureRenderer(T,r);
- assert.equal(r.toneMapping,T.ACESFilmicToneMapping,'filmic tone mapping');assert.equal(r.outputColorSpace,T.SRGBColorSpace,'sRGB output');
+ assert.equal(r.toneMapping,T.NeutralToneMapping,'neutral tone mapping: bright colours keep their hue (22 December 2026; ACES greyed them)');assert.equal(r.outputColorSpace,T.SRGBColorSpace,'sRGB output');
  assert.ok(r.toneMappingExposure>=.9&&r.toneMappingExposure<=1.3,'exposure '+r.toneMappingExposure);
  assert.ok(r.shadowMap.enabled&&r.shadowMap.type===T.PCFSoftShadowMap,'soft shadows on');
  assert.ok(r.ratio<=1.6&&r.ratio>0,'pixel ratio capped for the iPad: '+r.ratio);
- console.log('Renderer: ACES filmic, sRGB, exposure',r.toneMappingExposure,', soft shadows, pixel ratio',r.ratio,': OK');}
+ console.log('Renderer: neutral tone mapping, sRGB, exposure',r.toneMappingExposure,', soft shadows, pixel ratio',r.ratio,': OK');}
 
 // 2. Lights: a warm low sun from the west-south-west, a cool sky light, a 2048 shadow map that follows the car in whole texels.
 {const scene=new T.Scene(),{sun,hemi,follow,direction:d}=createLights(T,scene);
@@ -119,7 +119,7 @@ const started=performance.now(),ground=createGround({data,gh,nx,nz,step,x0:terra
  const canvas=()=>({width:0,height:0,style:{},getContext:k=>k==='2d'?ctx:null,addEventListener(){},clientWidth:1280,clientHeight:800});
  globalThis.document={createElement:canvas};globalThis.window={addEventListener(){}};globalThis.devicePixelRatio=2;
  const {createWorld}=await import('./dist/world.js');const t0=performance.now(),world=createWorld(canvas(),data),ms=performance.now()-t0;
- const scene=world.scene,r=world.renderer;assert.equal(r.toneMapping,T.ACESFilmicToneMapping);assert.equal(r.outputColorSpace,T.SRGBColorSpace);assert.ok(r.shadowMap.enabled);
+ const scene=world.scene,r=world.renderer;assert.equal(r.toneMapping,T.NeutralToneMapping);assert.equal(r.outputColorSpace,T.SRGBColorSpace);assert.ok(r.shadowMap.enabled);
  assert.ok(scene.fog&&Math.abs(scene.fog.color.r-new T.Color(SKY.horizon).r)<1e-6,'the world has the sky-coloured fog');assert.ok(scene.environment,'the car keeps its reflection map');
  const lights=[];scene.traverse(o=>{if(o.isLight)lights.push(o);});assert.ok(lights.some(o=>o.isHemisphereLight)&&lights.some(o=>o.isDirectionalLight&&o.castShadow&&o.shadow.mapSize.x>=2048),'sun with shadows and sky light');
  let skyGroup=null,water=null,chunks=0,tris=0,skyTris=0;scene.traverse(o=>{if(o.name==='Himmel')skyGroup=o;if(o.name==='Vann')water=o;if(o.isMesh&&o.geometry?.attributes?.position){const n=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;tris+=n;}});
@@ -130,6 +130,6 @@ const started=performance.now(),ground=createGround({data,gh,nx,nz,step,x0:terra
  const seen=new Set();scene.traverse(o=>{if(o.isMesh&&o.material.isMeshLambertMaterial&&o.geometry.attributes.color&&seen.size<5000){const c=o.geometry.attributes.color;for(let i=0;i<c.count&&seen.size<5000;i+=33)seen.add(Math.round(c.getX(i)*80)+','+Math.round(c.getY(i)*80)+','+Math.round(c.getZ(i)*80));}});assert.ok(seen.size>1000,'vertex colours in the chunks vary: '+seen.size);
  // A few frames: no exceptions, the sky follows the camera, the shadow box follows the car.
  r.render=()=>{};const pos=new T.Vector3(900,230,120),tan=new T.Vector3(1,0,0);for(let i=0;i<5;i++)world.update(1/30,pos,tan,10,'follow',false,i/30,tan);
- assert.ok(skyGroup.position.distanceTo(world.camera.position)<1e-6,'the sky is at the camera');const sun=lights.find(o=>o.isDirectionalLight);assert.ok(Math.hypot(sun.target.position.x-pos.x,sun.target.position.z-pos.z)<RENDER.shadowAhead+3,'the shadow box is at the car');
+ assert.ok(skyGroup.position.distanceTo(world.camera.position)<1e-6,'the sky is at the camera');const sun=lights.find(o=>o.isDirectionalLight&&o.castShadow);assert.ok(Math.hypot(sun.target.position.x-pos.x,sun.target.position.z-pos.z)<RENDER.shadowAhead+3,'the shadow box is at the car');
  console.log(`World: look wired in, ${Math.round(tris)} triangles of which the sky ${skyTris}, ${chunks} chunks, ${seen.size} sampled colours, built in ${ms.toFixed(0)} ms: OK`);}
 console.log('verify-look: all checks passed');
