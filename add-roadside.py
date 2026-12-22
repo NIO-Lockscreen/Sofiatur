@@ -236,9 +236,14 @@ for o,p in nvdb_items('rekkverk'):
  if 'Brurekkverk' in typ or 'Plassering på bru' in e:continue # bridges draw their own railings
  if 'Betong' in typ:nvdb_barrier('rekkverk','rekkverk','wall',o,p,'wall','concrete',.9,None)
  else:nvdb_barrier('rekkverk','rekkverk','guardrail',o,p,'guardrail','tube' if 'rør' in typ else 'beam',.8,None,post='tre' if 'trestolper' in typ else 'stål')
+# The database puts the railing at the lights at Munkvoll on the road's centre line. In the road photos (FV6656 m02173 and m02190, 14 July 2025) it is black and follows the
+# kerb round Palermo's corner, from the crossing on Bøckmans veg into Selsbakkvegen; its 8 m are laid along the kerb there (22 December 2026).
+MOVED={'169958695':([[1584.5, 145.5], [1582.2, 147.2], [1581.1, 148.9], [1580.2, 152.0]],'#2c3134')}
 for o,p in nvdb_items('gjerde'):
  e=o.get('e',{});typ=e.get('Type','');h=num(e.get('Høyde, gjennomsnitt'),1.2)
  sub='mesh' if 'Flettverk' in typ else 'rail' if 'rør' in typ or 'Gelender' in e.get('Bruksområde','') else 'picket'
+ if str(o['id']) in MOVED:
+  p,c=MOVED[str(o['id'])];add_barrier('fence','rail',p,h,f"n{NV['gjerde']['typeid']}:{o['id']}",c);nv_count['gjerde']+=1;continue
  nvdb_barrier('gjerde','gjerde','fence',o,p,'fence',sub,h,{'Galvanisert':'#9ca2a2','Lakkert':'#4a5258','Malt':'#6d5a48','Impregnert':'#7b6a52','Beiset':'#6b4f3a'}.get(e.get('Overflatebehandling')) if sub!='mesh' else None)
 for o,p in nvdb_items('stottekonstruksjon'):
  e=o.get('e',{});typ=e.get('Type','');h=num(e.get('Høyde, synlig, gjennomsnitt')) or num(e.get('Høyde, synlig, maksimal'),1.2)*.7

@@ -223,18 +223,29 @@ export function createRoadGeometry(data,height,tune={}){
  for(const [c,list] of extras){solve(c,list);if(steep(c)){solve(c);}}
  for(const r of R)for(let i=0;i<r.pts.length;i++)if(Number.isNaN(r.y[i]))r.y[i]=height(...r.pts[i])+.3;
  // 7. Ribbons (each reaches 3 cm into the patch it meets, so there is no crack): the stretches of a chain between patch nodes, cut short by the setback of the patch at each end. Patch levels: each arm's mouth level comes from its own road.
- const ribbons=[];
+ const ribbons=[]; // a stretch between two junctions however short: one of 20 cm that was left out was a gap right across Skjermvegen (22 December 2026)
  for(const c of chains){const idx=[0,...c.occ.filter(o=>o.node.kind==='patch'&&!o.node.round).map(o=>o.i),c.x.length-1].sort((a,b)=>a-b).filter((v,i,l)=>i===0||v!==l[i-1]);
   const armOf2=(i,sign)=>{const a=c.occ.find(o=>o.i===i)?.arms.find(a=>a.sign===sign)?.arm;return a&&a.node.kind==='patch'&&a.t>0?a:null;},tOf=(i,sign)=>armOf2(i,sign)?.t||0;
-  for(let k=0;k+1<idx.length;k++){const i0=idx[k],i1=idx[k+1],t0=tOf(i0,1),t1=tOf(i1,-1),s0=c.s[i0]+t0-(t0>0?.03:0),s1=c.s[i1]-t1+(t1>0?.03:0);if(s1-s0>.3)ribbons.push({c,i0,i1,s0,s1,hw:R[c.ri[Math.min(i0+1,c.ri.length-1)]].hw,arm0:armOf2(i0,1),arm1:armOf2(i1,-1)});}}
+  for(let k=0;k+1<idx.length;k++){const i0=idx[k],i1=idx[k+1],t0=tOf(i0,1),t1=tOf(i1,-1),s0=c.s[i0]+t0-(t0>0?.03:0),s1=c.s[i1]-t1+(t1>0?.03:0);if(s1-s0>.06)ribbons.push({c,i0,i1,s0,s1,hw:R[c.ri[Math.min(i0+1,c.ri.length-1)]].hw,arm0:armOf2(i0,1),arm1:armOf2(i1,-1)});}}
  for(const pt of patches){pt.level=pt.node.P;for(const a of pt.arms)a.mouthY=a.chain?a.chain.at(a.chain.s[a.ci]+a.sign*a.t):pt.level;}
  const geometry={roads:R,nodes:reg,patches,chains,ribbons,rings};
  geometry.edgeLine=(path,lift=0)=>edgeLine(geometry,data,path,lift);
+ // Lay-bys (road.bays, 22 December 2026): the carriageway is wider on one side between two tapers. Points along the road's plan every 2 m at most, with how far the edge steps out (o) there.
+ // The five drop-off pockets along Dalgårdvegen (OSM parking=street_side, data.schoolyard) are mapped as trapezoids with their long side on the road's edge: the same thing.
+ const pockets=(data?.schoolyard?.lots||[]).filter(l=>l.k==='street'&&l.p.length===4).map(l=>{let best=null;
+  for(const r of R){if(!r.pts||r.ring||r.bridge)continue;let sum=0;const at=l.p.map(([x,z])=>{let m=null;for(let i=0;i+1<r.pts.length;i++){const [ax,az]=r.pts[i],[bx,bz]=r.pts[i+1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz;if(!l2)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2)),d=Math.hypot(x-ax-t*dx,z-az-t*dz);if(!m||d<m.d)m={d,s:r.s[i]+(r.s[i+1]-r.s[i])*t,side:(z-az)*dx-(x-ax)*dz>0?1:-1};}sum+=m.d;return m;});
+   if(!best||sum<best.sum)best={r,sum,at};}
+  if(!best)return null;const a=best.at.slice().sort((p,q)=>p.s-q.s),far=best.at.slice().sort((p,q)=>q.d-p.d);
+  return {r:best.r,b:{side:far[0].side,from:a[0].s,to:a[3].s,d:(far[0].d+far[1].d)/2-best.r.hw,t:[a[1].s-a[0].s,a[3].s-a[2].s]}};}).filter(Boolean);
+ geometry.bays=R.flatMap(r=>[...(r.road.bays||[]),...pockets.filter(q=>q.r===r).map(q=>q.b)].map(b=>{const n=r.pts.length,at=sv=>{let i=0;while(i<n-2&&r.s[i+1]<sv)i++;const f=(sv-r.s[i])/((r.s[i+1]-r.s[i])||1),dx=r.pts[i+1][0]-r.pts[i][0],dz=r.pts[i+1][1]-r.pts[i][1],l=Math.hypot(dx,dz)||1;
+   return {x:r.pts[i][0]+dx*f,z:r.pts[i][1]+dz*f,y:r.y[i]+(r.y[i+1]-r.y[i])*f,nx:-dz/l*b.side,nz:dx/l*b.side,o:b.d*Math.max(0,Math.min(1,(sv-b.from)/b.t[0],(b.to-sv)/b.t[1]))};};
+  const stops=[b.from,b.from+b.t[0],b.to-b.t[1],b.to],line=[];for(let k=0;k<3;k++){const m=Math.ceil((stops[k+1]-stops[k])/2);for(let j=0;j<m;j++)line.push(at(stops[k]+(stops[k+1]-stops[k])*j/m));}line.push(at(b.to));
+  return {ri:r.ri,hw:r.hw,d:b.d,line,full:[at(stops[1]),at(stops[2])]};}));
  // The centre lines as straight segments for proximity checks (trees, bus stops): a segment runs as far as the road stays within 30 cm of it.
  geometry.roadSegments=()=>R.flatMap(r=>{const out=[],p=r.pts,n=p.length;let a=0;
   while(a<n-1){let b=a+1;for(let e=Math.min(n-1,a+50);e>b;e--){const dx=p[e][0]-p[a][0],dz=p[e][1]-p[a][1],l=Math.hypot(dx,dz)||1;let ok=true;for(let k=a+1;k<e&&ok;k++)if(Math.abs((p[k][0]-p[a][0])*dz-(p[k][1]-p[a][1])*dx)/l>.3)ok=false;if(ok){b=e;break;}}
    out.push([p[a],p[b],r.width]);a=b;}
-  return out;});
+  return out;}).concat(geometry.bays.map(b=>[...b.full.map(q=>[q.x+q.nx*(b.hw+b.d/2),q.z+q.nz*(b.hw+b.d/2)]),b.d])); // a lay-by is one more segment, so that pavements, lamps and trees keep off it
  cache.set(data,{height,geometry});return geometry;
 }
 // The car's centre line along an edge path (node ids): the dense centre-line samples of the roads it runs on, each [x,z,y+lift].

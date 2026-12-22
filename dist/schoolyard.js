@@ -1,6 +1,7 @@
 import {projectPoint,streetSegments,segmentIndex} from './transit-geometry.js';
 import {KERB_BAND} from './street-details.js';
 import {drawSign} from './munkvoll.js';
+import {parkedCar,straightPart} from './roadside.js';
 // Schoolyard (1 October 2026): the grounds of Dalgård skole and the signs on the roads that lead to it. add-schoolyard.py reads them from OpenStreetMap
 // (the grounds, playgrounds, equipment, pitches) and NVDB (road signs; the speed humps go to data.street.tables) into data.schoolyard; docs/dalgard-references.md
 // says what each piece comes from (measured / seen in a photograph / estimated). Everything is merged into the world's chunks (bucket/tri/quad/box).
@@ -17,7 +18,7 @@ export const LOOK={asphalt:['#898c85','#868983'],sand:'#d9c58a',gravel:'#a3a097'
  green:'#2f6b46',yellow:'#cfc83a',red:'#c8352c',timber:'#9a7b55',darkTimber:'#6e5238',steel:'#7d8486',bronze:'#3a372f',concrete:'#9a9890',blue:'#1f57a8',white:'#f1f1e8',pole:'#7f898d'};
 const bounds=ring=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,z] of ring){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z);}return [a,b,c,d];};
 
-export function createSchoolyard({T,scene,data,ground,bucket,tri,quad,box,ribbon:ribbonOf,segments,onSurface=()=>false}){
+export function createSchoolyard({T,scene,data,ground,roadTop=ground,pave=null,bucket,tri,quad,box,ribbon:ribbonOf,segments,onSurface=()=>false}){
  const Y=data.schoolyard,out={counts:{},triangles:0,parts:{},owns:()=>false,paved:[]};if(!Y)return out;
  let nTri=0;out.ms={};const part=(k,f)=>{const n0=nTri,t0=performance.now();f();out.parts[k]=(out.parts[k]||0)+nTri-n0;out.ms[k]=Math.round(performance.now()-t0);};
  const T3=(b,a,c,d,col)=>{nTri++;tri(b,a,c,d,col);},Q=(b,a,c,d,e,col)=>{nTri+=2;quad(b,a,c,d,e,col);},B=(b,x,y,z,wx,wy,wz,col,ang=0)=>{nTri+=12;box(b,x,y,z,wx,wy,wz,col,ang);};
@@ -33,6 +34,7 @@ export function createSchoolyard({T,scene,data,ground,bucket,tri,quad,box,ribbon
  // ---- Triangulated surfaces draped on the ground (edges cut to 9 m) ------------------------------------------------------------------------------
  const subdivide=(a,b,c,fn,max)=>{const e=[[a,b],[b,c],[c,a]],l=e.map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),m=Math.max(...l);if(m<=max){fn(a,b,c);return;}const i=l.indexOf(m),[p,q]=e[i],o=[c,a,b][i],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];subdivide(p,mid,o,fn,max);subdivide(mid,q,o,fn,max);};
  function drape(poly,holes,lift,colour,max=9){
+  if(pave){pave(poly,colour,lift,holes);return;} // world.js: on the very faces of the drawn ground (22 December 2026)
   const all=[...poly,...holes.flat()],faces=T.ShapeUtils.triangulateShape(poly.map(v=>new T.Vector2(...v)),holes.map(h=>h.map(v=>new T.Vector2(...v))));
   const memo=new Map(),G=(x,z)=>{const k=Math.round(x*40)*262147+Math.round(z*40);let h=memo.get(k);if(h===undefined){h=ground(x,z);memo.set(k,h);}return h;}; // the corners of neighbouring triangles are the same points
   for(const f of faces)subdivide(all[f[0]],all[f[1]],all[f[2]],(a,c,d)=>{const Yv=v=>[v[0],G(v[0],v[1])+lift,v[1]],col=typeof colour==='function'?colour((a[0]+c[0]+d[0])/3,(a[1]+c[1]+d[1])/3):colour;T3(bucket(a[0],a[1]),Yv(a),Yv(c),Yv(d),col);},max);}
@@ -104,19 +106,20 @@ export function createSchoolyard({T,scene,data,ground,bucket,tri,quad,box,ribbon
  });
  // ---- Car parks: bay lines and a few cars; the 15-minute drop-off pockets along Dalgårdvegen (OSM amenity=parking, parking=street_side) ---------------------------------
  const CARS=['#d9dcdc','#2b2f33','#9ea5a9','#8a2027','#24476f','#46534b','#c7c2b4','#1f2a36'];
- function car(x,z,ang,key){const b=bucket(x,z),g=ground(x,z),c=CARS[Math.floor(key*CARS.length)],f=F(x,z,ang),[cx,cz]=f(-.15,0);B(b,x,g+.55,z,4.4,.7,1.8,c,ang);B(b,cx,g+1.15,cz,2.2,.5,1.6,'#27323a',ang);count('car');}
+ function car(x,z,ang,key,g=ground){const b=bucket(x,z);if(parkedCar((...q)=>Q(b,...q),g,x,z,ang,CARS[Math.floor(key*CARS.length)],g===ground?.07:.01))count('car');}
  const carFits=(x,z,ang)=>{const f=F(x,z,ang);for(const [u,v] of [[-2.2,-.9],[-2.2,.9],[2.2,-.9],[2.2,.9],[0,0]]){const [px,pz]=f(u,v);if(onSurface(px,pz))return false;}return true;};
  part('lots',()=>{for(const l of Y.lots||[]){const p=l.p,n=p.length;let L0=0,ang=0,sa=0;for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n],len=Math.hypot(c[0]-a[0],c[1]-a[1]);sa+=a[0]*c[1]-c[0]*a[1];if(len>L0){L0=len;ang=Math.atan2(-(c[1]-a[1]),c[0]-a[0]);}}
   if(Math.abs(sa/2)<20)continue;const f=F(0,0,ang),inv=(x,z)=>[x*Math.cos(ang)-z*Math.sin(ang),x*Math.sin(ang)+z*Math.cos(ang)];
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const [x,z] of p){const [u,v]=inv(x,z);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
   const Pt=(u,v,lift)=>{const [x,z]=f(u,v);return [x,ground(x,z)+lift,z];};
-  if(l.k==='street'){ // a pocket 6 m deep along the road: its outline and a car in some of them
-   ribbon([...p,p[0]],.1,LOOK.line,.13,ground);const uc=(u0+u1)/2,vc=(v0+v1)/2;for(const u of [-1,1]){const [x,z]=f(uc+u*(u1-u0)/4,vc);if(hash(x,z,41)<.35&&carFits(x,z,ang))car(x,z,ang,hash(x,z,42));}count('pocket');continue;}
+  if(l.k==='street'){ // a pocket about 2.2 m deep along the road: its asphalt and kerb belong to the road (road-geometry.js bays); here a car in some of them
+   const uc=(u0+u1)/2,vc=(v0+v1)/2;for(const u of [-1,1]){const [x,z]=f(uc+u*(u1-u0)/4,vc);if(hash(x,z,41)<.35)car(x,z,ang,hash(x,z,42),roadTop);}count('pocket');continue;}
   if(v1-v0<11){continue;}
   // bays of 2.6 x 5 m in back-to-back rows, 6 m aisles between the pairs; a row where it lies inside the car park and off every road
   for(let v=v0+2.6;v<v1-2;v+=16)for(const rowV of [v,v+5.1])for(let u=u0+1.4;u<u1-1.4;u+=2.6){
    const [x,z]=f(u,rowV),[ax,az]=f(u,rowV-2.3),[bx,bz]=f(u,rowV+2.3);if(!inRing(p,x,z)||!inRing(p,ax,az)||!inRing(p,bx,bz)||onSurface(x,z))continue;
-   const b=bucket(x,z);Q(b,Pt(u-1.3-.05,rowV-2.45,.09),Pt(u-1.3+.05,rowV-2.45,.09),Pt(u-1.3+.05,rowV+2.45,.09),Pt(u-1.3-.05,rowV+2.45,.09),LOOK.line);
+   const line=straightPart(ground,f(u-1.3,rowV-2.45),f(u-1.3,rowV+2.45));if(line){const [[xa,za],[xb,zb]]=line,d=Math.hypot(xb-xa,zb-za),ox=-(zb-za)/d*.05,oz=(xb-xa)/d*.05,q=[[xa+ox,za+oz],[xb+ox,zb+oz],[xb-ox,zb-oz],[xa-ox,za-oz]];
+    if(pave)pave(q,LOOK.line,.09);else Q(bucket(x,z),...q.map(v=>[v[0],ground(...v)+.09,v[1]]),LOOK.line);}
    if(hash(x,z,43)<.4&&carFits(x,z,ang-Math.PI/2))car(x,z,ang-Math.PI/2,hash(x,z,44));}
   count('lot');}});
  // ---- Objects ---------------------------------------------------------------------------------------------------------------------------------------

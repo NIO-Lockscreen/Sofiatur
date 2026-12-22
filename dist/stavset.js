@@ -1,6 +1,7 @@
 import {drawSign,createFacades} from './munkvoll.js';
 import {addBuildingRoof,offsetPolygon} from './building-roofs.js';
 import {measuredShell} from './measured-shell.js';
+import {straightPart} from './roadside.js';
 // Bunnpris Ugla at Odd Husbys veg and Stavset senter with Rema 1000, at the far end of the detour south. Footprints,
 // car parks and aisles are OSM (add-stavset.py); forms, colours and signs follow the user's photographs, listed with
 // their uncertainty in docs/stavset-references.md. Dimensions are visual estimates.
@@ -132,7 +133,7 @@ function addSenter({T,scene,data,building,height,bucket,tri,quad,box}){
 export function addStavset(args){const id=String(args.building.id);return id==='1037053709'?addBunnpris(args):id==='89061195'?addSenter(args):null;}
 
 // Around the two shops: the goods door at Bunnpris, parking bays in both car parks, the trolley shelter at Stavset.
-export function addStavsetDetails({T,scene,data,wallBase,height,bucket,quad,box,ribbon}){
+export function addStavsetDetails({T,scene,data,wallBase,height,ground=height,bucket,quad,box,ribbon,pave=null}){
  const wall=createFacades({data,wallBase,bucket,quad});
  const goods=wall('191198632',[486.2,501.9]);
  if(goods){goods.panel(goods.len/2,.02,2.9,2.7,'#dfe1dd',.08);for(let h=.35;h<2.7;h+=.45)goods.panel(goods.len/2,h,2.9,.04,'#b3b6b1',.1);drawSign(T,scene,'VAREMOTTAK',goods.at(goods.len/2+2.5,1.9,.12),goods.normal,1.1,.32,'#1d1d1d','#f4f4f0');}
@@ -140,7 +141,7 @@ export function addStavsetDetails({T,scene,data,wallBase,height,bucket,quad,box,
  const inRing=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[j],[bx,bz]=ring[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
  // Bays 2.5 m wide and 5 m deep on both sides of an aisle, wherever they lie inside the car park.
  function bays(aisle,lot){if(!aisle||!lot)return;const p=aisle.p;for(let i=0;i<p.length-1;i++){const a=p[i],c=p[i+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<6)continue;const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;
-  for(let d=1.5;d<=len-1.5;d+=2.5)for(const s of [-1,1]){const x0=a[0]+dx*d-dz*s*3,z0=a[1]+dz*d+dx*s*3,x1=x0-dz*s*5,z1=z0+dx*s*5;if(inRing(lot.p,x0,z0)&&inRing(lot.p,x1,z1))ribbon([[x0,z0],[x1,z1]],.12,'#e9eae3',.12);}}}
+  for(let d=1.5;d<=len-1.5;d+=2.5)for(const s of [-1,1]){let x0=a[0]+dx*d-dz*s*3,z0=a[1]+dz*d+dx*s*3,x1=x0-dz*s*5,z1=z0+dx*s*5;if(!inRing(lot.p,x0,z0)||!inRing(lot.p,x1,z1))continue;const line=straightPart(ground,[x0,z0],[x1,z1]);if(!line)continue;[[x0,z0],[x1,z1]]=line;if(pave)pave([[x0-dx*.06,z0-dz*.06],[x0+dx*.06,z0+dz*.06],[x1+dx*.06,z1+dz*.06],[x1-dx*.06,z1-dz*.06]],'#e9eae3',.095);else ribbon([[x0,z0],[x1,z1]],.12,'#e9eae3',.12);}}}
  bays(road('89061191'),area('w89061200'));bays(road('23390718'),area('w207829382'));
  // Trolley shelter at Stavset senter (OSM 1362384532): a blue arch over the trolleys.
  const tb=[[192.2,1368.8],[194.3,1368],[196,1372.4],[194,1373.2]],c=[(tb[0][0]+tb[2][0])/2,(tb[0][1]+tb[2][1])/2],b=bucket(...c),g=height(...c);

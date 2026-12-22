@@ -239,10 +239,11 @@ def one(i):
   if k.sum()>=.55*inn.sum():
    lf=fits(pts.v[k],pts.u[k],pts.h[k],ext(Q),True)
    if lf[0]<=.15 and lf[4]-min(lf[5],lf[6])<2.2 and lf[4]-top<5.5:T=dict(q=Q,lf=lf,n=int(k.sum()),A=area(Q));r['e']=round(lf[0],3);r['tree_over']=round(1-float(k.sum()/inn.sum()),2);res=np.where(k,h-surface(T,pts.v,pts.u),0)
+ def middle(q):e=ext(q);return [round(float(e[0]+e[1])/2,2),round(float(e[2]+e[3])/2,2)]
  def ser(t):
   if 'turn' in t:return dict(turn=round(math.degrees(t['turn']),1),t=ser(t['t']))
   if 'ax' in t:return dict(ax=t['ax'],k=round(float(t['k']),2),c=t['c'],a=ser(t['a']),b=ser(t['b']))
-  e,m,ax,f,Rr,EL,ER,ends=t['lf'];q_=t['q'][:,ax];return dict(m=m,W=round(float(q_.max()-q_.min()),2),**({'ends':ends} if ends else {}),ax=ax,f=round(f,2),R=round(Rr-top,2),EL=round(EL-top,2),ER=round(ER-top,2),e=round(e,3),A=round(float(t['A']),1),n=t['n'])
+  e,m,ax,f,Rr,EL,ER,ends=t['lf'];q_=t['q'][:,ax];return dict(m=m,W=round(float(q_.max()-q_.min()),2),**({'ends':ends} if ends else {}),ax=ax,f=round(f,2),R=round(Rr-top,2),EL=round(EL-top,2),ER=round(ER-top,2),e=round(e,3),A=round(float(t['A']),1),n=t['n'],box=middle(t['q']))
  # a slope or gable needs at least half a metre of width across its own direction, or the game cannot build it (dist/measured.js); such a leaf
  # keeps its area but is redrawn as flat at the same height, rather than the whole building being thrown out
  def narrow(l):
@@ -273,10 +274,25 @@ def one(i):
    k=round(t['k'],2);two=js_cut(q,t['ax'],k,t['c'])
    return two is not None and js_ok(t['a'],two[0]) and js_ok(t['b'],two[1])
   ax=t['ax'] if t['m']!='F' else 0;w=q[:,ax];return area(q)>=4 and (t['m']=='F' or w.max()-w.min()>=.5)
- if not js_ok(r['tree'],Q):
+ cj,sj=math.cos(math.radians(r['t'])),math.sin(math.radians(r['t']));QJ=np.c_[(q-o)@[cj,sj],(q-o)@[-sj,cj]] # the game turns the footprint by the rounded angle
+ if not js_ok(r['tree'],QJ):
   for depth in (3,2,1,0):
    T=split(Q,pts,depth);res,e2=off(T);t2=ser(T)
-   if js_ok(t2,Q):r['tree']=t2;r['e']=e2;break
+   if js_ok(t2,QJ):r['tree']=t2;r['e']=e2;break
+ # The same rounding can put a cut exactly on a corner of the footprint, and the two halves then come out the other way round: Sabrura at Munkvoll had its gable at the back and
+ # the low part in front (22 December 2026). How far the leaves lie from where they were fitted ('box': the middle of the extent); halves that fit better exchanged change places.
+ def placed(t,q): # (how far off, the tree)
+  if 'turn' in t:
+   d=math.radians(t['turn']);c,s_=math.cos(d),math.sin(d);w,n_=placed(t['t'],q@np.array([[c,-s_],[s_,c]]));return w,{**t,'t':n_}
+  if 'a' in t:
+   two=js_cut(q,t['ax'],round(t['k'],2),t['c'])
+   if two is None:return 99.,t
+   (a0,a),(b0,b_)=placed(t['a'],two[0]),placed(t['b'],two[1])
+   if a0+b0<.5:return a0+b0,{**t,'a':a,'b':b_}
+   (b1,b2),(a1,a2)=placed(t['b'],two[0]),placed(t['a'],two[1])
+   return (a1+b1,{**t,'a':b2,'b':a2}) if a1+b1<a0+b0-.5 else (a0+b0,{**t,'a':a,'b':b_})
+  return max(abs(m-n) for m,n in zip(middle(q),t['box'])),t
+ r['tree']=placed(r['tree'],QJ)[1]
  # chimneys: narrow things that stand up from the fitted roof, not at the edge
  if P.area<1200:
   hh=(res>.55)&inside(Q,pts,.7);idx=np.where(hh)[0];ch=[];used=set()

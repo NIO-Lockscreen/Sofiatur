@@ -39,6 +39,10 @@ The result is `data.measured` in `dist/map.json`; `dist/measured.js` describes t
 
 `data.measured` in `dist/map.json` is exactly what the script gives for all 5658 buildings (run again after the last change to it).
 
+**Halves that changed places** (22 December 2026). A record gives each part's place along the building's axis, rounded to a whole degree. The rounding
+can put a cut exactly on a corner of the footprint, and the two halves then come out the other way round. All 5222 buildings were compared with the survey as the game builds them: it had happened to one, 186841226 (Sabrura). The script now places
+the parts with the same rounded axis as the game, and tries the halves both ways.
+
 ### The 436 that keep the older look
 
 Their **heights and roofs are estimates**: storeys from OpenStreetMap or the register where they have them, a typical height for the kind of building otherwise.

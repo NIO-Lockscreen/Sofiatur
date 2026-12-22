@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import * as T from './dist/vendor/three.js';
 import {addMunkvoll,addTransit,addMunkvollDetails,addVintageTram,addFuelCanopy,FUEL} from './dist/munkvoll.js';
 import {streetSegments,projectPoint,createRailProfiles} from './dist/transit-geometry.js';
+import {measuredBuilding} from './dist/measured.js';
 
 // Canvas-backed signs only need a 2D context that accepts drawing calls.
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}}),width:0,height:0})};
@@ -40,6 +41,19 @@ for(const p of tram){for(const [a,b,w] of streets)assert.ok(projectPoint([p[0],p
 for(const id of ['89233446','186841226','186841234'])assert.ok(addMunkvoll({T,scene,building:data.buildings.find(b=>b.id===id),height,bucket,tri,quad,box}),'Landmark model '+id);
 assert.equal(named('SUNNY BEACH SOLSTUDIO').length,2,'Solarium sign on the west gable and over the door');
 for(const name of ['SABRURA','TAKEAWAY','LILLE SZECHUAN BYÅSEN TAKE AWAY · CATERING'])assert.ok(named(name).length,name+' sign');
+
+// Every sign hangs on a wall of its building as it was measured: a house half a metre behind it with its roof over the sign's middle, and open air in front of it from end to end.
+// Sabrura's badge hung over a low roof (the two halves of its measurement had changed places), "palermo" on the south side hung 4.5 m out from the wall, and the tram museum's name ran on
+// into the entrance pavilion (22 December 2026).
+{let signs=0;for(const id of ['89233446','186841226','186841234','89233421','186840391']){const building=data.buildings.find(b=>b.id===id),p=building.p.slice(0,-1),y=Math.max(...p.map(v=>height(...v)))+.12,m=measuredBuilding(data.measured[id],p),at=new T.Scene();
+  points=[];assert.ok(addMunkvoll({T,scene:at,data,building,height,bucket,tri,quad,box}));at.updateMatrixWorld(true);
+  at.traverse(o=>{if(!o.isMesh||!o.name)return;const w=o.geometry.parameters.width??o.geometry.parameters.radius*2,where=`${o.name} on ${id}`;
+   for(const u of [-.48,-.25,0,.25,.48]){const back=new T.Vector3(u*w,0,-.5).applyMatrix4(o.matrixWorld),front=new T.Vector3(u*w,0,.3).applyMatrix4(o.matrixWorld);
+    assert.ok(inside(p,back.x,back.z),`${where} hangs on the building`);assert.ok(!inside(p,front.x,front.z)||y+m.parts.find(q=>inside(q.p,front.x,front.z)).top([front.x,front.z])<front.y,`${where} can be read from end to end`);
+    if(!u){const roof=y+m.parts.find(q=>inside(q.p,back.x,back.z)).top([back.x,back.z]);assert.ok(roof>back.y,`${where}: its middle is ${(back.y-roof).toFixed(2)} m over the roof behind it`);}}
+   signs++;});
+  if(id==='186841226'){const [west,east]=[[1543.5,115],[1553,113]].map(v=>m.parts.find(q=>inside(q.p,...v)));assert.ok(east.shape==='gabled'&&east.R>5&&west.R<3.2,`Sabrura: a gable ${east.R.toFixed(1)} m high towards the side road, ${west.R.toFixed(1)} m at the back`);}}
+ assert.ok(signs>=14,`${signs} signs`);console.log(`${signs} signs hang on the measured walls and can be read from end to end: OK`);}
 
 // Details on generic footprints sit on the wall base and within the wall height the builder used.
 const wallBase=new Map([['89233532',{y:136.3,h:7.1}],['89233524',{y:131.6,h:8.2}]]);points=[];

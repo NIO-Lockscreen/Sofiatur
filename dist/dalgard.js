@@ -154,7 +154,7 @@ export function addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,b
 // Sports grounds and car parks from add-dalgard.py: artificial turf, tartan and asphalt draped over the terrain,
 // white pitch markings and goals, lane lines on the running track. Returns their extents, kept free of trees.
 const SURFACE={artificial_turf:'#3f9447',grass:'#6fa857',tartan:'#b0533c',asphalt:'#7e837f'};
-export function addSportsGrounds({T,data,height,bucket,tri,box,ribbon}){
+export function addSportsGrounds({T,data,height,bucket,tri,box,ribbon,pave=null}){ // pave: lays an outline on the ground as it is drawn (world.js pavedPoly)
  const bounds=[],white='#f1f3ec';
  function drape(poly,holes,colour,lift){const all=[...poly,...holes.flat()];
   const split=(a,c,e)=>{const l=Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(c[0]-e[0],c[1]-e[1]),Math.hypot(e[0]-a[0],e[1]-a[1]));
@@ -165,7 +165,7 @@ export function addSportsGrounds({T,data,height,bucket,tri,box,ribbon}){
  for(const a of data.areas){
   if(!a.osm||!['pitch','track','parking'].includes(a.type))continue;
   const holes=a.holes||[];bounds.push([Math.min(...a.p.map(v=>v[0]))-1,Math.min(...a.p.map(v=>v[1]))-1,Math.max(...a.p.map(v=>v[0]))+1,Math.max(...a.p.map(v=>v[1]))+1]);
-  if(a.type==='parking'){drape(a.p,[],'#83877f',.07);continue;}
+  if(a.type==='parking'){if(pave)pave(a.p,'#83877f',.07,[],true);else drape(a.p,[],'#83877f',.07);continue;}
   drape(a.p,holes,SURFACE[a.surface]||SURFACE.grass,.1);
   if(a.type==='track'){for(const h of holes)laneLines(h,a.p);continue;}
   if(a.p.length===4&&/soccer/.test(a.sport)&&a.surface!=='asphalt')soccer(a.p);else loop(a.p,.1);

@@ -23,6 +23,11 @@ function simplify(f,tol){const n=f.length/2,keep=new Uint8Array(n),todo=[[0,n-1]
   if(far>tol*tol){keep[at]=1;todo.push([i,at],[at,j]);}}
  const out=[];for(let i=0;i<n;i++)if(keep[i])out.push([f[2*i],f[2*i+1]]);return out;}
 
+// A line pushed out of the kerbs can double back on itself in the last half metre before a road, or end in a hook: its bed and banks were folded up there (22 December 2026).
+// Points less than half a metre apart are one point, and an end piece under a metre and a half that turns off by more than 45 degrees is left out.
+function trimmed(r){const q=r.slice(),far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);for(let i=q.length-1;i>0&&q.length>2;i--)if(far(q[i],q[i-1])<.5)q.splice(i,1);
+ for(let end=0;end<2;end++){while(q.length>2){const a=q[q.length-1],b=q[q.length-2],c=q[q.length-3],l=far(a,b);if(l>1.5||((a[0]-b[0])*(b[0]-c[0])+(a[1]-b[1])*(b[1]-c[1]))/(l*far(b,c)||1)>.7)break;q.pop();}q.reverse();}
+ return q;}
 // A path (sidewalk, cycleway) kept off the carriageway: samples every metre are pushed out to half a road + kerb band + gap +
 // half the path from the nearest road; where the line runs over a carriageway (a crossing, a junction) it is cut. Returns
 // polylines with at least 4 m of length.
@@ -46,7 +51,7 @@ export function fitPath(points,halfWidth,index){
  for(let i=0;i<points.length;i++){const a=points[i],b=points[i+1]||a,k=i<points.length-1?Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]))):1; // samples every metre
   for(let j=0;j<k;j++){x=a[0]+(b[0]-a[0])*j/k;z=a[1]+(b[1]-a[1])*j/k;if(fit())run.push(x,z);else{runs.push(run);run=[];}}}
  runs.push(run);
- return runs.filter(r=>r.length>=4).map(r=>simplify(r,.08)).filter(r=>r.reduce((l,p,i)=>i?l+Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]):0,0)>=4);
+ return runs.filter(r=>r.length>=4).map(r=>trimmed(simplify(r,.08))).filter(r=>r.reduce((l,p,i)=>i?l+Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]):0,0)>=4);
 }
 // Trees stay off the paths: world.js's clear() keeps 4 m from a road's edge, from a path only 1.5 m (its width is passed as w-5).
 // The island in the middle of a roundabout is one more such segment, a point with the island's diameter as its width.
@@ -56,14 +61,16 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  const S=data.street,out={paths:[],lamps:[],bars:[],islands:[],turning:[],central:[],signs:0};if(!S)return out;
  const roads=new Map(data.roads.map(r=>[String(r.id),r])),widthOf=id=>roadWidth(roads.get(id)||{type:'residential'});
  const segs=segments||streetSegments(data.roads),index=segmentIndex(segs); // the drawn (smoothed) centre lines when world.js passes them
- // Speed tables and humps raise everything painted on them: raise(x,z) is the height of the band at that point.
+ // Speed tables and humps raise everything painted on them: raise(x,z) is the height of the band at that point, and level(x,z) the road under it. A table keeps to its own
+ // carriageway: where a road beside it stands higher (an acute junction on a slope) it ends against it instead of climbing over its kerb (22 December 2026).
  const bands=new Map(),cellOf=(i,j)=>i+','+j;
  for(const t of S.tables){const k=cellOf(Math.floor(t.p[0]/16),Math.floor(t.p[1]/16));if(!bands.has(k))bands.set(k,[]);bands.get(k).push(t);}
- function raise(x,z){let h=0;const i=Math.floor(x/16),j=Math.floor(z/16);
+ let under=Infinity;
+ function raise(x,z){let h=0;under=Infinity;const i=Math.floor(x/16),j=Math.floor(z/16);
   for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)for(const t of bands.get(cellOf(i+a,j+c))||[]){const k=TABLE[t.k],dx=x-t.p[0],dz=z-t.p[1],u=Math.abs(dx*t.d[0]+dz*t.d[1]),v=Math.abs(dz*t.d[0]-dx*t.d[1]);
-   if(v>widthOf(t.r)/2+.01)continue;const e=u-k.top/2;h=Math.max(h,e<=0?k.h:e<k.ramp?k.h*(1-e/k.ramp):0);}
+   if(v>widthOf(t.r)/2+.01)continue;const e=u-k.top/2;if(e<=k.ramp+.01){const s=dx*t.d[0]+dz*t.d[1];under=Math.min(under,roadTop(t.p[0]+t.d[0]*s,t.p[1]+t.d[1]*s)+.06+.1*v);}h=Math.max(h,e<=0?k.h:e<k.ramp?k.h*(1-e/k.ramp):0);}
   return h;}
- const top=(x,z,lift=MARK)=>roadTop(x,z)+raise(x,z)+lift;
+ const top=(x,z,lift=MARK)=>{const h=raise(x,z);return Math.min(roadTop(x,z),under)+h+lift;};
  // A thin four-sided pole, tapering to r1.
  function pole(b,x,z,y0,h,r0,r1,colour){const c=[[1,1],[-1,1],[-1,-1],[1,-1]];for(let i=0;i<4;i++){const [ax,az]=c[i],[bx,bz]=c[(i+1)%4];quad(b,[x+ax*r0,y0,z+az*r0],[x+bx*r0,y0,z+bz*r0],[x+bx*r1,y0+h,z+bz*r1],[x+ax*r1,y0+h,z+az*r1],colour);}}
  // A flat shape on a sign face: (s along the face, v up) to a point, the face looking along (nx,nz) from a pole at (x,z).
@@ -76,6 +83,7 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  function teeth(x,z,d,r,half,base=.6,pitch=.72,h=.75){const k=Math.max(1,Math.floor(2*half/pitch));
   for(let i=0;i<k;i++){const s=(i-(k-1)/2)*pitch,cx=x+r[0]*s,cz=z+r[1]*s;if(S.islands.some(o=>inRing(o.p,cx,cz)))continue; // none on an island
    const P=(u,v)=>{const px=cx+d[0]*u+r[0]*v,pz=cz+d[1]*u+r[1]*v;return [px,top(px,pz),pz];};
+   if(raise(cx,cz)>0){const q=(a,o)=>P(-h/2+h*a,base/2*o*a);for(let n=0;n<4;n++){const a=n/4,e=(n+1)/4;quad(bucket(cx,cz),q(a,-1),q(e,-1),q(e,0),q(a,0),WHITE);quad(bucket(cx,cz),q(a,0),q(e,0),q(e,1),q(a,1),WHITE);}continue;} // on a table: in pieces, as the band under it
    tri(bucket(cx,cz),P(-h/2,0),P(h/2,-base/2),P(h/2,base/2),WHITE);}}
  const stopLine=(x,z,d,r,half)=>{const P=(u,v)=>{const px=x+d[0]*u+r[0]*v,pz=z+d[1]*u+r[1]*v;return [px,top(px,pz),pz];};quad(bucket(x,z),P(-.2,-half),P(-.2,half),P(.2,half),P(.2,-half),WHITE);};
  const right=d=>[-d[1],d[0]]; // the driver's right, with x east and z south
@@ -95,15 +103,29 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  for(const g of S.give_way){const [x,z]=g.p,d=g.d,r=right(d),w=widthOf(g.r),cx=x+r[0]*w/4,cz=z+r[1]*w/4;
   if(g.ow)teeth(x,z,d,r,w/2-.35);else teeth(cx,cz,d,r,w/4-.15); // a one-way lane (the entry beside a splitter island) is given way across its whole width, a two-way road in its right-hand lane
 sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);}
- for(const g of [...S.stop,...S.traffic_signals]){const [x,z]=g.p,d=g.d,r=right(d),w=widthOf(g.r);stopLine(x+r[0]*w/4,z+r[1]*w/4,d,r,w/4-.1);}
+ // Half the road, or the lanes that lead that way where they are counted (22 December 2026).
+ for(const g of [...S.stop,...S.traffic_signals]){const [x,z]=g.p,d=g.d,r=right(d),w=widthOf(g.r),road=roads.get(String(g.r)),n=road?.lanes,q=road?.p,with_=n&&(q.at(-1)[0]-q[0][0])*d[0]+(q.at(-1)[1]-q[0][1])*d[1]>0,
+   part=n?w*n[with_?0:1]/(n[0]+n[1]):w/2,o=w/2-part/2;stopLine(x+r[0]*o,z+r[1]*o,d,r,part/2-.1);}
+
+ // ---- Lane markings: dashes between counted lanes, arrows in them (street.markings, from the road photos; 22 December 2026). s: metres along the road, v: metres right of its middle
+ for(const m of S.markings||[]){const p=roads.get(String(m.r))?.p;if(!p)continue;
+  const P=(s,v)=>{let i=0,l=0,d=s;for(;;i++){l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);if(d<=l||i===p.length-2)break;d-=l;}const [dx,dz]=unit(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]),x=p[i][0]+dx*d-dz*v,z=p[i][1]+dz*d+dx*v;return [x,top(x,z),z];};
+  const colour=m.y?ROAD_LOOK.dash:WHITE,strip=(a,b,h)=>{const k=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.5)),[us,uv]=unit(b[0]-a[0],b[1]-a[1]),at=(t,o)=>P(a[0]+(b[0]-a[0])*t-uv*o,a[1]+(b[1]-a[1])*t+us*o); // from a to b, (s,v) each, 2h wide, in pieces that follow the road
+   for(let j=0;j<k;j++){const c=at(j/k,h);quad(bucket(c[0],c[2]),c,at(j/k,-h),at((j+1)/k,-h),at((j+1)/k,h),colour);}};
+  if(m.k==='dash')for(let s=m.s[0];s+m.l<=m.s[1]+.01;s+=m.l+m.g)strip([s,m.v],[s+m.l,m.v],m.w/2);
+  else{const {s,v}=m,head=(...q)=>{const c=q.map(([a,o])=>P(s-a,v+o));tri(bucket(c[0][0],c[0][2]),...c,colour);}; // 5 m long, the tip at s
+   if(m.t==='ahead'){strip([s-5,v],[s-1.8,v],.11);head([0,0],[1.9,.52],[1.9,-.52]);}
+   else{const o=m.t==='right'?1:-1;strip([s-5,v-.35*o],[s-1.45,v-.35*o],.12);strip([s-1.57,v-.36*o],[s-1.25,v+.3*o],.12);head([.95,1.2*o],[2,.45*o],[.55,.1*o]);}}
+  out.markings=(out.markings||0)+1;}
 
  // ---- Speed tables and humps: a gentle band with white triangles on both ramps (a table with a crossing has the stripes instead) --
  for(const t of S.tables){
   const k=TABLE[t.k],w=widthOf(t.r),[dx,dz]=t.d,nx=-dz,nz=dx,b=bucket(...t.p),half=k.top/2,ramp=k.ramp;
   const lift=u=>{const e=Math.abs(u)-half;return e<=0?k.h:e<ramp?k.h*(1-e/ramp):0;};
-  const P=(u,v)=>{const x=t.p[0]+dx*u+nx*v,z=t.p[1]+dz*u+nz*v;return [x,roadTop(x,z)+.02+lift(u),z];};
+  const P=(u,v)=>{const x=t.p[0]+dx*u+nx*v,z=t.p[1]+dz*u+nz*v;raise(x,z);return [x,Math.min(roadTop(x,z),under)+.02+lift(u),z];};
   const us=k.top?[-half-ramp,-half,half,half+ramp]:[-ramp,0,ramp];
-  for(let i=0;i<us.length-1;i++)for(const [v0,v1] of [[-w/2,0],[0,w/2]])quad(b,P(us[i],v0),P(us[i],v1),P(us[i+1],v1),P(us[i+1],v0),COLOURS.TABLE);
+  // in pieces of about 0.8 m: a table lies in a junction, where the asphalt is a fan of facets, and in two halves it sank through them (22 December 2026)
+  const cols=2*Math.ceil(w/1.6);for(let i=0;i<us.length-1;i++){const rows=Math.ceil((us[i+1]-us[i])/.8);for(let m=0;m<rows;m++)for(let n=0;n<cols;n++){const u0=us[i]+(us[i+1]-us[i])*m/rows,u1=us[i]+(us[i+1]-us[i])*(m+1)/rows,v0=w*(n/cols-.5),v1=w*((n+1)/cols-.5);quad(b,P(u0,v0),P(u0,v1),P(u1,v1),P(u1,v0),COLOURS.TABLE);}}
   if(!S.crossings.some(c=>Math.hypot(c.p[0]-t.p[0],c.p[1]-t.p[1])<3))for(const s of [-1,1]){const u=s*(half+ramp/2),x=t.p[0]+dx*u,z=t.p[1]+dz*u;teeth(x,z,[-dx*s,-dz*s],[nx,nz],(w-.6)/2,.7,.85,ramp-.4);}
  }
 
@@ -163,19 +185,26 @@ sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);
  // Raised .12 m with a light kerb wall and a .25 m rim, grass or paving inside; flush ones (f) are white hatching with an outline.
  const subdivide=(a,b,c,fn,max=4)=>{const e=[[a,b],[b,c],[c,a]],l=e.map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),m=Math.max(...l);if(m<=max){fn(a,b,c);return;}
   const i=l.indexOf(m),[p,q]=e[i],o=[c,a,b][i],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];subdivide(p,mid,o,fn,max);subdivide(mid,q,o,fn,max);};
- function raisedIsland(poly,inside,base=roadTop,lift=.12){
+ // The top of a traffic island is one even surface, spanned between the roads round it (22 December 2026): it followed whatever lay under it, so where it reached past the carriageway
+ // it hung over the hollow between two lanes, or had holes. Every metre of its rim takes the level of the road within a metre and a half, or of the ground where there is none.
+ const roadNear=(x,z)=>ground===height||surfaceAt(x,z)!==null;
+ function islandTop(poly){const rim=[];for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]),[ux,uz]=unit(c[0]-a[0],c[1]-a[1]),k=Math.max(1,Math.ceil(l));
+    for(let j=0;j<k;j++){const x=a[0]+(c[0]-a[0])*j/k,z=a[1]+(c[1]-a[1])*j/k;let y=surfaceAt(x,z);for(const o of [.5,-.5,1,-1,1.5,-1.5])if(y===null)y=surfaceAt(x-uz*o,z+ux*o);rim.push([x,z,y??(ground===height?roadTop(x,z):ground(x,z))]);}}
+  return (x,z)=>{let s=0,w=0;for(const [a,b,y] of rim){const q=1/((x-a)**2+(z-b)**2+.05);s+=y*q;w+=q;}return Math.max(s/w,ground(x,z)-.06,(surfaceAt(x,z)??-1e9)-.06);};}
+ function raisedIsland(poly,inside,fine=4,base=(x,z)=>surfaceAt(x,z)??roadTop(x,z)){const lift=.12;
   const pts=poly.map(v=>new T.Vector2(v[0],v[1])),Y=(v,l)=>[v[0],base(v[0],v[1])+l,v[1]],b=bucket(poly[0][0],poly[0][1]);
-  for(const f of T.ShapeUtils.triangulateShape(pts,[]))subdivide(poly[f[0]],poly[f[1]],poly[f[2]],(p,q,r)=>tri(b,Y(p,lift),Y(q,lift),Y(r,lift),inside));
+  for(const f of T.ShapeUtils.triangulateShape(pts,[]))subdivide(poly[f[0]],poly[f[1]],poly[f[2]],(p,q,r)=>tri(b,Y(p,lift),Y(q,lift),Y(r,lift),inside),fine);
   for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<.05)continue;
    let [ux,uz]=unit(c[0]-a[0],c[1]-a[1]),nx=-uz,nz=ux;if(!inRing(poly,(a[0]+c[0])/2+nx*.06,(a[1]+c[1])/2+nz*.06)){nx=-nx;nz=-nz;}
-   const k=Math.max(1,Math.ceil(len/4));
+   const k=Math.max(1,Math.ceil(len/fine));
    for(let j=0;j<k;j++){const p=[a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k],q=[a[0]+(c[0]-a[0])*(j+1)/k,a[1]+(c[1]-a[1])*(j+1)/k],pi=[p[0]+nx*.25,p[1]+nz*.25],qi=[q[0]+nx*.25,q[1]+nz*.25];
-    quad(b,[p[0],height(...p)-.03,p[1]],[q[0],height(...q)-.03,q[1]],Y(q,lift),Y(p,lift),KERB);
+    quad(b,[p[0],Math.min(Y(p,-.03)[1],ground(...p)),p[1]],[q[0],Math.min(Y(q,-.03)[1],ground(...q)),q[1]],Y(q,lift),Y(p,lift),KERB);
     quad(b,Y(p,lift+.005),Y(q,lift+.005),Y(qi,lift+.005),Y(pi,lift+.005),'#dedcd3');}}}
  function paintedIsland(poly){
-  const b=bucket(poly[0][0],poly[0][1]),P=v=>[v[0],roadTop(v[0],v[1])+MARK,v[1]];
+  const b=bucket(poly[0][0],poly[0][1]),P=v=>[v[0],roadTop(v[0],v[1])+MARK,v[1]],size=Math.abs(poly.reduce((s,v,i)=>{const w=poly[(i+1)%poly.length];return s+v[0]*w[1]-w[0]*v[1];},0))/2;
   for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]),[ux,uz]=unit(c[0]-a[0],c[1]-a[1]);
    for(let d=0;d<len;d+=6){const e=Math.min(len,d+6),p=[a[0]+ux*d,a[1]+uz*d],q=[a[0]+ux*e,a[1]+uz*e];quad(b,P([p[0]-uz*.1,p[1]+ux*.1]),P([p[0]+uz*.1,p[1]-ux*.1]),P([q[0]+uz*.1,q[1]-ux*.1]),P([q[0]-uz*.1,q[1]+ux*.1]),WHITE);}}
+  if(size<6)return; // a flush island of a few square metres: only its outline, there is no room for hatching (22 December 2026)
   // Hatching at 45°: chords of the polygon along each hatch line, .35 m stripes every 1.2 m.
   const s2=Math.SQRT1_2,cs=poly.map(v=>v[0]*s2-v[1]*s2),lo=Math.min(...cs),hi=Math.max(...cs);
   for(let c=lo+.8;c<hi-.4;c+=1.2){const xs=[];for(let i=0;i<poly.length;i++){const a=poly[i],e=poly[(i+1)%poly.length],ca=a[0]*s2-a[1]*s2,ce=e[0]*s2-e[1]*s2;if((ca>c)!==(ce>c)){const f=(c-ca)/(ce-ca),x=a[0]+(e[0]-a[0])*f,z=a[1]+(e[1]-a[1])*f;xs.push([x,z,x*s2+z*s2]);}}
@@ -183,7 +212,9 @@ sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);
    for(let i=0;i+1<xs.length;i+=2){const p=xs[i],q=xs[i+1],len=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len<.6)continue;const [ux,uz]=unit(q[0]-p[0],q[1]-p[1]),a=[p[0]+ux*.25,p[1]+uz*.25],e=[q[0]-ux*.25,q[1]-uz*.25];
     const k=Math.max(1,Math.ceil(len/4));for(let j=0;j<k;j++){const f0=j/k,f1=(j+1)/k,m=[a[0]+(e[0]-a[0])*f0,a[1]+(e[1]-a[1])*f0],n=[a[0]+(e[0]-a[0])*f1,a[1]+(e[1]-a[1])*f1];
      quad(b,P([m[0]-uz*.17,m[1]+ux*.17]),P([m[0]+uz*.17,m[1]-ux*.17]),P([n[0]+uz*.17,n[1]-ux*.17]),P([n[0]-uz*.17,n[1]+ux*.17]),WHITE);}}}}
- for(const i of S.islands){if(i.f)paintedIsland(i.p);else raisedIsland(i.p,i.s==='paving_stones'?PAVING:i.s==='cobblestone'?'#a9a59a':GRASS);out.islands.push({p:i.p,flush:!!i.f});}
+ for(const i of S.islands){const n=i.p.length,cx=i.p.reduce((v,q)=>v+q[0],0)/n,cz=i.p.reduce((v,q)=>v+q[1],0)/n;
+  if(Math.max(...i.p.map(q=>Math.hypot(q[0]-cx,q[1]-cz)))<4&&![[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].some(([dx,dz])=>roadNear(cx+dx,cz+dz)))continue; // a small one with none of the drawn roads beside it: a kerb left over in the lawn
+  if(i.f)paintedIsland(i.p);else raisedIsland(i.p,i.s==='paving_stones'?PAVING:i.s==='cobblestone'?'#a9a59a':GRASS,1.5,islandTop(i.p));out.islands.push({p:i.p,flush:!!i.f});}
  // Roundabouts: a kerbed, grass-topped island in the middle of every circle wide enough (add-street-details.py has the rings).
  for(const r of S.roundabouts||[]){const w=widthOf(r.r),ri=r.rad-w/2-KERB_BAND-.25,n=Math.max(48,Math.round(ri*8)); // round: a point every 0.8 m of the rim (12 to 17 points made the islands look polygonal)if(ri<1.6)continue;
   raisedIsland(Array.from({length:n},(_,i)=>[r.p[0]+Math.cos(i/n*Math.PI*2)*ri,r.p[1]+Math.sin(i/n*Math.PI*2)*ri]),GRASS);out.central.push({p:r.p,rad:ri});}

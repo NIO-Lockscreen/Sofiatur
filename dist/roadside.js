@@ -12,13 +12,26 @@ const unit=(x,z)=>{const l=Math.hypot(x,z)||1;return [x/l,z/l];};
 const hash=(x,z,k=0)=>{let h=Math.imul((x*8.3|0)+k*374761393,668265263)^Math.imul((z*8.3|0)+k*2246822519,374761393);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const inRing=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[j],[bx,bz]=ring[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
 const PICKET=['#ece8dc','#e3ddcc','#8c5b45','#a98a62','#b4482f'];       // white, cream, brown, natural timber, Falu red
+// A parked car: a body that narrows upwards, a cabin with sloping windows and four wheels (28 triangles, as the four boxes it was before). It stands with its wheels on the ground, tilted as the
+// ground is; where a bay is too steep or uneven there is none (false). It was a stack of level boxes that sank into the slope (22 December 2026). Shared with schoolyard.js.
+export function parkedCar(quad,ground,x,z,ang,colour,base=.07){const C=Math.cos(ang),S=Math.sin(ang),at=(u,v)=>[x+u*C+v*S,z-u*S+v*C],h=[[-1.35,-.8],[1.35,-.8],[1.35,.8],[-1.35,.8]].map(q=>ground(...at(...q)));
+ const mid=(h[0]+h[1]+h[2]+h[3])/4,along=(h[1]+h[2]-h[0]-h[3])/5.4,across=(h[2]+h[3]-h[0]-h[1])/3.2;if(Math.abs(h[0]+h[2]-h[1]-h[3])/4>.12||Math.abs(along)>.22||Math.abs(across)>.2)return false;
+ const P=(u,v,y)=>{const [px,pz]=at(u,v);return [px,mid+base+u*along+v*across+y,pz];},glass='#27323a';
+ // a tapering block without a floor: [back, front, half width] below and above
+ const block=([a,b,w,y0],[c,d,e,y1],side,lid)=>{const L=[P(a,-w,y0),P(b,-w,y0),P(b,w,y0),P(a,w,y0)],U=[P(c,-e,y1),P(d,-e,y1),P(d,e,y1),P(c,e,y1)];for(let i=0;i<4;i++){const k=(i+1)%4;quad(L[k],L[i],U[i],U[k],side);}quad(U[3],U[2],U[1],U[0],lid);};
+ block([-2.2,2.22,.9,.2],[-2.12,2.08,.84,.82],colour,colour);block([-1.5,1.05,.79,.82],[-1.1,.3,.62,1.34],glass,colour);
+ for(const u of [-1.36,1.36]){quad(P(u-.2,-.915,0),P(u-.36,-.915,.5),P(u+.36,-.915,.5),P(u+.2,-.915,0),'#17191b');quad(P(u+.2,.915,0),P(u+.36,.915,.5),P(u-.36,.915,.5),P(u-.2,.915,0),'#17191b');}
+ return true;}
+// The part of a painted line that lies straight: at an aisle the asphalt bends up to the road, and the line bent with it like a hook. Null when little is left.
+export function straightPart(ground,a,b){const n=12,at=i=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],y=Array.from({length:n+1},(_,i)=>ground(...at(i))),bend=i=>Math.abs(y[i+1]-2*y[i]+y[i-1])>.035;
+ let i=n/2,j=n/2;while(i>0&&!bend(i))i--;while(j<n&&!bend(j))j++;return (j-i)/n*Math.hypot(b[0]-a[0],b[1]-a[1])<2.4?null:[at(i),at(j)];}
 const CARS=['#d9dcdc','#2b2f33','#9ea5a9','#8a2027','#24476f','#46534b','#c7c2b4','#1f2a36'];
 export const WAY_COLOUR={driveway:'#8f928d',aisle:'#7d8380',service:'#8f928d',track:'#a49d8b',footway:'#aeaca2',path:'#9b8d72',steps:'#bab6a9',pedestrian:'#b3afa4'};
 const SURFACE={paving_stones:'#b3afa4',cobblestone:'#a7a398',sett:'#a7a398',gravel:'#a49d8b',fine_gravel:'#a49d8b',compacted:'#a8a08b',unpaved:'#a39a83',dirt:'#9b8d72',ground:'#9b8d72',concrete:'#bdbcb4',grass_paver:'#9ba88b',grass:'#9ba88b'};
 const WAY_LIFT={driveway:.1,aisle:.1,service:.1,track:.09,footway:.09,path:.08,steps:.1,pedestrian:.1};
 const THICK={fence:.12,hedge:.9,wall:.4,retaining:.4,noise:.14,guardrail:.16}; // what a line of this kind needs beside the road
 
-export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false,groundColour=null,road=()=>null}){
+export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false,groundColour=null,road=()=>null}){
  const S=data.roadside,out={barriers:[],ways:[],furniture:[],cars:[],trees:[],chunks:[],counts:{},power:[],kindTris:{},triangles:0};if(!S)return out;
  const segs=segments||streetSegments(data.roads),idx=segmentIndex(segs),count=k=>out.counts[k]=(out.counts[k]||0)+1;
  let nTri=0,lapAt=performance.now(),lapTri=0;out.timing={};const lap=k=>{const now=performance.now();out.timing[k]={ms:Math.round(now-lapAt),tris:nTri-lapTri};lapAt=now;lapTri=nTri;};
@@ -55,7 +68,10 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
   for(let i=0;i<sides;i++){const j=(i+1)%sides;Q(b,a[i],a[j],e[j],e[i],c);}};
  const post=(b,x,y,z,w,h,c)=>{const p=[[x-w,y,z-w],[x+w,y,z-w],[x+w,y,z+w],[x-w,y,z+w]];for(let i=0;i<4;i++){const a=p[i],d=p[(i+1)%4];Q(b,a,d,[d[0],y+h,d[2]],[a[0],y+h,a[2]],c);}};
  const post2=(b,x,y,z,w,h,c)=>{Q(b,[x-w,y,z],[x+w,y,z],[x+w,y+h,z],[x-w,y+h,z],c);Q(b,[x,y,z-w],[x,y,z+w],[x,y+h,z+w],[x,y+h,z-w],c);}; // a thin post: two crossing planes
- const bx=(b,cx,cy,cz,wx,wy,wz,c,angle=0)=>{nTri+=12;box(b,cx,cy,cz,wx,wy,wz,c,angle);};
+ // Boxes without the faces nobody sees: things that stand on the ground have no underside (22 December 2026). lid: the colour of the top, or null for none.
+ const bx=(b,cx,cy,cz,wx,wy,wz,c,angle=0,lid=c)=>{if(cy>ground(cx,cz)+3){nTri+=12;box(b,cx,cy,cz,wx,wy,wz,c,angle);return;}
+  const C=Math.cos(angle),S=Math.sin(angle),P=[];for(const v of [-.5,.5])for(const w of [-.5,.5])for(const u of [-.5,.5])P.push([cx+u*wx*C+w*wz*S,cy+v*wy,cz-u*wx*S+w*wz*C]);
+  Q(b,P[0],P[4],P[5],P[1],c);Q(b,P[2],P[3],P[7],P[6],c);Q(b,P[0],P[2],P[6],P[4],c);Q(b,P[1],P[5],P[7],P[3],c);if(lid)Q(b,P[4],P[6],P[7],P[5],lid);};
 
  // ---- Driveways, car park aisles, footpaths, paths, steps: ribbons on the visible ground ------------------------------------------------------
  const wayGrid=new Map(); // segments [a,b,halfwidth] of the ways that a fence or hedge leaves open (a gate where a driveway or path comes through), by 12 m cell
@@ -207,8 +223,7 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
 
  lap('furniture');
  // ---- Parked cars: at the house end of some driveways, and on car parks that the map did not draw yet --------------------------------------------
- function car(x,z,ang,key){const b=bucket(x,z),y=ground(x,z),c=CARS[Math.floor(key*CARS.length)],l=L(x,z,ang);
-  bx(b,x,y+.52,z,4.45,.62,1.8,c,ang);bx(b,x,y+.25,z,4.0,.3,1.72,'#1c1e20',ang);const [cx,cz]=l(-.15,0);bx(b,cx,y+1.02,cz,2.3,.46,1.6,'#27323a',ang);bx(b,cx,y+1.27,cz,2.15,.06,1.56,c,ang);}
+ const car=(x,z,ang,key)=>parkedCar((...q)=>Q(bucket(x,z),...q),ground,x,z,ang,CARS[Math.floor(key*CARS.length)]);
  const carFits=(x,z,ang)=>{const l=L(x,z,ang);for(const [u,v] of [[-2.3,-1],[-2.3,1],[2.3,-1],[2.3,1],[0,0]]){const [px,pz]=l(u,v);if(onSurface(px,pz)||edge(px,pz,6)<.6||inBuilding(px,pz)||lakeAt(px,pz))return false;}return true;};
  for(const w of S.ways||[]){
   if(w.k!=='driveway'||w.w<2.6||hash(w.p[0][0],w.p[0][1],20)>.4)continue;
@@ -216,28 +231,33 @@ export function addRoadside({T,scene,data,height,ground=height,roadTop,onSurface
   const p=line.p,da=nearRoad(...p[0],60),de=nearRoad(...p.at(-1),60),atEnd=(de?de.d:0)>(da?da.d:0),q=atEnd?p:p.slice().reverse(),n=q.length;
   let s=3.3,i=n-1,x=q[n-1][0],z=q[n-1][1],tx=0,tz=0;
   for(i=n-1;i>0;i--){const l=Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]);if(l>=s){const f=s/l;x=q[i][0]+(q[i-1][0]-q[i][0])*f;z=q[i][1]+(q[i-1][1]-q[i][1])*f;[tx,tz]=unit(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]);break;}s-=l;}
-  if(!tx&&!tz)continue;const ang=Math.atan2(-tz,tx);if(!carFits(x,z,ang))continue;car(x,z,ang,hash(x,z,21));count('car');out.cars.push({p:[x,z],a:ang,at:'driveway'});obstacle([x-2,z],[x+2,z],3.4);
+  if(!tx&&!tz)continue;const ang=Math.atan2(-tz,tx);if(!carFits(x,z,ang)||!car(x,z,ang,hash(x,z,21)))continue;count('car');out.cars.push({p:[x,z],a:ang,at:'driveway'});obstacle([x-2,z],[x+2,z],3.4);
  }
  // car parks: a road-like surface, bay lines, cars on about half the bays
  const subdivide=(a,b,c,fn,max=5)=>{const e=[[a,b],[b,c],[c,a]],l=e.map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),m=Math.max(...l);if(m<=max){fn(a,b,c);return;}const i=l.indexOf(m),[p,q]=e[i],o=[c,a,b][i],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];subdivide(p,mid,o,fn,max);subdivide(mid,q,o,fn,max);};
  for(const lot of S.parking||[]){
-  const p=lot.p;if(p.some(v=>onSurface(...v))||p.some(v=>inBuilding(...v)))continue;
+  // An outline may touch a road or a wall: 25 of the 47 do, for the entrance is there, and they were left out altogether (22 December 2026). The road lies over the asphalt.
+  const p=lot.p;if(p.filter(v=>inBuilding(...v)).length>p.length/3)continue;
   const pts=p.map(v=>new T.Vector2(v[0],v[1])),b0=bucket(p[0][0],p[0][1]);
-  for(const f of T.ShapeUtils.triangulateShape(pts,[])){const P=f.map(i=>p[i]);subdivide(P[0],P[1],P[2],(a,c,d)=>{const Y=v=>[v[0],ground(v[0],v[1])+.07,v[1]];T3(bucket(a[0],a[1]),Y(a),Y(c),Y(d),'#777d7b');});}
+  if(pave)nTri+=pave(p,'#777d7b',.07,[],true);else for(const f of T.ShapeUtils.triangulateShape(pts,[])){const P=f.map(i=>p[i]);subdivide(P[0],P[1],P[2],(a,c,d)=>{const Y=v=>[v[0],ground(v[0],v[1])+.07,v[1]];T3(bucket(a[0],a[1]),Y(a),Y(c),Y(d),'#777d7b');});}
   count('parking');
   let L0=0,ang=0;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>L0){L0=l;ang=Math.atan2(-(c[1]-a[1]),c[0]-a[0]);}}
   const l=L(0,0,ang),inv=(x,z)=>[x*Math.cos(ang)-z*Math.sin(ang),x*Math.sin(ang)+z*Math.cos(ang)];
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const [x,z] of p){const [u,v]=inv(x,z);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
   const Pt=(u,v,lift)=>{const [x,z]=l(u,v);return [x,ground(x,z)+lift,z];};
-  if(L0<14||v1-v0<11)continue;
+  // Trees, grass and flowers keep off it: a box for every 5 m of it, so that a car park at an angle does not empty its surroundings.
+  const x0=Math.min(...p.map(q=>q[0])),x1=Math.max(...p.map(q=>q[0]));
+  for(let x=x0;x<x1;x+=5){let z0=1e9,z1=-1e9;const e=Math.min(x1,x+5);p.forEach((a,i)=>{const c=p[(i+1)%p.length],lo=Math.min(a[0],c[0]),hi=Math.max(a[0],c[0]);if(hi<x||lo>e)return;for(const s of [Math.max(lo,x),Math.min(hi,e)]){const z=hi-lo<.01?a[1]:a[1]+(c[1]-a[1])*(s-a[0])/(c[0]-a[0]);z0=Math.min(z0,z,hi-lo<.01?c[1]:z);z1=Math.max(z1,z,hi-lo<.01?c[1]:z);}});if(z1>z0)block([x-1.5,z0-1.5,e+1.5,z1+1.5]);}
+  if(L0<14||v1-v0<6)continue;
   // bays of 2.6 x 5 m in back-to-back rows, an aisle of 6 m between each pair; a row is drawn where it lies inside the car park and off any road
   for(let v=v0+2.6;v<v1-2;v+=16)for(const rowV of [v,v+5.1])for(let u=u0+1.4;u<u1-1.4;u+=2.6){
    const [x,z]=l(u,rowV),[ax,az]=l(u,rowV-2.3),[bxx,bzz]=l(u,rowV+2.3);
-   if(!inRing(p,x,z)||!inRing(p,ax,az)||!inRing(p,bxx,bzz)||onSurface(x,z)||inBuilding(x,z))continue;
-   const b=bucket(x,z);Q(b,Pt(u-1.3-.05,rowV-2.45,.09),Pt(u-1.3+.05,rowV-2.45,.09),Pt(u-1.3+.05,rowV+2.45,.09),Pt(u-1.3-.05,rowV+2.45,.09),'#e9e9e1');
-   if(hash(x,z,22)<.5&&carFits(x,z,ang-Math.PI/2)){car(x,z,ang-Math.PI/2,hash(x,z,23));count('car');out.cars.push({p:[x,z],a:ang-Math.PI/2,at:'parking'});}
+   if(!inRing(p,x,z)||!inRing(p,ax,az)||!inRing(p,bxx,bzz)||onSurface(x,z)||onSurface(ax,az)||onSurface(bxx,bzz)||inBuilding(x,z)||inBuilding(ax,az)||inBuilding(bxx,bzz))continue;
+   const line=straightPart(ground,l(u-1.3,rowV-2.45),l(u-1.3,rowV+2.45));
+   if(line){const [[xa,za],[xb,zb]]=line,[tx,tz]=unit(xb-xa,zb-za),y=t=>ground(xa+(xb-xa)*t,za+(zb-za)*t),y0=y(0),y1=y(1),even=[.2,.4,.6,.8].every(t=>Math.abs(y(t)-y0-(y1-y0)*t)<.012),o=(px,pz,s)=>[px-tz*s,pz+tx*s]; // on an even slope one piece will do
+    const q=[o(xa,za,.05),o(xb,zb,.05),o(xb,zb,-.05),o(xa,za,-.05)];if(pave&&!even)nTri+=pave(q,'#e9e9e1',.09);else Q(bucket(x,z),...q.map((v,i)=>[v[0],(i===1||i===2?y1:y0)+.09,v[1]]),'#e9e9e1');}
+   if(hash(x,z,22)<.5&&carFits(x,z,ang-Math.PI/2)&&car(x,z,ang-Math.PI/2,hash(x,z,23))){count('car');out.cars.push({p:[x,z],a:ang-Math.PI/2,at:'parking'});}
   }
-  block([Math.min(...p.map(q=>q[0]))-2,Math.min(...p.map(q=>q[1]))-2,Math.max(...p.map(q=>q[0]))+2,Math.max(...p.map(q=>q[1]))+2]);
  }
  lap('cars and car parks');
  // ---- Trees, last: they keep off everything above (index) ---------------------------------------------------------------------------------------

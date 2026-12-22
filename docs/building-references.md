@@ -147,8 +147,8 @@ photo shows was not checked again in this pass; its earlier source stands.
 | Uno-X Munkvoll | survey | road photo | place of columns and pumps, how far the paving reaches |
 | Bygger'n Stavset | survey | road photo | windows on the sides the photo does not show |
 | KIWI Dalgård | survey | the chain's aerial photo of 2017 | changes since then |
-| Palermo, Sunny Beach, Byåsen Fotklinikk, Sabrura, Lille Szechuan | survey | road photo, Palermo's own gallery | sizes of signs |
-| Pizzabakeren, the tram museum, the old tram hall | survey | open photos, 2023 for the museum and the hall | sizes of signs, date of Pizzabakeren's photo |
+| Palermo, Sunny Beach, Byåsen Fotklinikk, Sabrura, Lille Szechuan | survey | road photo, Palermo's own gallery | sizes of signs, the whole south side of Palermo |
+| Pizzabakeren, the tram museum, the old tram hall | survey | open photos, 2023 for the museum and the hall | sizes of signs, where the museum's name hangs along the wall, benches, date of Pizzabakeren's photo |
 | Boreal workshop | survey | the user's photo, road photo | width of the door, size of the sign |
 | Extra Ugla | prospectus (built after the survey) | the developer's prospectus | windows |
 | Bunnpris Ugla | by eye | the user's photos | all measures |

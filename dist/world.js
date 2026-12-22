@@ -79,13 +79,13 @@ export function createWorld(canvas, data) {
   cc[n]=k[3*i];cc[n+1]=k[3*i+1];cc[n+2]=k[3*i+2];cc[n+3]=k[3*j];cc[n+4]=k[3*j+1];cc[n+5]=k[3*j+2];cc[n+6]=k[3*l];cc[n+7]=k[3*l+1];cc[n+8]=k[3*l+2];b.n=n+9;}
  function box(b,cx,cy,cz,wx,wy,wz,colour,angle=0){let pts=[];for(let y of [-.5,.5])for(let z of [-.5,.5])for(let x of [-.5,.5])pts.push([cx+x*wx*Math.cos(angle)+z*wz*Math.sin(angle),cy+y*wy,cz-x*wx*Math.sin(angle)+z*wz*Math.cos(angle)]);for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(b,...f.map(i=>pts[i]),colour);}
  function groundPoly(poly,colour,lift=.07){if(poly.length<3)return;let p=poly.slice();if(p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1])p.pop();const shapes=p.map(v=>new T.Vector2(v[0],v[1]));for(const f of T.ShapeUtils.triangulateShape(shapes,[])){const vertices=f.map(i=>[p[i][0],height(...p[i])+lift,p[i][1]]);tri(bucket(vertices[0][0],vertices[0][2]),...vertices,colour);}}
- // A paved yard or car park lies on the ground, cut along the ground mesh (22 December 2026). groundPoly above only knows the height at its corners: on uneven ground
- // the tram depot's yard hung up to 2.8 m over the rails in it.
- function pavedPoly(poly,colour,lift=.07){let p=poly.slice();if(p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1])p.pop();const s=groundStep,X=x=>terrain.x0+x*s,Z=z=>terrain.z0+z*s,top=roadSurface.groundTop;
-  const cut=(q,a,b)=>{const out=[],side=v=>(b[0]-a[0])*(v[1]-a[1])-(b[1]-a[1])*(v[0]-a[0]);for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length],m=side(u),n=side(v);if(m>=0)out.push(u);if((m>0&&n<0)||(m<0&&n>0)){const t=m/(m-n);out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}}return out;};
-  for(const f of T.ShapeUtils.triangulateShape(p.map(v=>new T.Vector2(v[0],v[1])),[])){let q=f.map(i=>p[i]);if((q[1][0]-q[0][0])*(q[2][1]-q[0][1])-(q[1][1]-q[0][1])*(q[2][0]-q[0][0])<0)q=[q[0],q[2],q[1]];const xs=q.map(v=>(v[0]-terrain.x0)/s),zs=q.map(v=>(v[1]-terrain.z0)/s);
-   for(let j=Math.floor(Math.min(...zs));j<=Math.max(...zs);j++)for(let i=Math.floor(Math.min(...xs));i<=Math.max(...xs);i++)for(const g of [[[i,j],[i+1,j],[i+1,j+1]],[[i,j],[i+1,j+1],[i,j+1]]]){let c=q;const w=g.map(v=>[X(v[0]),Z(v[1])]);for(let k=0;k<3&&c.length>2;k++)c=cut(c,w[k],w[(k+1)%3]);if(c.length<3)continue;
-    const v=c.map(o=>[o[0],top(o[0],o[1])+lift,o[1]]);for(let k=1;k<v.length-1;k++)tri(bucket(v[0][0],v[0][2]),v[0],v[k],v[k+1],colour);}}}
+ // A paved yard, a car park or a painted line lies on the ground as it is drawn, cut along its creases (road-surface.js onGround, 22 December 2026). groundPoly above only knows
+ // the height at its corners: on uneven ground the tram depot's yard hung up to 2.8 m over the rails in it, and grass showed through the car parks at Stavset.
+ // colour: one, or a function of the middle of each triangle of the outline.
+ // under: it passes under the roads (carPark). Returns the number of triangles.
+ function pavedPoly(poly,colour,lift=.07,holes=[],under=false){let p=poly.slice(),n=0;if(p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1])p.pop();const shades=new Map();
+  if(under){roadSurface.carPark(T,p,lift,(a,b,c)=>{n++;tri(bucket(a[0],a[2]),a,b,c,colour);});return n;}
+  roadSurface.onGround(T,p,holes,(a,b,c,part)=>{let k=colour;if(typeof colour==='function'){k=shades.get(part);if(!k)shades.set(part,k=colour((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3));}for(const v of [a,b,c])if(!v.up){v[1]+=lift;v.up=true;}n++;tri(bucket(a[0],a[2]),a,b,c,k);});return n;}
  function ribbon(points,width,colour,lift=.13,ground=height){for(let j=0;j<points.length-1;j++){let a=points[j],b=points[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.01)continue;let dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let d=0;d<len;d+=8){let e=Math.min(len,d+8),ax=a[0]+d*dx,az=a[1]+d*dz,bx=a[0]+e*dx,bz=a[1]+e*dz;quad(bucket(ax,az),[ax-dz*width/2,ground(ax-dz*width/2,az+dx*width/2)+lift,az+dx*width/2],[ax+dz*width/2,ground(ax+dz*width/2,az-dx*width/2)+lift,az-dx*width/2],[bx+dz*width/2,ground(bx+dz*width/2,bz-dx*width/2)+lift,bz-dx*width/2],[bx-dz*width/2,ground(bx-dz*width/2,bz+dx*width/2)+lift,bz+dx*width/2],colour);}}}
  // Terrain uses the same interpolated DTM surface as roads and the car.
  let seed=42;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
@@ -134,7 +134,7 @@ export function createWorld(canvas, data) {
  const houseBounds=[[1775,101,1810.5,124], // the gravel yard at Bøckmans veg 102 (ludvig.js): no trees on it
   [-22,-16,16,16],[1798,226,1861,268],[1790,270,1850,337],[1450,169,1648,285]];
  // Pitches, the running track and car parks at Dalgård: drawn on the ground and kept free of trees.
- houseBounds.push(...addSportsGrounds({T,data,height,bucket,tri,box,ribbon}));
+ houseBounds.push(...addSportsGrounds({T,data,height,bucket,tri,box,ribbon,pave:pavedPoly}));
  const houses=createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour:ground.sample,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
 const wallBase=new Map(); // Wall base and height per footprint, for details added after the loop.
  for(const building of data.buildings){let p=building.p.slice(0,-1);if(p.length<3)continue;let cx=p.reduce((a,b)=>a+b[0],0)/p.length,cz=p.reduce((a,b)=>a+b[1],0)/p.length;
@@ -162,7 +162,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  addLandmarkGround({height,bucket,quad,box,groundPoly:pavedPoly,ribbon});
  addMunkvollDetails({T,scene,data,wallBase,height,bucket,quad,box});
  addDalgardDetails({T,scene,data,wallBase,bucket,quad,box});
- addStavsetDetails({T,scene,data,wallBase,height,bucket,quad,box,ribbon});addBridges({data,roadTop,roadWidth,bucket,quad,box,height,geometry:roadSurface.geometry});
+ addStavsetDetails({T,scene,data,wallBase,height,ground:roadSurface.groundTop,bucket,quad,box,ribbon,pave:pavedPoly});addBridges({data,roadTop,roadWidth,bucket,quad,box,height,geometry:roadSurface.geometry});
  // Bøckmans veg 102 (ludvig.js): the gravel yard in front of the houses, the earth bed and the dark timber terrace of 102C-D, from the photos.
  addLudvig({data,wallBase,ground:roadSurface.groundTop,bucket,quad,box,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
  // Street details (gangfelt, haitenner, islands, sidewalks, lamps...): the paths and roundabout islands keep the trees off them.
@@ -173,8 +173,8 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // Roadside (roadside.js, data.roadside): fences, hedges, walls, noise barriers, guard rails, driveways, paths, benches, playground equipment, parked cars,
  // pylons, and all the trees (trees.js: five instanced species from OSM, NVDB and AR5 forest types). It keeps the trees off everything it draws.
  // The school grounds (schoolyard.js, data.schoolyard): asphalt yard, playgrounds, court, statue, road signs; roadside.js leaves out what it draws instead (skip).
- const schoolyard=createSchoolyard({T,scene,data,ground:roadSurface.groundTop,bucket,tri,quad,box,ribbon,segments:roadSegments,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null});
- const roadside=addRoadside({T,scene,data,height,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z)});
+ const schoolyard=createSchoolyard({T,scene,data,ground:roadSurface.groundTop,roadTop,pave:pavedPoly,bucket,tri,quad,box,ribbon,segments:roadSegments,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null});
+ const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z)});
  const chunks=[],buildingMeshes=[];
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
  // 8-bit too (normalised integers), which halves the memory and the upload: about 105 MB. Positions stay 32-bit floats.

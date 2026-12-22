@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from './dist/vendor/three.js';
 import {createTrafficLights} from './dist/traffic-lights.js';
-import {streetSegments,projectPoint} from './dist/transit-geometry.js';
+import {streetSegments,projectPoint,roadWidth} from './dist/transit-geometry.js';
 const data=JSON.parse(fs.readFileSync('dist/map.json')),roads=streetSegments(data.roads),scene=new T.Scene();
 const lights=createTrafficLights({T,scene,height:()=>100,data}),centre=data.nodes['91783986'];
 const inside=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,az]=poly[j],[bx,bz]=poly[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
@@ -16,7 +16,7 @@ const lamp=colour=>{const found=[];scene.traverse(o=>{if(o.isMesh&&o.material.co
 
 // A stop line lies before the crossing in front of the lights, not between the crossing and the junction, and the light stands beside it.
 for(const g of data.street.traffic_signals){const ahead=p=>(p[0]-g.p[0])*g.d[0]+(p[1]-g.p[1])*g.d[1];for(const c of data.street.crossings)if(Math.hypot(c.p[0]-g.p[0],c.p[1]-g.p[1])<12)assert.ok(ahead(c.p)>4,`Stop line ${g.p} before the crossing`);
- const l=lights.signals.map(s=>[Math.hypot(s.x-g.p[0],s.z-g.p[1]),ahead([s.x,s.z])]).sort((a,b)=>a[0]-b[0])[0];assert.ok(l[0]<6&&l[1]>-2.2,`Light beside the stop line (${l.map(v=>v.toFixed(1))})`);}
+ const l=lights.signals.map(s=>[Math.hypot(s.x-g.p[0],s.z-g.p[1]),ahead([s.x,s.z])]).sort((a,b)=>a[0]-b[0])[0];const half=roadWidth(data.roads.find(r=>String(r.id)===String(g.r)))/2;assert.ok(l[0]<Math.max(6,half+2.2)&&l[1]>-2.2,`Light beside the stop line (${l.map(v=>v.toFixed(1))})`);}
 
 // Red while the car is on its way, red and amber on arrival, then green at the junction; amber and red after it leaves.
 const pos=new T.Vector3(centre[0]-200,0,centre[1]),step=(x,t=.05)=>{pos.x=x;lights.update(t,pos);return lights.state();};

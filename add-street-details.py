@@ -7,7 +7,7 @@
 import json,math,collections
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from map_fixes import in_added,fit_circle
+from map_fixes import in_added,fit_circle,MUNKVOLL_LIGHTS,MUNKVOLL_WEST
 
 M=Path('dist/map.json');D=json.loads(M.read_text());lon0,lat0=D['origin'];sx=111320*math.cos(math.radians(lat0))
 in_region=lambda x,z:-220<x<2220 and -700<z<820 or in_added(x,z)
@@ -336,7 +336,20 @@ for i,w in WAYS.items():
 # --- Street lamps ----------------------------------------------------------------------------------------------------------
 lamps=[[R(N[n][0]),R(N[n][1])] for n,t in NT.items() if t.get('highway')=='street_lamp' and in_region(*N[n])]
 
-D['street']={'crossings':crossings,'give_way':give,'stop':stops,'traffic_signals':signals,'islands':islands,'turning_circles':turning,'roundabouts':roundabouts,'tables':tables,'paths':paths,'lamps':lamps,
+# The way through the lights at Munkvoll is parted there (map_fixes.add_munkvoll_lanes): what lies west of the lights belongs to the western part.
+for g in crossings+give+stops+signals+tables:
+ if g['r']=='1099493496' and g['p'][0]<N[MUNKVOLL_LIGHTS][0]:g['r']=MUNKVOLL_WEST
+# Lane markings from the road photos (22 December 2026): Bøckmans veg at Munkvoll, Fv. 6656 metres 2193-2250. s: metres along the road from its first point, v: metres to the
+# right of its middle. dash: lines of l metres with g metres between, w wide, y: yellow; arrow: the tip at s, t: which way it points.
+MARKINGS=[
+ {'r':MUNKVOLL_WEST,'k':'dash','v':-1.6,'s':[1.5,13.5],'l':3,'g':1.5,'w':.12,'y':1}, # between the directions, beside the splitter island
+ {'r':MUNKVOLL_WEST,'k':'dash','v':-1.6,'s':[16,34],'l':1,'g':3,'w':.12},
+ {'r':MUNKVOLL_WEST,'k':'dash','v':1.6,'s':[8,34],'l':1,'g':3,'w':.12}, # between straight on and right
+ *[{'r':MUNKVOLL_WEST,'k':'arrow','v':v,'s':s,'t':t} for s in (7.5,23.5) for v,t in ((0,'ahead'),(3.2,'right'))],
+ {'r':'1099493496','k':'dash','v':-2.95,'s':[33,105],'l':1,'g':2,'w':.12}, # the lay-by in front of the school
+]
+
+D['street']={'crossings':crossings,'give_way':give,'stop':stops,'traffic_signals':signals,'markings':MARKINGS,'islands':islands,'turning_circles':turning,'roundabouts':roundabouts,'tables':tables,'paths':paths,'lamps':lamps,
  'source':'OpenStreetMap (ODbL), byasen.osm; see docs/street-details.md'}
 M.write_text(json.dumps(D,ensure_ascii=False,separators=(',',':')))
 zebra=sum(c['z'] for c in crossings)

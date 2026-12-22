@@ -2,7 +2,7 @@
 // width, with a grass bank down to the hillside where that falls away (22 December 2026). Before, both edges followed the ground every four metres, and between
 // those points the ground mesh stuck up through the asphalt in jagged teeth on every slope (most of the cycleway along General Bangs veg and Byåsveien).
 const unit=(x,z)=>{const l=Math.hypot(x,z)||1;return [x/l,z/l];};
-export const STEP=2,TILT=.1,FILL=.4,REACH=5; // metres between cross-sections, the most it leans sideways, how much a dip along it is filled beyond the ground, how far it goes on to a kerb
+export const STEP=2,TILT=.1,FILL=.4,REACH=5,BANK_EASE=.35; // metres between cross-sections, the most it leans sideways, how much a dip along it is filled beyond the ground, how far it goes on to a kerb
 // Cross-sections along the line: {x,z,mx,mz,s,l,r}: the point, the mitred sideways direction and half width, and the height of the left (+m) and right edge.
 export function pathBed(p,width,lift,ground){
  const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],c=p[i+1],k=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/STEP));for(let j=1;j<=k;j++)q.push([a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k]);}
@@ -26,17 +26,24 @@ export function pathBed(p,width,lift,ground){
 // over the ground gets a grass bank too, so that it is no loose slab in the air (22 December 2026).
 export function layPath({p,width,colour,lift,ground,bucket,quad,bank=null,road=()=>null,aim=()=>null,edge='#a9aba6'}){
  if(p.length<2)return 0;const c=pathBed(p,width,lift,ground);let banks=0;
- const P=(a,o,y)=>[a.x+a.mx*a.s*o,y,a.z+a.mz*a.s*o],foot=(a,o)=>{const y=o>0?a.l:a.r,e=P(a,o,y),drop=y-ground(e[0],e[2]);if(drop<lift+.12)return null;
-  for(const k of [1.5,.8,.35,.12]){const w=Math.min(2.4,drop*k),x=e[0]+a.mx*o*w,z=e[2]+a.mz*o*w;if(road(x,z)===null&&road(e[0]+a.mx*o*w/2,e[2]+a.mz*o*w/2)===null)return {e,f:[x,Math.min(y-.02,ground(x,z)-.05),z],wall:k<.3&&drop>1.1};}
-  return {e,f:[e[0],y-drop-.05,e[2]],wall:true};};
+ // foot: how far out the bank ends beside a cross-section, as far as the room to the next road allows. Its width changes by no more than BANK_EASE per metre along the path:
+ // a wide foot beside a narrow one made a crumpled bank with dark creases where a path comes up to a road (22 December 2026).
+ const P=(a,o,y)=>[a.x+a.mx*a.s*o,y,a.z+a.mz*a.s*o],wide=(a,o)=>{const y=o>0?a.l:a.r,e=P(a,o,y),drop=y-ground(e[0],e[2]);if(drop<lift+.12)return null;
+  for(const k of [1.5,.8,.35,.12]){const w=Math.min(2.4,drop*k),x=e[0]+a.mx*o*w,z=e[2]+a.mz*o*w;if(road(x,z)===null&&road(e[0]+a.mx*o*w/2,e[2]+a.mz*o*w/2)===null)return {e,y,drop,w,wall:k<.3&&drop>1.1};}
+  return {e,y,drop,w:0,wall:true};};
+ const feet=[1,-1].map(o=>{const f=c.map(a=>wide(a,o)),step=i=>BANK_EASE*Math.hypot(c[i].x-c[i-1].x,c[i].z-c[i-1].z);
+  for(let i=1;i<f.length;i++)if(f[i]&&f[i-1])f[i].w=Math.min(f[i].w,f[i-1].w+step(i));for(let i=f.length-1;i>0;i--)if(f[i]&&f[i-1])f[i-1].w=Math.min(f[i-1].w,f[i].w+step(i));
+  return f.map((q,i)=>{if(!q)return null;const a=c[i],x=q.e[0]+a.mx*o*q.w,z=q.e[2]+a.mz*o*q.w;return {e:q.e,f:[x,Math.min(q.y-.02,ground(x,z)-.05),z],wall:q.wall};});}),foot=(i,o)=>feet[o>0?0:1][i];
  for(let i=0;i<c.length-1;i++){const a=c[i],d=c[i+1],b=bucket(a.x,a.z);quad(b,P(a,1,a.l),P(a,-1,a.r),P(d,-1,d.r),P(d,1,d.l),colour);
-  if(bank)for(const o of [1,-1]){const A=foot(a,o),D=foot(d,o);if(!A&&!D)continue;const rest=(s,t)=>{const y=o>0?s.l:s.r,e=P(s,o,y);return t||{e,f:[e[0],y-lift-.02,e[2]],wall:false};},u=rest(a,A),v=rest(d,D);banks++;
+  if(bank)for(const o of [1,-1]){const A=foot(i,o),D=foot(i+1,o);if(!A&&!D)continue;const rest=(s,t)=>{const y=o>0?s.l:s.r,e=P(s,o,y);return t||{e,f:[e[0],y-lift-.02,e[2]],wall:false};},u=rest(a,A),v=rest(d,D);banks++;
    quad(b,u.e,v.e,v.f,u.f,u.wall&&v.wall?edge:bank((u.f[0]+v.e[0])/2,(u.f[2]+v.e[2])/2));}}
  for(const [a,b] of [[c[0],c[1]],[c[c.length-1],c[c.length-2]]]){const [dx,dz]=unit(a.x-b.x,a.z-b.z),q=bucket(a.x,a.z),L=P(a,1,a.l),R=P(a,-1,a.r);
   const join=(L,R,dx,dz)=>{const hit=e=>{for(let s=.1;s<=REACH;s+=.2){const x=e[0]+dx*s,z=e[2]+dz*s,y=road(x,z);if(y!==null)return Math.abs(y-e[1])<1?[x,y+.015,z]:null;}return null;},l=hit(L),r=hit(R);if(!l||!r)return null;quad(q,L,R,r,l,colour);return [l,r];};
-  if(join(L,R,dx,dz))continue;
+  // the sides of a piece that goes on to a kerb: down to the ground, so that no hollow shows under it
+  const skirt=(e,k)=>{if(bank&&Math.max(e[1]-ground(e[0],e[2]),k[1]-ground(k[0],k[2]))>lift+.12)quad(q,e,k,[k[0],Math.min(k[1],ground(k[0],k[2]))-.05,k[2]],[e[0],Math.min(e[1],ground(e[0],e[2]))-.05,e[2]],bank(e[0],e[2]));};
+  const ahead=join(L,R,dx,dz);if(ahead){skirt(L,ahead[0]);skirt(R,ahead[1]);continue;}
   const t=aim(a.x,a.z);if(t){const [ex,ez]=unit(t[0]-a.x,t[1]-a.z),y=(a.l+a.r)/2,s=width/2,E=[a.x-ez*s,y,a.z+ex*s],F=[a.x+ez*s,y,a.z-ex*s],to=join(E,F,ex,ez);
-   if(to){if(bank)for(const [e,k] of [[E,to[0]],[F,to[1]]])quad(q,e,k,[k[0],Math.min(k[1],ground(k[0],k[2]))-.05,k[2]],[e[0],Math.min(e[1],ground(e[0],e[2]))-.05,e[2]],bank(e[0],e[2]));continue;}}
+   if(to){skirt(E,to[0]);skirt(F,to[1]);continue;}}
   const down=e=>{const drop=e[1]-ground(e[0],e[2]);for(const k of [1.5,.8,.35,.12]){const w=Math.min(2.4,drop*k),x=e[0]+dx*w,z=e[2]+dz*w;if(road(x,z)===null)return [x,Math.min(e[1]-.02,ground(x,z)-.05),z];}return [e[0],e[1]-drop-.05,e[2]];};
   if(bank&&Math.max(L[1]-ground(L[0],L[2]),R[1]-ground(R[0],R[2]))>lift+.12){const l=down(L),r=down(R);quad(q,L,R,r,l,bank((l[0]+r[0])/2,(l[2]+r[2])/2));}}
  return banks;

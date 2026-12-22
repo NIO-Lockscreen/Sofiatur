@@ -1,7 +1,7 @@
-import {roadWidth} from './transit-geometry.js';
+import {roadWidth,kerbLane} from './transit-geometry.js';
 // The car's line through the streets, as a pure geometric model (no three.js). Built on the drawn road's centre lines
 // (`roadLine(path)`: [x,z,y] samples along an edge's node path, see road-geometry.js / road-surface.js):
-//  - LANES. On a two-way road the car drives a quarter of the carriageway width right of the centre line; on one-way roads,
+//  - LANES. On a two-way road the car drives a quarter of the carriageway width right of the centre line (in the kerb-side lane where the lanes are counted); on one-way roads,
 //    roundabout rings and single-lane service roads it stays centred. Where a lane ends at home, the kindergarten gate or a
 //    parking place it eases to the centre so the car stops on the node.
 //  - CONNECTORS. At every node the car leaves the lane of the road it came along some metres before the node and joins the
@@ -104,11 +104,11 @@ export function createDrivingLines(opts){
  const infos=new Map();
  function info(e){
   let v=infos.get(e);if(v)return v;
-  let rev=0,len=0,wsum=0;const types={};
+  let rev=0,len=0,wsum=0,share=laneShare;const types={};
   for(let i=1;i<e.path.length;i++){const a=e.path[i-1],b=e.path[i],l=Math.hypot(data.nodes[b][0]-data.nodes[a][0],data.nodes[b][1]-data.nodes[a][1]);len+=l;if(pairs.has(b+'>'+a))rev+=l;
-   const r=roadOf.get(pk(a)+'|'+pk(b));if(r){wsum+=roadWidth(r)*l;types[r.type]=(types[r.type]||0)+l;}}
+   const r=roadOf.get(pk(a)+'|'+pk(b));if(r){if(r.lanes)share=kerbLane(r,laneShare);wsum+=roadWidth(r)*l;types[r.type]=(types[r.type]||0)+l;}}
   const type=Object.keys(types).sort((a,b)=>types[b]-types[a])[0]||'residential',width=len>0&&wsum>0?wsum/Math.max(1e-9,Object.values(types).reduce((a,b)=>a+b,0)):roadWidth({type}),twoWay=!e.roundabout&&len>0&&rev/len>=.5;
-  v={width,type,twoWay,offset:twoWay&&!(type==='service'&&width<4.6)?width*laneShare:0};infos.set(e,v);return v;
+  v={width,type,twoWay,offset:twoWay&&!(type==='service'&&width<4.6)?width*share:0};infos.set(e,v);return v;
  }
  // The lane of one graph edge (a road between two nodes), as a path from its first node to its last.
  // The lane of one graph edge (a road between two nodes), as a path from its first node to its last: the centre line moved to the side and

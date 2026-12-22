@@ -43,7 +43,9 @@ for(const [x,z,r] of result.bars){const road=roads.get(String(r)),near=distToRoa
 const first=zebra[0],bars=result.bars.filter(b=>b[2]===first.r&&Math.hypot(b[0]-first.p[0],b[1]-first.p[1])<4);
 for(let i=1;i<bars.length;i++)assert.ok(Math.abs(Math.hypot(bars[i][0]-bars[i-1][0],bars[i][1]-bars[i-1][1])-1)<.01,'Stripes 1 m apart (0.5 m stripe, 0.5 m gap)');
 const whites=log.quads.filter(q=>q.colour===WHITE);
-for(const q of whites)for(const [x,y,z] of q.v){assert.ok(Number.isFinite(y),'Finite height');const above=y-roadTop(x,z);assert.ok(above>.03&&above<.25,`White paint floats ${above.toFixed(3)} m over the road`);}
+// On a speed table the paint keeps to the level of its own carriageway: at most 6 cm and 10 cm per metre above the middle, also where the ground (which stands in for the road here) leans more.
+const tableTop=(x,z)=>{let y=roadTop(x,z);for(const t of S.tables){const dx=x-t.p[0],dz=z-t.p[1],u=dx*t.d[0]+dz*t.d[1],v=dz*t.d[0]-dx*t.d[1];if(Math.abs(u)<3.2&&Math.abs(v)<5)y=Math.min(y,roadTop(t.p[0]+t.d[0]*u,t.p[1]+t.d[1]*u)+.06+.1*Math.abs(v));}return y;};
+for(const q of whites)for(const [x,y,z] of q.v){assert.ok(Number.isFinite(y),'Finite height');const above=y-tableTop(x,z);assert.ok(above>.03&&above<.25,`White paint floats ${above.toFixed(3)} m over the road`);}
 const stripe=whites.find(q=>Math.abs(Math.hypot(q.v[1][0]-q.v[0][0],q.v[1][2]-q.v[0][2])-.5)<.02&&Math.abs(Math.hypot(q.v[2][0]-q.v[1][0],q.v[2][2]-q.v[1][2])-3)<.02);assert.ok(stripe,'A stripe is 0.5 m wide and 3 m long');
 // Signs by the crossing (blue gangfelt) and at give-way points (red vikeplikt): two per crossing, one per give-way point.
 assert.equal(result.signs,zebra.length*2+S.give_way.length,'Signs beside every zebra crossing and give-way point');
@@ -57,7 +59,7 @@ for(const x of S.tables)assert.ok(distToRoads(...x.p).gap<0,`Speed ${x.k} on a d
 assert.ok(S.tables.every(x=>Math.abs(Math.hypot(...x.d)-1)<.01),'Table direction is a unit vector');
 // a table is a gentle band: every corner of it within 12 cm of the road, and the white triangles lie on it
 const band=log.quads.filter(q=>q.colour===COLOURS.TABLE);assert.ok(band.length>=S.tables.length*4,'Every table is a raised band');
-for(const q of band)for(const [x,y,z] of q.v){const above=y-roadTop(x,z);assert.ok(above>=.0&&above<.12,`Table band is ${above.toFixed(3)} m over the road`);}
+for(const q of band)for(const [x,y,z] of q.v){const above=y-tableTop(x,z);assert.ok(above>=.0&&above<.12,`Table band is ${above.toFixed(3)} m over the road`);}
 
 // --- Islands and turning circles where OSM puts them --------------------------------------------------------------------------------
 // Centres of the OSM ways (area:highway=traffic_island) and nodes (highway=turning_circle) as prepare-map.py reads them.
@@ -71,7 +73,9 @@ for(const c of S.turning_circles){const road=roads.get(String(c.r)),ends=[road.p
 for(const i of S.islands.filter(i=>!i.f))for(const [a,b] of segments.map(s=>[s[0],s[1]]))for(const v of i.p)assert.ok(projectPoint(v,a,b).distance>1.1,'A raised island keeps 1.2 m from the centre line the car follows');
 // Islands drawn raised .12 m over the road; the disc of a turning circle is level with the road end
 const kerbs=log.quads.filter(q=>q.colour===COLOURS.KERB);assert.ok(kerbs.length>10,'Raised islands have kerb walls');
-for(const q of kerbs)assert.ok(Math.abs(q.v[2][1]-roadTop(q.v[2][0],q.v[2][2])-.12)<.01,'Island top .12 m over the road');
+// One even surface spanned between the roads round the island (22 December 2026), so its rim is not exactly .12 m up everywhere, but never sunk in the road or loose above it.
+const rims=kerbs.map(q=>q.v[2][1]-roadTop(q.v[2][0],q.v[2][2])).sort((a,b)=>a-b);assert.ok(rims[0]>.005&&rims.at(-1)<.26,`Island rim ${rims[0].toFixed(3)} to ${rims.at(-1).toFixed(3)} m over the road`);
+assert.ok(rims[Math.floor(rims.length*.05)]>.08&&rims[Math.floor(rims.length*.95)]<.16,'Island top .12 m over the road, 4 cm more or less, for nine tenths of the rim');
 for(const c of S.turning_circles){const centre=log.tris.find(x=>x.v[0][0]===c.p[0]&&x.v[0][2]===c.p[1]);assert.ok(centre,'Turning circle drawn');assert.ok(Math.abs(centre.v[0][1]-roadTop(...c.p)-.03)<.001,'Turning circle level with the road end');}
 assert.equal(result.turning.length,S.turning_circles.length);assert.equal(result.islands.length,S.islands.length);
 
