@@ -58,6 +58,7 @@ const ROAD_PHOTOS={
  '189462777':['#edebe5','#4a4745',{horizontalSiding:true,s:'k1690'}],'189462756':['#e6e5e0','#4a4745',{horizontalSiding:true,s:'k1690'}],
  '189462757':['#8b9182','#6b6259',{siding:true,door:'#e9e7df',s:'k1730'}],'1036716149':['#7c8674','#4a4745',{siding:true,s:'k1730'}],
  '189457419':['#aab5c2','#4c4a4b',{levels:2,siding:true,trim:'#f3f1e9',s:'k1750'}],'189457488':['#ecebe5','#7b5a4a',{s:'k1750'}],
+ '1424849198':['#f1f0ea','#3a3835',{levels:5,plain:true,trim:'#8a5a3a',flat:true,s:'b5534'}],'1424849197':['#f1f0ea','#3a3835',{levels:5,plain:true,trim:'#8a5a3a',flat:true,s:'b5553'}],
  '189462781':['#dcd7c9','#6d5f56',{horizontalSiding:true,s:'k1831'}],'189462753':['#dcd7c9','#6b5c52',{s:'k1831'}],'189457400':['#4b3b31','#35322f',{siding:true,s:'k1831'}],
  '189457452':['#cfccd2','#45403f',{levels:2,siding:true,s:'k1890'}],'1036715868':['#e6e4dc','#3b3431',{horizontalSiding:true,s:'k1891'}],'189462740':['#dfddd5','#3b3431',{horizontalSiding:true,s:'k1891'}]
 };

@@ -14,7 +14,7 @@ import {createSpider} from './spider.js';
 import {createBubbles} from './bubbles.js';
 import {createDuck} from './duck.js';
 import {createLakes,inRing} from './lakes.js';
-import {addMunkvoll,addTransit,addMunkvollDetails} from './munkvoll.js';
+import {addMunkvoll,addTransit,addMunkvollDetails,addFuelCanopy} from './munkvoll.js';
 import {createTrafficLights} from './traffic-lights.js';
 import {createRainbowTrail} from './rainbow-trail.js';
 import {createBoy} from './boy.js';
@@ -140,7 +140,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  for(const building of data.buildings){let p=building.p.slice(0,-1);if(p.length<3)continue;let cx=p.reduce((a,b)=>a+b[0],0)/p.length,cz=p.reduce((a,b)=>a+b[1],0)/p.length;
  let area=0;for(let i=0;i<p.length;i++)area+=p[i][0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*p[i][1];area=Math.abs(area/2);if(area<4)continue;
  drawing=seeThrough?seeThrough.add(p):0; // what this building draws can fade out (see-through.js)
- const landmark=addMunkvoll({T,scene,data,building,height,bucket,tri,quad,box})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
+ const landmark=addMunkvoll({T,scene,data,building,height,bucket,tri,quad,box})||addFuelCanopy({T,scene,data,building,height,bucket,tri,quad,box})||addLandmark({T,scene,building,height,bucket,tri,quad,box})||addDalgardSchool({T,scene,data,building,height,bucket,tri,quad,box,groundPoly:pavedPoly})||addStavset({T,scene,building,height,bucket,tri,quad,box});if(landmark){houseBounds.push(landmark.bounds);continue;}
  if(String(building.id)==='526443228'){const result=addKiwi({T,scene,building,height,bucket,tri,quad,box,groundPoly:pavedPoly,ribbon});houseBounds.push(result.bounds);continue;}
  // Roofs without walls (building=roof: fuel canopies, bicycle and bus shelters) stand on posts at their corners.
  if(building.t.building==='roof'){const hs=p.map(v=>height(...v)),y=Math.max(...hs),top=y+(parseFloat(building.t.height)||(area>60?4.8:2.4)),b=bucket(cx,cz);

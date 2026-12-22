@@ -118,6 +118,7 @@ Buildings are named by their OpenStreetMap id. Which building is which was worke
 | FV6656 Bøckmans veg, metre 1890 | 189457452: `#cfccd2`, `#45403f`, standing boards |
 | FV6656 Bøckmans veg, metre 1891 | 1036715868: `#e6e4dc`, `#3b3431`, lying boards; 189462740: `#dfddd5`, `#3b3431`, lying boards |
 | FV6650 Byåsveien, metre 4583 to 4815 | 23 row houses between 160674197 and 160674226: `#c2c9cc`, `#4c4541`, standing boards, white barge boards |
+| FV6650 Byåsveien, metre 5534 and 5553 (near Stavset) | 1424849198: `#f1f0ea`, `#3a3835`; 1424849197: `#f1f0ea`, `#3a3835` — new white-panel apartments with brown window frames and a flat roof, 5 storeys (not in the 2022 survey, built since); brown vertical panels between the windows in the photo are only suggested here by the frame colour, their exact spacing is not measured |
 
 Also from these photos:
 

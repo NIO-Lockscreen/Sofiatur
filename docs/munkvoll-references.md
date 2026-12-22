@@ -90,6 +90,13 @@ not an architectural survey or a guarantee of present-day conditions.
   marked the yard, pulled 2.5 m back from the Selsbakkvegen crossing. The pantograph reaches just
   under the modelled contact wire.
 
+- Uno-X Munkvoll fuel station (OSM 211034767, tagged `building=roof`): the canopy's outline and
+  height use the same surveyed footprint as every other `building=roof`. A road photo beside it
+  shows a yellow canopy and fascia with a red-and-white "Uno X" logo sign on its road-facing
+  edge, and fuel pumps underneath; those are confirmed from the photo. How many pumps there are
+  and exactly where they stand is an estimate, since the photo's angle does not show the whole
+  forecourt.
+
 ## Transit and NIO
 
 31 OSM railway ways, including Munkvoll loop/switches/depot approaches; actual

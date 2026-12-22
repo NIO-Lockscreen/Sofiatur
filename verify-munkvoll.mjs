@@ -29,6 +29,12 @@ const streets=streetSegments(data.roads.filter(r=>r.type!=='service'));
 for(const p of tram){for(const [a,b,w] of streets)assert.ok(projectPoint([p[0],p[2]],a,b).distance>w/2+.3,'Tram clear of the street');
  for(const id of ['89233524','89233421','89233428'])assert.ok(!inside(data.buildings.find(b=>b.id===id).p,p[0],p[2]),'Tram clear of depot building '+id);}
 
+// Uno-X Munkvoll: a yellow branded canopy instead of the plain one every other building=roof gets (docs/munkvoll-references.md).
+import {addFuelCanopy} from './dist/munkvoll.js';
+{const b211=data.buildings.find(b=>b.id==='211034767');points=[];assert.ok(addFuelCanopy({T,scene,data,building:b211,height,bucket,tri,quad,box}),'Uno-X canopy model');
+ assert.ok(points.length>40,'Uno-X canopy geometry');assert.equal(named('Uno X').length,1,'Uno-X logo sign');
+ assert.ok(addFuelCanopy({T,scene,data,building:{id:'1',p:[[0,0],[4,0],[4,3],[0,3],[0,0]],t:{building:'roof'}},height,bucket,tri,quad,box})===null,'only the fuel station gets this treatment');}
+
 // Junction landmarks: Palermo with the solarium signs, Sabrura and the Lille Szechuan house replace their generic boxes.
 for(const id of ['89233446','186841226','186841234'])assert.ok(addMunkvoll({T,scene,building:data.buildings.find(b=>b.id===id),height,bucket,tri,quad,box}),'Landmark model '+id);
 assert.equal(named('SUNNY BEACH SOLSTUDIO').length,2,'Solarium sign on the west gable and over the door');

@@ -264,3 +264,24 @@ export function addMunkvollDetails({T,scene,data,wallBase,height=null,bucket,qua
   drawSign(T,scene,[['BOREAL','#d9322e',1.25],['Lakk- og karosseriverksted','#ecebe6',.55],['GråkallBanen','#ecebe6',.5]],door.at(m,door.h-1.25,.28),door.normal,6.4,2.2,undefined,'#2d3234');}
 }
 function insidePolygon(poly,x,z){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,az]=poly[j],[bx,bz]=poly[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;}return inside;}
+
+// Uno-X Munkvoll (22 December 2026): the canopy's shape and size are the surveyed OSM footprint, like any building=roof; the yellow colour, the
+// red-and-white logo on the fascia and the row of pumps underneath are read from a road photo beside it. The pumps' exact number and spacing is an
+// estimate (docs/munkvoll-references.md); everything else here is as photographed.
+export function addFuelCanopy({T,scene,data,building,height,bucket,tri,quad,box}){
+ if(String(building.id)!=='211034767')return null;
+ const p=building.p.slice(0,-1),n=p.length,cx=p.reduce((s,v)=>s+v[0],0)/n,cz=p.reduce((s,v)=>s+v[1],0)/n,b=bucket(cx,cz);
+ const hs=p.map(v=>height(...v)),y=Math.max(...hs),area=Math.abs(p.reduce((s,v,i)=>{const w=p[(i+1)%n];return s+v[0]*w[1]-w[0]*v[1];},0))/2,top=y+(parseFloat(building.t.height)||(area>60?4.8:2.4));
+ for(const f of T.ShapeUtils.triangulateShape(p.map(v=>new T.Vector2(...v)),[])){tri(b,...f.map(i=>[p[i][0],top,p[i][1]]),'#f2c21a');tri(b,...f.map(i=>[p[i][0],top-.35,p[i][1]]),'#d9ad12');}
+ let longest=null;
+ for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];quad(b,[a[0],top-.35,a[1]],[c[0],top-.35,c[1]],[c[0],top,c[1]],[a[0],top,a[1]],'#f2c21a');
+  const x=a[0]+(cx-a[0])*.12,z=a[1]+(cz-a[1])*.12;box(b,x,(height(x,z)+top)/2,z,.22,top-height(x,z),.22,'#e8e6df');
+  const len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(!longest||len>longest.len)longest={a,c,len};}
+ // the fascia sign faces outward from the canopy's centre, on its longest edge
+ {const {a,c}=longest,mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz)||1,nx=dz/l,nz=-dx/l,out=(nx*(mx-cx)+nz*(mz-cz))>=0?1:-1,at=[mx+nx*out*.15,top-.18,mz+nz*out*.15];
+  drawSign(T,scene,[['Uno',null,1],['X','#d9322e',1]],at,[nx*out,nz*out],Math.min(3.2,l*.6),1,'#1d1d1d','#f2c21a');}
+ // a short row of pumps under the canopy, spaced along its length: an estimate of how many and where
+ const span=Math.max(...p.map(v=>v[0]))-Math.min(...p.map(v=>v[0])),depth=Math.max(...p.map(v=>v[1]))-Math.min(...p.map(v=>v[1])),along=span>=depth,count=Math.max(1,Math.min(3,Math.floor((along?span:depth)/3)));
+ for(let i=0;i<count;i++){const t=(i+.5)/count,x=along?Math.min(...p.map(v=>v[0]))+span*t:cx,z=along?cz:Math.min(...p.map(v=>v[1]))+depth*t;box(b,x,height(x,z)+.65,z,.55,1.3,.45,'#eef0ee');box(b,x,height(x,z)+1.32,z,.5,.12,.4,'#2d3234');}
+ return {bounds:[Math.min(...p.map(v=>v[0]))-1,Math.min(...p.map(v=>v[1]))-1,Math.max(...p.map(v=>v[0]))+1,Math.max(...p.map(v=>v[1]))+1]};
+}
