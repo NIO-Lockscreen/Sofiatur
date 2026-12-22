@@ -256,11 +256,13 @@ function updateHud(){const rem=remaining();if(!freeMode&&(state==='decision'||st
 // The game never pauses. The settings menu is a modal box over the running game; changes to the road choices apply when it closes.
 function openMenu(){voiceNote();$('menu').showModal();}
 $('closeMenu').onclick=()=>$('menu').close();
-// No zooming on the iPad (3 October 2026): Safari's pinch is cancelled (its gesture events), and if the page is zoomed in all the same (double tap, an
-// accessibility zoom), the viewport is set again, which brings it back to its full size with the menus on the screen.
-for(const t of ['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+// Keep Safari's viewport fixed without interfering with one-finger scrolling, camera drags or pointer-based driving controls.
+const noPageZoom={capture:true,passive:false};
+for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();},noPageZoom);
+for(const t of ['touchstart','touchmove'])document.addEventListener(t,e=>{if(e.touches?.length>1&&e.cancelable)e.preventDefault();},noPageZoom);
+// Keep the viewport declaration intact even if Safari reports a zoom from a browser gesture.
 {const vv=window.visualViewport,meta=document.querySelector?.('meta[name="viewport"]');let flip=false;
- if(vv&&meta)vv.addEventListener('resize',()=>{if(vv.scale>1.01){flip=!flip;meta.setAttribute('content',`width=device-width, initial-scale=1, maximum-scale=${flip?'1.0':'1'}, viewport-fit=cover`);}});}
+ if(vv&&meta)vv.addEventListener('resize',()=>{if(vv.scale>1.01){flip=!flip;meta.setAttribute('content',`width=device-width, initial-scale=1, maximum-scale=${flip?'1.0':'1'}, user-scalable=no, viewport-fit=cover`);}});}
 
 // A tap outside the menu (on its backdrop) closes it (3 October 2026): the press and the release both outside the dialog's box, so dragging out of a
 // list in it does not.
