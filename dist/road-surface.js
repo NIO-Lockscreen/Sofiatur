@@ -292,7 +292,7 @@ export function createRoadSurface(roads,height,data,tune={}){
    sxx+=dx*dx;szz+=dz*dz;sxz+=dx*dz;sxh+=dx*(h-y0);szh+=dz*(h-y0);n++;}
   const det=sxx*szz-sxz*sxz,fit=n>=12&&det>1e-6,B=fit?(sxh*szz-szh*sxz)/det:0,C=fit?(szh*sxx-sxh*sxz)/det:0;
   turning.push({o:c.o,cx:px,cz:pz,rad,y0,B,C});
-  for(let r=0;r<=rad+KERB+.6;r+=1.2)for(let i=0;i<(r?32:1);i++){const a=i/32*Math.PI*2,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;need(x,z,y0+B*(x-px)+C*(z-pz)-CLEAR);}}
+  const close=fine&&fine.weight(px,pz)>0?2:1;for(let r=0;r<=rad+KERB+.6;r+=1.2/close)for(let i=0;i<(r?32*close:1);i++){const a=i/32/close*Math.PI*2,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;need(x,z,y0+B*(x-px)+C*(z-pz)-CLEAR);}}
  // The fine mesh has points between the places checked above: each of its triangles near a road is held below the road at its corners, the middles of its sides and its own middle.
  if(fine)for(const c of new Set(spots.keys())){const i=c%LX-Math.round((fine.x0-tr.x0)/GRID),j=Math.floor(c/LX)-Math.round((fine.z0-tr.z0)/GRID);if(i<0||j<0||i>=fine.n||j>=fine.n)continue;
   const gi=Math.floor((fine.x0+8*i)/8)-(grid||(buildGrid(),grid)).GX,gj=Math.floor((fine.z0+8*j)/8)-grid.GZ;if(gi<0||gj<0||gi>=grid.GW||gj>=grid.GH||grid.first[gj*grid.GW+gi]<0||R[grid.first[gj*grid.GW+gi]].bridge)continue;

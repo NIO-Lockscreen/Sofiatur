@@ -1,4 +1,5 @@
 import {roadWidth} from './transit-geometry.js';
+import {fineGround} from './fine-ground.js';
 // Road plan and profile shared by the drawn road surface (road-surface.js) and the car (game.js): OSM polylines are
 // rounded into circular bends, every junction gets a paved patch with curb returns, and the level along each road is a
 // smoothed, grade-limited line instead of the coarse terrain grid. Pure geometry: no three.js.
@@ -84,13 +85,13 @@ export function junctionPatch(N,arms){
 // Where an arm leaves its node: unit direction, and how far the road stays straight along it.
 function armDirection(pts,di,dir){let j=di+dir;while(j>0&&j<pts.length-1&&Math.hypot(pts[j][0]-pts[di][0],pts[j][1]-pts[di][1])<.3)j+=dir;const q=pts[Math.max(0,Math.min(pts.length-1,j))],l=Math.hypot(q[0]-pts[di][0],q[1]-pts[di][1])||1;return [(q[0]-pts[di][0])/l,(q[1]-pts[di][1])/l];}
 function straightRun(pts,di,dir,d){let run=0;for(let j=di+dir;j>=0&&j<pts.length;j+=dir){const dx=pts[j][0]-pts[di][0],dz=pts[j][1]-pts[di][1],lat=Math.abs(dx*d[1]-dz*d[0]),along=dx*d[0]+dz*d[1];if(lat>.012)break;run=along;}return run;}
-// Smoothing spline on a grid of stations gs: minimise the integral of (y-S)^2 + Lam*y''^2 with the pinned entries fixed.
+// Smoothing spline on a grid of stations gs: minimise the integral of (y-S)^2 + Lam*y''^2 with the pinned entries fixed. Lam: a number per station.
 // The normal equations are pentadiagonal; pinned entries become identity rows and a banded LDL' factorisation solves them exactly.
 function fitProfile(gs,S,pinned,Lam){
  const n=gs.length,h=new Float64Array(n),m=new Float64Array(n),a0=new Float64Array(n),a1=new Float64Array(n),a2=new Float64Array(n),rhs=new Float64Array(n);
  for(let j=0;j<n-1;j++)h[j]=gs[j+1]-gs[j];
  for(let j=0;j<n;j++){m[j]=((j>0?h[j-1]:0)+(j<n-1?h[j]:0))/2;a0[j]=m[j];rhs[j]=m[j]*S[j];}
- for(let k=1;k<n-1;k++){const s=h[k-1]+h[k],a=2/(h[k-1]*s),c=2/(h[k]*s),b=-(a+c),w=Lam*m[k];
+ for(let k=1;k<n-1;k++){const s=h[k-1]+h[k],a=2/(h[k-1]*s),c=2/(h[k]*s),b=-(a+c),w=Lam[k]*m[k];
   a0[k-1]+=w*a*a;a1[k-1]+=w*a*b;a2[k-1]+=w*a*c;a0[k]+=w*b*b;a1[k]+=w*b*c;a0[k+1]+=w*c*c;}
  const get=(i,j)=>{if(i>j){const t=i;i=j;j=t;}const d=j-i;return d===0?a0[i]:d===1?a1[i]:a2[i];},set=(i,j,v)=>{if(i>j){const t=i;i=j;j=t;}const d=j-i;if(d===0)a0[i]=v;else if(d===1)a1[i]=v;else a2[i]=v;};
  for(let j=0;j<n;j++)if(pinned[j]){for(let i=Math.max(0,j-2);i<=Math.min(n-1,j+2);i++)if(i!==j){if(!pinned[i])rhs[i]-=get(i,j)*S[j];set(i,j,0);}a0[j]=1;rhs[j]=S[j];}
@@ -176,13 +177,17 @@ export function createRoadGeometry(data,height,tune={}){
  for(const p of pieces)if(!p.used)chains.push(walk(p,'a'));
  // 6. Profile. The target along each chain is the terrain under the centre line plus a lift that keeps the road above the uphill kerb-side ground, lightly smoothed.
  // All roads at a patch node share one level there; a smoothing spline with a grade limit does the rest. Side roads then start along the through road's plane.
+ // How stiff the profile is, and how much it is lifted for the ground on the uphill side. Over the 40 m terrain it has to iron out what that makes up; where the ground is surveyed
+ // (fine-ground.js) the road's own shelf is in it, and a steep road that flattens out does so within ten metres, as the real one does: the stiff, lifted line hung up to two and a half
+ // metres over the foot of the slope (23 December 2026).
+ const fine=data.terrain?fineGround(data.terrain):null,STIFF=tune.lambda??9000,SUPPLE=tune.supple??1200,LIFT=.7,SHELF=tune.shelf??.2,BLUR=tune.blur??3;
  for(const c of chains){const n=c.x.length;c.s=new Float64Array(n);for(let i=1;i<n;i++)c.s[i]=c.s[i-1]+Math.hypot(c.x[i]-c.x[i-1],c.z[i]-c.z[i-1]);c.len=c.s[n-1];
   const r0=R[c.ri[0]];c.type=r0.type;c.g=maxGrade(c.type);c.bridge=c.ri.every(ri=>R[ri].bridge);c.pins=c.occ.filter(o=>o.node.kind==='patch');
-  const N=Math.max(2,Math.round(c.len/2)),gs0=new Float64Array(N+1),raw=new Float64Array(N+1),cross=new Float64Array(N+1);let i=0;
-  for(let j=0;j<=N;j++){const sv=gs0[j]=c.len*j/N;while(i<n-2&&c.s[i+1]<sv)i++;const f=Math.max(0,Math.min(1,(sv-c.s[i])/((c.s[i+1]-c.s[i])||1))),x=c.x[i]+(c.x[i+1]-c.x[i])*f,z=c.z[i]+(c.z[i+1]-c.z[i])*f;raw[j]=height(x,z);
+  const N=Math.max(2,Math.round(c.len/2)),gs0=new Float64Array(N+1),raw=new Float64Array(N+1),cross=new Float64Array(N+1),known=new Float64Array(N+1);let i=0;
+  for(let j=0;j<=N;j++){const sv=gs0[j]=c.len*j/N;while(i<n-2&&c.s[i+1]<sv)i++;const f=Math.max(0,Math.min(1,(sv-c.s[i])/((c.s[i+1]-c.s[i])||1))),x=c.x[i]+(c.x[i+1]-c.x[i])*f,z=c.z[i]+(c.z[i+1]-c.z[i])*f;raw[j]=height(x,z);if(fine)known[j]=fine.weight(x,z);
    if(j%3===0||j===N){const dx=c.x[i+1]-c.x[i],dz=c.z[i+1]-c.z[i],l=Math.hypot(dx,dz)||1,a=R[c.ri[i]].hw+KERB,nx=-dz/l*a,nz=dx/l*a;cross[j]=Math.abs(height(x+nx,z+nz)-height(x-nx,z-nz))/2;}}
-  for(let j=0;j<=N;j++){if(!(j%3===0||j===N)){const j0=j-j%3,j1=Math.min(N,j0+3);cross[j]=cross[j0]+(cross[j1]-cross[j0])*(j-j0)/(j1-j0);}raw[j]+=.22+Math.min(.7,.55*cross[j]);}
-  const S0=gauss(gs0,raw,6);c.target=sv=>{const u=Math.max(0,Math.min(N-1e-9,sv/c.len*N)),j=Math.floor(u);return S0[j]+(S0[j+1]-S0[j])*(u-j);};}
+  for(let j=0;j<=N;j++){if(!(j%3===0||j===N)){const j0=j-j%3,j1=Math.min(N,j0+3);cross[j]=cross[j0]+(cross[j1]-cross[j0])*(j-j0)/(j1-j0);}raw[j]+=.22+Math.min(LIFT+(SHELF-LIFT)*known[j],.55*cross[j]);}
+  const S0=gauss(gs0,raw,6);if(known.some(Boolean)){const near=gauss(gs0,raw,BLUR);for(let j=0;j<=N;j++)S0[j]+=(near[j]-S0[j])*known[j];}c.target=sv=>{const u=Math.max(0,Math.min(N-1e-9,sv/c.len*N)),j=Math.floor(u);return S0[j]+(S0[j+1]-S0[j])*(u-j);};}
  // The node level is what the road that carries on through it wants (both roads at a crossing); side roads follow it. Nodes without a through road average their arms.
  for(const c of chains)for(const o of c.pins){const w=o.node.links.length?(o.arms.some(a=>a.arm.mate)?1:0):1;if(w){o.node.sumP=(o.node.sumP||0)+c.target(c.s[o.i]);o.node.numP=(o.node.numP||0)+1;}}
  for(const n of reg.values())if(n.numP)n.P=n.sumP/n.numP;
@@ -209,7 +214,7 @@ export function createRoadGeometry(data,height,tune={}){
   for(let k=0;k+1<bps.length;k++){const len=bps[k+1]-bps[k],cn=Math.max(1,Math.round(len/2));for(let m=0;m<cn;m++)gs.push(bps[k]+len*m/cn);}gs.push(bps.at(-1));
   const G=gs.length,S=Float64Array.from(gs,c.target),pinned=new Uint8Array(G);
   for(const p of pl){let lo=0,hi=G-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(gs[mid]<=p.s)lo=mid;else hi=mid;}const j=p.s-gs[lo]<gs[hi]-p.s?lo:hi;S[j]=p.v;pinned[j]=1;}
-  let y;if(c.plane)y=Float64Array.from(gs,v=>{const q=chainXZ(c,v);return c.plane(q[0],q[1]);});else if(c.bridge)y=Float64Array.from(gs,v=>S[0]+(S[G-1]-S[0])*v/c.len);else{limitGrade(gs,S,c.g,pinned);y=fitProfile(gs,S,pinned,tune.lambda??9000);}
+  let y;if(c.plane)y=Float64Array.from(gs,v=>{const q=chainXZ(c,v);return c.plane(q[0],q[1]);});else if(c.bridge)y=Float64Array.from(gs,v=>S[0]+(S[G-1]-S[0])*v/c.len);else{limitGrade(gs,S,c.g,pinned);y=fitProfile(gs,S,pinned,Float64Array.from(gs,v=>{const q=fine?chainXZ(c,v):null,w=q?fine.weight(q[0],q[1]):0;return w?STIFF*Math.pow(SUPPLE/STIFF,w):STIFF;}));}
   c.gs=Float64Array.from(gs);c.gy=y;c.at=sv=>{let lo=0,hi=G-1;if(sv<=gs[0])return y[0];if(sv>=gs[hi])return y[hi];while(hi-lo>1){const mid=(lo+hi)>>1;if(gs[mid]<=sv)lo=mid;else hi=mid;}return y[lo]+(y[hi]-y[lo])*(sv-gs[lo])/(gs[hi]-gs[lo]);};
   for(let i=0;i<c.x.length;i++)R[c.ri[i]].y[c.di[i]]=c.at(c.s[i]);
   for(const o of c.occ)for(const {arm} of o.arms)R[arm.ri].y[arm.di]=c.at(c.s[o.i]);}
@@ -218,7 +223,10 @@ export function createRoadGeometry(data,height,tune={}){
  for(const n of reg.values()){if(n.kind!=='patch'||!n.links.length)continue;const [a,b]=n.links[0],c=a.chain;if(!c||b.chain!==c)continue;
   const sN=c.s[a.ci],s0=Math.max(0,sN-3),s1=Math.min(c.len,sN+3),g=(c.at(s1)-c.at(s0))/((s1-s0)||1),u=a.sign===1?a.d:[-a.d[0],-a.d[1]];
   for(const arm of n.arms){if(!arm.chain||arm.t<.5||n.links.some(l=>l.includes(arm))||!n.round&&Math.abs(arm.d[0]*u[0]+arm.d[1]*u[1])<.5)continue;const cc=arm.chain,sp=cc.s[arm.ci]+arm.sign*arm.t;if(sp<=.05||sp>=cc.len-.05)continue;
-   if(!extras.has(cc))extras.set(cc,[]);extras.get(cc).push({s:sp,v:n.round?n.round.plane(n.x+arm.d[0]*arm.t,n.z+arm.d[1]*arm.t):n.P+g*(arm.d[0]*u[0]+arm.d[1]*u[1])*arm.t});}}
+   if(!extras.has(cc))extras.set(cc,[]);const X=n.x+arm.d[0]*arm.t,Z=n.z+arm.d[1]*arm.t;let v=n.round?n.round.plane(X,Z):n.P+g*(arm.d[0]*u[0]+arm.d[1]*u[1])*arm.t;
+   // on surveyed ground it may bend off that plane towards the ground it has there, by a tenth of the way out
+   if(fine&&!n.round){const room=(tune.bend??.1)*arm.t*fine.weight(X,Z);v=Math.max(v-room,Math.min(v+room,cc.target(sp)));}
+   extras.get(cc).push({s:sp,v});}}
  const steep=c=>{for(let j=0;j+1<c.gs.length;j++)if(Math.abs(c.gy[j+1]-c.gy[j])>c.g*1.3*(c.gs[j+1]-c.gs[j]))return true;return false;};
  for(const [c,list] of extras){solve(c,list);if(steep(c)){solve(c);}}
  for(const r of R)for(let i=0;i<r.pts.length;i++)if(Number.isNaN(r.y[i]))r.y[i]=height(...r.pts[i])+.3;
