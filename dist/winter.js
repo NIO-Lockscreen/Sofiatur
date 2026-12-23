@@ -12,10 +12,10 @@ import {LOOK as YARD} from './schoolyard.js';
 // ---- Where it lies ---------------------------------------------------------------------------------------------------------------------
 // How much snow is kept away from a colour, 0 to 127. The roads are ploughed: the asphalt and everything painted on it is bare, so that a child sees where to drive. What people walk and park
 // on is trodden, half snow. On everything else, 0, it lies as it fell. Colours are what tells them apart, as every part of the world is drawn with a colour from look.js or its own module.
-export const DEEP=127,BARE=127,PLOUGHED=122,GRAVEL=112,TRODDEN=70;
+export const DEEP=127,BARE=127,PLOUGHED=121,TRODDEN=70;
 const KEPT=new Map(),keep=(k,colours)=>{for(const c of colours)KEPT.set(c,k);};
 keep(BARE,['#f1f1e8','#e9e9e1','#e8e9df','#efeee2',ROAD.dash,YARD.line,'#b4bcc0']); // lane lines, crossings, give-way teeth, parking bays, the court's lines and the tram's rails
-keep(PLOUGHED,[ROAD.asphalt,'#747b7e']);keep(GRAVEL,[ROAD.gravel]); // turning circles and speed tables, as the road they lie in
+keep(PLOUGHED,[ROAD.asphalt,ROAD.gravel,'#747b7e']); // asphalt and gravel alike, as one goes over into the other without a seam; turning circles and speed tables, as the road they lie in
 keep(TRODDEN,[...PATH_COLOURS,PATH.paving,...Object.values(WAY_COLOUR),...YARD.asphalt,YARD.gravel,'#9b9a92','#676e72','#666d70','#757972','#6a7174','#6f7679','#888b82','#7a8081','#b4b2a2','#949b91','#7c8078','#9baba5']); // paths, yards and car parks
 export const bareOf=colour=>KEPT.get(colour)||0;
 
@@ -62,6 +62,6 @@ export function createSnowfall({T,scene}){
   fragmentShader:`varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.25,r);if(a<.01)discard;gl_FragColor=vec4(1.,1.,1.,a);
    #include <colorspace_fragment>
   }`});
- const mesh=new T.Points(g,material);mesh.name='Snøfnugg';mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=4;scene.add(mesh);
- return {mesh,update(time,camera,pixels){uniforms.time.value=time%4000;uniforms.eye.value.copy(camera.position);uniforms.size.value=pixels*camera.projectionMatrix.elements[5]/2;}};
+ const mesh=new T.Points(g,material);mesh.name='Snøfnugg';mesh.frustumCulled=false;mesh.renderOrder=4;
+ return {mesh,show(on){if(on)scene.add(mesh);else scene.remove(mesh);},update(time,camera,pixels){uniforms.time.value=time%4000;uniforms.eye.value.copy(camera.position);uniforms.size.value=pixels*camera.projectionMatrix.elements[5]/2;}};
 }

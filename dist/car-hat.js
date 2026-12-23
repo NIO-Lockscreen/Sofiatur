@@ -12,7 +12,7 @@ export function createHatLuck(rnd=Math.random){const gust=GUST[0]+rnd()*(GUST[1]
   skip(){trail=[];last=null;inBend=false;}, // the car was moved, not driven
   step(m,yaw,speed){if(gone)return null;driven+=m;if(last!==null){const d=yaw-last;turned+=Math.atan2(Math.sin(d),Math.cos(d));}last=yaw;
    if(m>0||!trail.length)trail.push([driven,turned]);while(trail.length>1&&trail[1][0]<=driven-OVER)trail.shift();const turn=turned-trail[0][1];
-   if(!inBend&&Math.abs(turn)>BEND){inBend=true;const next=driven-over>APART;over=driven;if(driven>=READY&&next){straight=0;if(rnd()<CHANCE[Math.min(bends++,CHANCE.length-1)]&&due===null)due=driven+rnd()*9;}}
+   if(!inBend&&Math.abs(turn)>BEND){inBend=true;const next=driven-over>APART;over=driven;if(driven>=READY&&next){straight=0;if(rnd()<CHANCE[Math.min(bends++,CHANCE.length-1)]&&due===null)due=driven+rnd()*5;}}
    else if(inBend){over=driven;if(Math.abs(turn)<OUT)inBend=false;}
    if(driven>=READY&&!inBend&&(straight+=m)>=gust&&due===null)due=driven;
    if(due===null||driven<due||speed<FAST)return null;gone=true;return {side:Math.abs(turn)>OUT?Math.sign(turn):0};}};}

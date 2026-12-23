@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {setSantaSeason,santaSeason} from './dist/santa-hat.js';
 import {createLook,SKY,WINTER,ROAD,lin} from './dist/look.js';
-import {DEEP,BARE,PLOUGHED,GRAVEL,TRODDEN,FLAKES,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './dist/winter.js';
+import {DEEP,BARE,PLOUGHED,TRODDEN,FLAKES,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './dist/winter.js';
 import {layBanks,FOOT,BACK} from './dist/snow-banks.js';
 import {createTreeGeometries} from './dist/trees.js';
 import {createPuffs} from './dist/puffs.js';
@@ -24,9 +24,9 @@ const read=f=>fs.readFileSync('dist/'+f,'utf8'),world=read('world.js');
  console.log('When: 1 to 31 December, local time, and it changes at midnight while the game is open: OK');}
 
 // 2. Where the snow lies. Colours: roads and what is painted on them stay bare, paths and yards are trodden, all else is white.
-{for(const c of [ROAD.asphalt,ROAD.gravel,ROAD.dash,'#f1f1e8','#efeee2'])assert.ok(bareOf(c)>=GRAVEL,'clear road and markings: '+c);
+{for(const c of [ROAD.asphalt,ROAD.gravel,ROAD.dash,'#f1f1e8','#efeee2'])assert.ok(bareOf(c)>=PLOUGHED,'clear road and markings: '+c);
  for(const c of PATH_COLOURS)assert.equal(bareOf(c),TRODDEN);for(const c of ['#688845','#8fb35f','#b0483c','#ffffff'])assert.equal(bareOf(c),0);
- assert.ok(DEEP-PLOUGHED<=6&&DEEP-GRAVEL<=16&&BARE===DEEP&&TRODDEN>50,'at most a dusting on a road');
+ assert.ok(DEEP-PLOUGHED<=6&&BARE===DEEP&&TRODDEN>50,'at most a dusting on a road');
  // Every colour named there is still the colour of something in the game: a module that changes one must change it here too.
  const own=read('winter.js'),named=[...own.slice(own.indexOf('keep(BARE'),own.indexOf('export const bareOf')).matchAll(/#[0-9a-f]{6}/g)].map(m=>m[0]),rest=fs.readdirSync('dist').filter(f=>f.endsWith('.js')&&f!=='winter.js').map(read).join('\n');for(const c of named)assert.ok(rest.includes(c),c+' is still used');
  // Corners: normals as normalised bytes, one per corner, three corners a triangle.
@@ -70,6 +70,6 @@ const read=f=>fs.readFileSync('dist/'+f,'utf8'),world=read('world.js');
  const lum=c=>{const [r,g,b]=lin(c);return .2126*r+.7152*g+.0722*b;};assert.ok(lum(WINTER.snow)>4*lum(ROAD.asphalt),'the road stands out from the snow: '+(lum(WINTER.snow)/lum(ROAD.asphalt)).toFixed(1)+' times as dark');
  const puffs=createPuffs({T,scene,draw:true}),dust=()=>{puffs.clear();for(let i=0;i<6;i++)puffs.dust(0,0,0,0,0);puffs.update(.01);return puffs.mesh.instanceColor?[...puffs.mesh.instanceColor.array.slice(0,18)].map(q=>+q.toFixed(3)).join():'';},d0=dust();puffs.dress(true);dust();puffs.dress(false);assert.equal(dust(),d0,'and the dust under the wheels');
  // The flakes: one draw call round the camera.
- const f=createSnowfall({T,scene});assert.ok(f.mesh.isPoints&&!f.mesh.visible&&f.mesh.geometry.attributes.position.count===FLAKES&&FLAKES<=800);const cam=new T.PerspectiveCamera(50,1.3,.1,900);f.update(3,cam,768);assert.ok(/if\(flakes\)flakes\.mesh\.visible=on/.test(world)&&/supported&&!still\?createSnowfall/.test(world),'only in December, and none for those who want less motion');
+ const f=createSnowfall({T,scene});assert.ok(f.mesh.isPoints&&!f.mesh.parent&&f.mesh.geometry.attributes.position.count===FLAKES&&FLAKES<=800);const cam=new T.PerspectiveCamera(50,1.3,.1,900);f.update(3,cam,768);assert.ok(world.includes('flakes?.show(on);')&&/supported&&!still\?createSnowfall/.test(world),'only in December, and none for those who want less motion');
  console.log('Look: snow light in December, back to the last colour in January, one draw call of flakes: OK');}
 console.log('verify-winter: all checks passed');

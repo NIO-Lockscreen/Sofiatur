@@ -39,7 +39,7 @@ import {createPuffs} from './puffs.js';
 import {createMeadow} from './meadow.js';
 import {createGulls} from './gulls.js';
 import {santaSeason} from './santa-hat.js';
-import {BARE,PLOUGHED,GRAVEL,TRODDEN,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './winter.js';
+import {BARE,PLOUGHED,TRODDEN,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './winter.js';
 import {layBanks} from './snow-banks.js';
 import {createCarHat} from './car-hat.js';
 import {createWelcomeKids} from './welcome-kids.js';
@@ -155,7 +155,7 @@ export function createWorld(canvas, data) {
  const blend=(b,p,q,r,road)=>{const e=(u,v)=>(u[0]-v[0])**2+(u[2]-v[2])**2,l=[e(p,q),e(q,r),e(r,p)],m=Math.max(...l);
   if(m>1.7){const [u,v,w]=m===l[0]?[p,q,r]:m===l[1]?[q,r,p]:[r,p,q],h=[(u[0]+v[0])/2,(u[1]+v[1])/2,(u[2]+v[2])/2];blend(b,u,h,w,road);blend(b,h,v,w,road);return;}
   const c=[...p,...q,...r];paintRoad(0,gravel.has(road),3,c,roadCol,road);triV(b,p,q,r,roadCol,0,1,2);};
- roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;bare=cls?0:gravel.has(road)?GRAVEL:PLOUGHED;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
+ roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;bare=cls?0:PLOUGHED;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
   if(cls===0&&paintRoad.mixed(n,c,road)){if(n===3)blend(b,va,vb,vc,road);else if(flip){blend(b,vb,vc,vd,road);blend(b,vb,vd,va,road);}else{blend(b,va,vb,vc,road);blend(b,va,vc,vd,road);}return;}
   paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol,road);
   if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}});soft=0;bare=0;
@@ -291,7 +291,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
    const m=new T.Mesh(g,staticMaterial);m.name='Brøytekanter';m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();m.userData.at=[c.x,c.z];scene.add(m);banks.push(m);}banks.metres=laid.metres;banks.triangles=laid.triangles;}
  // Dresses the world for the season, when the game starts and when December begins or ends while it is open.
  function season(){const on=santaSeason();if(on===winter)return;winter=on;if(!supported)return; // the software fallback has no shader to lay the snow with: it stays green
-  mood.dress(on);scene.environment?.dispose();scene.environment=mood.environment();roadside.dress?.(on);meadow?.dress(on);puffs.dress(on);if(flakes)flakes.mesh.visible=on;
+  mood.dress(on);scene.environment?.dispose();scene.environment=mood.environment();roadside.dress?.(on);meadow?.dress(on);puffs.dress(on);flakes?.show(on);
   if(on)for(const c of chunks)if(c.kinds!==undefined&&!c.mesh.geometry.attributes.snow)c.mesh.geometry.setAttribute('snow',new T.BufferAttribute(snowCover(c.mesh.geometry.attributes.normal.array,c.bare,c.kinds,!c.building),1,true));
   if(on&&!banks)plough();for(const m of banks||[])m.visible=on;
   for(const m of [staticMaterial,seeThrough.material,...leaves])m.needsUpdate=true;for(const c of roadside.chunks)c.mesh.material=c.own;}
