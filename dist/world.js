@@ -24,6 +24,7 @@ import {buildingStyles,addKiwi} from './building-details.js';
 import {addDalgardSchool,addSportsGrounds,addDalgardDetails} from './dalgard.js';
 import {addStavset,addStavsetDetails,addBridges} from './stavset.js';
 import {addStreetDetails,indexStreetDetails} from './street-details.js';
+import {createFarShadows} from './far-shadows.js';
 import {createLook,createGround,createRoadPainter,ROAD,WATER,RENDER} from './look.js';
 import {addFootbridges} from './footbridges.js';
 import {addLudvig} from './ludvig.js';
@@ -67,14 +68,17 @@ export function createWorld(canvas, data) {
  const seeThrough=supported?createSeeThrough({T,base:staticMaterial}):null;let drawing=0;
  function twin(b){return b.twin||(b.twin={x:b.x,z:b.z,p:new Float32Array(2304),c:new Float32Array(2304),d:new Uint16Array(256),n:0,ids:new Set()});}
  function into(b,a,c,d){if(!drawing||!seeThrough.claim(drawing,a,c,d,height((a[0]+c[0]+d[0])/3,(a[2]+c[2]+d[2])/3)))return b;const t=twin(b);t.ids.add(drawing);return t;}
- function grow(b){const p=new Float32Array(b.p.length*2),q=new Float32Array(b.p.length*2);p.set(b.p);q.set(b.c);b.p=p;b.c=q;if(b.d){const d=new Uint16Array(b.d.length*2);d.set(b.d);b.d=d;}}
+ function grow(b){const p=new Float32Array(b.p.length*2),q=new Float32Array(b.p.length*2);p.set(b.p);q.set(b.c);b.p=p;b.c=q;if(b.d){const d=new Uint16Array(b.d.length*2);d.set(b.d);b.d=d;}if(b.s){const s=new Uint8Array(b.p.length/9);s.set(b.s);b.s=s;}}
+ // soft: while the roads are laid, the triangles are marked (b.s) to take light as one even surface (merge.js flatNormals), not each as its own facet: where roads meet, the asphalt
+ // is a fan of long thin triangles, and with a normal each it looked like a patchwork (23 December 2026).
+ let soft=0;const mark=(b,n)=>{if(!b.s)b.s=new Uint8Array(b.p.length/9);b.s[n]=soft;};
  // Chunks collect straight into growing Float32Arrays: about half the memory of plain arrays and no conversion afterwards.
- function tri(b,a,c,d,colour){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;const p=b.p,cc=b.c,q=col(colour);
+ function tri(b,a,c,d,colour){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;if(soft)mark(b,n/9);const p=b.p,cc=b.c,q=col(colour);
   p[n]=a[0];p[n+1]=a[1];p[n+2]=a[2];p[n+3]=c[0];p[n+4]=c[1];p[n+5]=c[2];p[n+6]=d[0];p[n+7]=d[1];p[n+8]=d[2];
   for(let i=n;i<n+9;i+=3){cc[i]=q.r;cc[i+1]=q.g;cc[i+2]=q.b;}b.n=n+9;}
  function quad(b,a,c,d,e,colour){tri(b,a,c,d,colour);tri(b,a,d,e,colour);}
  // A triangle with a colour per corner: k holds linear r,g,b triples, i/j/l pick the corners' colours (the ground and the road surface are painted this way).
- function triV(b,a,c,d,k,i,j,l){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;const p=b.p,cc=b.c;
+ function triV(b,a,c,d,k,i,j,l){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;if(soft)mark(b,n/9);const p=b.p,cc=b.c;
   p[n]=a[0];p[n+1]=a[1];p[n+2]=a[2];p[n+3]=c[0];p[n+4]=c[1];p[n+5]=c[2];p[n+6]=d[0];p[n+7]=d[1];p[n+8]=d[2];
   cc[n]=k[3*i];cc[n+1]=k[3*i+1];cc[n+2]=k[3*i+2];cc[n+3]=k[3*j];cc[n+4]=k[3*j+1];cc[n+5]=k[3*j+2];cc[n+6]=k[3*l];cc[n+7]=k[3*l+1];cc[n+8]=k[3*l+2];b.n=n+9;}
  function box(b,cx,cy,cz,wx,wy,wz,colour,angle=0){let pts=[];for(let y of [-.5,.5])for(let z of [-.5,.5])for(let x of [-.5,.5])pts.push([cx+x*wx*Math.cos(angle)+z*wz*Math.sin(angle),cy+y*wy,cz-x*wx*Math.sin(angle)+z*wz*Math.cos(angle)]);for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(b,...f.map(i=>pts[i]),colour);}
@@ -96,7 +100,14 @@ export function createWorld(canvas, data) {
  // ground, noise, darker at the foot of buildings, a lake bed coloured by depth. The diagonal of each cell is the one the road surface lowers the ground for.
  const waterY=l=>verticalDatum+(l.level-verticalDatum)*verticalExaggeration+.12;
  const ground=createGround({data,gh,nx:gxn+1,nz:gzn+1,step:groundStep,x0:terrain.x0,z0:terrain.z0,lakes,shoreDistance,waterY}),gv=ground.colours;
+ // The lie of the land at the grid's corners, before the roads were cut into it: the ground takes most of its light from this, so a hillside is one soft slope and not a heap of facets.
+ const slopes=new Float32Array(2*gh.length);{const h=new Float32Array(gh.length);for(let j=0;j<=gzn;j++)for(let i=0;i<=gxn;i++)h[j*(gxn+1)+i]=terrainHeight(terrain.x0+i*groundStep,terrain.z0+j*groundStep);
+  for(let j=0;j<=gzn;j++)for(let i=0;i<=gxn;i++){const a=Math.max(0,i-1),b=Math.min(gxn,i+1),c=Math.max(0,j-1),d=Math.min(gzn,j+1),k=j*(gxn+1);slopes[2*(k+i)]=(h[k+b]-h[k+a])/((b-a)*groundStep);slopes[2*(k+i)+1]=(h[d*(gxn+1)+i]-h[c*(gxn+1)+i])/((d-c)*groundStep);}}
+ function lean(x,z,out){const u=Math.min(gxn-.001,Math.max(0,(x-terrain.x0)/groundStep)),v=Math.min(gzn-.001,Math.max(0,(z-terrain.z0)/groundStep)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=2*(j*(gxn+1)+i),q=k+2*(gxn+1);
+  for(let n=0;n<2;n++)out[n]=(slopes[k+n]*(1-a)+slopes[k+2+n]*a)*(1-b)+(slopes[q+n]*(1-a)+slopes[q+2+n]*a)*b;}
+ soft=2;
  for(let j=0;j<gzn;j++)for(let i=0;i<gxn;i++){const x=terrain.x0+i*groundStep,z=terrain.z0+j*groundStep,s=groundStep,k=j*(gxn+1)+i,b=bucket(x,z),A=[x,gh[k],z],B=[x+s,gh[k+1],z],C=[x+s,gh[k+gxn+2],z+s],D=[x,gh[k+gxn+1],z+s];triV(b,A,B,C,gv,k,k+1,k+gxn+2);triV(b,A,C,D,gv,k,k+gxn+2,k+gxn+1);}
+ soft=0;
 
  for(const a of data.areas)if(a.type==='water'&&a.level==null)groundPoly(a.p,WATER.pond,.09);
  // Lake surfaces are flat, a little above the ground where it meets them at the shore, with holes for the islands. They are one see-through mesh
@@ -120,9 +131,15 @@ export function createWorld(canvas, data) {
  let tricks=0;function duckTrick(){if(!duck?.shown||duck.model.flying)return;duck.model.quack();if(tricks++%2)duck.model.leap(()=>{const p=duck.model.group.position;puffs.splash(p.x,p.y,p.z,4);});}
  const gravel=new Set(data.roads.filter(road=>['gravel','compacted','unpaved'].includes(road.surface)||(road.name==='Herlofsons veg'&&road.p.some(p=>Math.hypot(p[0],p[1])<58))));
  // Asphalt, kerb band, island grass, verge and steep faces get their colour per corner (look.js); the verges take the colour of the ground beside them.
- const va=[0,0,0],vb=[0,0,0],vc=[0,0,0],vd=[0,0,0],roadCol=new Float32Array(12),paintRoad=createRoadPainter(ground);
- roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol);va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];
-  if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else{vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}}});
+ const va=[0,0,0],vb=[0,0,0],vc=[0,0,0],vd=[0,0,0],roadCol=new Float32Array(12),paintRoad=createRoadPainter(ground,{roads:data.roads,gravel,width:roadWidth});
+ // Where a gravel road meets asphalt the one goes over into the other in a ragged edge of a few metres: the pieces there are cut small, for the colours of their corners alone.
+ const blend=(b,p,q,r,road)=>{const e=(u,v)=>(u[0]-v[0])**2+(u[2]-v[2])**2,l=[e(p,q),e(q,r),e(r,p)],m=Math.max(...l);
+  if(m>1.7){const [u,v,w]=m===l[0]?[p,q,r]:m===l[1]?[q,r,p]:[r,p,q],h=[(u[0]+v[0])/2,(u[1]+v[1])/2,(u[2]+v[2])/2];blend(b,u,h,w,road);blend(b,h,v,w,road);return;}
+  const c=[...p,...q,...r];paintRoad(0,gravel.has(road),3,c,roadCol,road);triV(b,p,q,r,roadCol,0,1,2);};
+ roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
+  if(cls===0&&paintRoad.mixed(n,c,road)){if(n===3)blend(b,va,vb,vc,road);else if(flip){blend(b,vb,vc,vd,road);blend(b,vb,vd,va,road);}else{blend(b,va,vb,vc,road);blend(b,va,vc,vd,road);}return;}
+  paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol,road);
+  if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}});soft=0;
  // Lane lines sit on the drawn road in pieces of 1.5 m, so they neither float above nor sink into it.
  for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);for(const d of roadSurface.edgeLines||[])quad(bucket(d[0][0],d[0][2]),...d,'#f1f1e8');
  // The car rides 8 cm above the drawn road (wheel bottoms on the asphalt), on terrain elsewhere.
@@ -179,26 +196,29 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
  // 8-bit too (normalised integers), which halves the memory and the upload: about 105 MB. Positions stay 32-bit floats.
  // The normals are worked out in one tight loop (merge.js flatNormals, 22 December 2026) instead of three.js' general one: a second less of loading on an iPad, the same numbers.
- function packed(g){const c=g.attributes.color.array,N=flatNormals(g.attributes.position.array),C=new Uint8Array(c.length);
+ function packed(g,even=null){const c=g.attributes.color.array,N=flatNormals(g.attributes.position.array,even,lean,mood.lights.direction),C=new Uint8Array(c.length);
   for(let i=0;i<c.length;i++)C[i]=Math.round(Math.min(1,Math.max(0,c[i]))*255);
   g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));return g;}
- for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z});
+ for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g,b.s);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z});
   const t=b.twin;if(!t)continue;const tg=new T.BufferGeometry(),ids=new Uint16Array(t.n/3);for(let i=0;i<ids.length;i++)ids[i]=t.d[Math.floor(i/3)];
   tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;packed(tg);tg.computeBoundingSphere();
   const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
  seeThrough?.index();
 
  chunks.push(...roadside.chunks);
+ // Beyond the sun's own shadow box the houses, the woods and the hills take their shadows from a second, coarse map of what stands still (far-shadows.js, 23 December 2026).
+ const far=supported?createFarShadows({T,renderer,direction:mood.lights.direction}):null;
+ if(far){for(const c of chunks)far.add(c.mesh);for(const m of new Set([staticMaterial,seeThrough.material,...roadside.chunks.map(c=>c.mesh.material)])){const own=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(shader,r)=>{own.call(m,shader,r);far.teach(shader);};m.customProgramCacheKey=()=>key+'+far';}}
  function label(text,x,z,colour='#164e48',scale=10){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=colour;ctx.beginPath();ctx.roundRect(4,6,504,108,24);ctx.fill();ctx.strokeStyle='#fff5d9';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#fff9e8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 32px sans-serif';ctx.fillText(text,256,61,465);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const mat=new T.SpriteMaterial({map:tex,depthTest:true});const s=new T.Sprite(mat);s.position.set(x,height(x,z)+7,z);s.scale.set(scale,scale/4,1);s.matrixAutoUpdate=false;s.updateMatrix();scene.add(s);return s;}
  const labels=[];labels.push(label('⌂  Hjemme',0,0,'#654d3e',10));for(const l of lakes)if(l.label)labels.push(label('≈  '+l.name,...l.label,'#2f6f96',12));for(const p of data.pois)if(['supermarket','school','kindergarten','fuel','bakery','sports_centre'].includes(p.type))labels.push(label(p.name,p.x,p.z,p.type==='kindergarten'?'#c98938':p.type==='sports_centre'?'#2f5f8a':'#3b6955',p.name.length>19?17:13));
  const goalPos=data.nodes[data.goal];const goalRing=new T.Mesh(new T.TorusGeometry(4,.18,6,48),new T.MeshBasicMaterial({color:'#ffe17a'}));goalRing.rotation.x=Math.PI/2;goalRing.position.set(goalPos[0],height(...goalPos)+.7,goalPos[1]);scene.add(goalRing);labels.push(label('⚑  Her er barnehagen!',...goalPos,'#c58b29',14));
  const trafficLights=createTrafficLights({T,scene,height,data});
- const {car,wheels,hinges,paint,skins,taxi,glow,hover:carHover,brakeLight,seat:carSeat}=createET5(T);scene.add(car);
+ const {car,wheels,hinges,paint,skins,taxi,glow,hover:carHover,brakeLight,stop:stopGlare,seat:carSeat}=createET5(T);scene.add(car);
  // The running cat (the reward for the second trip) rides in the car's group and takes its place: model 'car' or 'cat'.
  // The cat wears the car's skin logos on its flanks (the KIWI logo with the KIWI skin).
  // The dog, the duck and the rocket (rides.js, the rewards for the fifth, sixth and seventh trip) ride in it the same way: model 'dog', 'duck' or 'rocket'.
  // The taxi (5 October 2026) is the car's bodywork with the taxi group on top; the KIWI logos, the taxi group and the hover glow follow rules of their own (showModel).
- const bodywork=[...car.children],skinParts=new Set([...Object.values(skins).flat(),taxi,glow]),logos=Object.fromEntries(Object.entries(skins).map(([k,list])=>[k,list[0].material]));
+ const bodywork=[...car.children],skinParts=new Set([...Object.values(skins).flat(),taxi,glow,stopGlare]),logos=Object.fromEntries(Object.entries(skins).map(([k,list])=>[k,list[0].material]));
  // A ride is built the first time it is wanted (22 December 2026; all ten used to be built while the game loaded, and carried along hidden): prepareRide does it ahead of time,
  // while nothing moves. Its still parts are joined (merge.js), the animals get a saddle, and Sofia sits on whatever is driven (riding.js); the spider has always had her (11 November 2026).
  const MAKE={cat:createCat,dog:createDog,duck:createRideDuck,rocket:createRocket,unicorn:createUnicorn,firetruck:createFireTruck,balloon:createBalloon,trex:createTRex,pig:createPig,spider:createSpider},rides={},rider=createRider(T);
@@ -282,7 +302,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const flying=model==='rocket'||model==='balloon'||hv>.4,body=motion.update(dt,velocity,yaw,hopT>0,flying?0:Math.acos(Math.min(1,Math.max(-1,tangent.x*carFacing.x+tangent.z*carFacing.z))));
  chassis.rotation.set(body.pitch,0,body.roll);chassis.position.set(.35*body.roll,body.heave,-.35*body.pitch);const lean=model==='firetruck'?.5:model==='balloon'?0:-.7;mount.rotation.set(body.pitch*.4,0,body.roll*lean);mount.position.y=body.heave*.5;
  rider.update(dt,pace,time,-body.steer*1.6,finished||hopT>0?1:0);if(model==='firetruck')for(const h of rides.firetruck.hinges)if(h.position.z<-1)h.rotation.y=body.steer*(1-hv);
- for(const h of hinges)if(h.position.z<0)h.rotation.y=body.steer*(1-hv);brakeLight(body.brake);
+ for(const h of hinges)if(h.position.z<0)h.rotation.y=body.steer*(1-hv);const stopping=mode==='intro'||mode==='introCar'?0:body.brake;rides.firetruck?.brakeLight(model==='firetruck'?stopping:0,1-hv);brakeLight(model==='car'||model==='taxi'?stopping:0,1-hv); // not on the start screen, where the car is parked
  if(!flying)for(let n=body.dust;n>0;n--){const s=(puffCount++%2)*2-1,c=Math.cos(yaw),q=Math.sin(yaw),lx=s*.9,lz=body.landed?(puffCount%4<2?-1.4:1.4):1.55;puffs.dust(pos.x+lx*c+lz*q,pos.y,pos.z-lx*q+lz*c,carFacing.x*velocity*.12+(body.landed?s*c*1.6:0),carFacing.z*velocity*.12-(body.landed?s*q*1.6:0));}
  if(rides[model]?.spraying){sprayDue+=dt*46;car.updateMatrixWorld(true);rides[model].jet.getWorldPosition(holdAt);for(;sprayDue>=1;sprayDue--)puffs.water(holdAt.x,holdAt.y,holdAt.z,carFacing.x*(9+pace),4.6,carFacing.z*(9+pace));} // the fire engine's cannon on the horn
  puffs.update(dt);stars.update(dt,pos,time,!finished&&mode!=='intro'&&mode!=='introCar');meadow?.update(pos,still?0:time);if(!still)roadside.wind?.(time);kids.update(dt,pos,time,finished);
@@ -315,6 +335,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m.
  const st=mood.lights.sun.target.position,reach=RENDER.shadowHalf+30;
  for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.trees?160:80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
+ far?.update(pos.x,pos.y,pos.z,orbitDirection.x,orbitDirection.z);
  for(const l of labels)l.visible=l.position.distanceTo(pos)<165&&l.position.distanceTo(pos)>27;
  goalRing.visible=Math.hypot(pos.x-goalPos[0],pos.z-goalPos[1])<150;goalRing.scale.setScalar(1+.08*Math.sin(time*2));
  confettiUpdate(finished,time,pos);

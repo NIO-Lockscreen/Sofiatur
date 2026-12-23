@@ -2,7 +2,7 @@
 // (until then in rides.js). Like the others (rides.js) each takes the car's place and its paint colour, is about the car's size, has forward
 // −z and the ground at y = 0, and update(dt, speed, time, colour) moves it at the car's speed. seat: where Sofia sits. With the KIWI skin
 // they wear the KIWI logo on both sides (logos: skin name -> material). honk() makes each one do its own thing.
-import {hoverGlow} from './car-model.js';
+import {hoverGlow,stopLights} from './car-model.js';
 import {flankLogos} from './rides.js';
 import {roundBox,drawn,glow} from './ride-kit.js';
 
@@ -93,7 +93,7 @@ export function createFireTruck(T,{logos={}}={}){
  // The back: a hose on its reel, a step and the lamps.
  rb(1.5,1.1,.05,black,0,1.6,2.57,.02);const reel=add(new T.CylinderGeometry(.34,.34,.5,24),hoseM,0,1.55,2.62);reel.rotation.z=Math.PI/2;for(const x of [-.27,.27]){const d=add(new T.CylinderGeometry(.43,.43,.05,24),red,x,1.55,2.62);d.rotation.z=Math.PI/2;}
  for(let i=0;i<5;i++){const t=add(new T.TorusGeometry(.345,.045,8,24),hoseM,-.2+i*.1,1.55,2.62);t.rotation.y=Math.PI/2;}
- rb(2.1,.1,.3,steel,0,.6,2.72,.04);for(const s of [-1,1]){rb(.16,.3,.05,tail,s*.98,1.02,2.58,.02);rb(.16,.12,.05,yellow,s*.98,1.26,2.58,.02);}
+ rb(2.1,.1,.3,steel,0,.6,2.72,.04);for(const s of [-1,1]){rb(.2,.36,.06,tail,s*.98,1.02,2.58,.02);rb(.16,.12,.05,yellow,s*.98,1.26,2.58,.02);}
  // The ladder lies forward on its turntable over the roof; on the horn it goes up, and out.
  add(new T.CylinderGeometry(.5,.56,.16,26),grey,0,2.53,1.75);const mast=new T.Group();mast.position.set(0,2.72,1.85);
  // In front it rests in a cradle on the cab's roof.
@@ -113,6 +113,7 @@ export function createFireTruck(T,{logos={}}={}){
  // down) at the sides of the fire engine, just under its body, so about the outer half of each tyre sticks out; each has a cyan glow. h = 0 puts them back exactly.
  const under=hoverGlow(T,hinges.length,2.1);body.add(under.group);
  function hover(h,time=0){under.show(h,time);hinges.forEach((hinge,i)=>{const side=hinge.userData.side;hinge.rotation.z=-side*h*Math.PI/2;hinge.position.x=side*(1.06+.02*h);hinge.position.y=.5-.28*h;under.discs[i].position.set(hinge.position.x,hinge.position.y-.14,hinge.position.z);});}
+ const stop=stopLights(T,tail,{lamps:[[-.98,1.05,2.64,.78],[.98,1.05,2.64,.78]],road:[2.7,1.14]});body.add(stop.group);
  const skins=flankLogos(T,body,logos,{cy:1.45,cz:.75,rx:1.2,ry:20,rz:20,w:1.6,h:.52,y:1.7,z:.86});
  let flash=0,hop=0,up=0,out=0,rainbowLights=false;const hsl={h:0,s:0,l:0};
  // The paint is the car's colour (red by default, the standard fire engine); on a pale paint the stripe turns red. The beacons follow the colour chosen.
@@ -126,7 +127,7 @@ export function createFireTruck(T,{logos={}}={}){
   body.position.y=Math.sin(time*9)*.01*Math.min(1,speed/5);
  }
  update(0,0,0);
- return {group,update,skins,beacons,beaconColours:()=>blue.map(m=>'#'+m.emissive.getHexString()),paint:red,stripe:white,honk(){hop=1;},hover,hinges,wheels,seat,sit:1.25,jet,get spraying(){return hop>.2;}};
+ return {group,update,skins,beacons,beaconColours:()=>blue.map(m=>'#'+m.emissive.getHexString()),paint:red,stripe:white,honk(){hop=1;},hover,brakeLight:stop.show,hinges,wheels,seat,sit:1.25,jet,get spraying(){return hop>.2;}};
 }
 
 // ---- The hot-air balloon: a big round envelope in the car's colour and yellow with a zigzag band and a heart, ropes, a wicker basket with a leather

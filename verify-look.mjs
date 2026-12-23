@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {SKY,FOG,SUN,HEMI,FILL,RENDER,toneCurve,ROAD,PATH,WATER,GROUND,lin,vnoise,skyColour,hillElevation,configureRenderer,createLights,createSky,createWater,createGround,createRoadPainter,createLook} from './dist/look.js';
 import {createLakes} from './dist/lakes.js';
+import {createFarShadows,FAR} from './dist/far-shadows.js';
+import {flatNormals} from './dist/merge.js';
+import {roadWidth} from './dist/transit-geometry.js';
 
 // The look of the world (dist/look.js, 30 September 2026): renderer and output settings, sun and sky light, shadows, fog, the sky with
 // clouds and the distant hills, the colour of the ground, the road, the kerbs and the water. Nothing here needs WebGL: the settings are
@@ -109,6 +112,25 @@ const started=performance.now(),ground=createGround({data,gh,nx,nz,step,x0:terra
  paint(0,true,4,corners,out);const gv=[out[0],out[1],out[2]];paint(0,false,4,corners,out);assert.ok(gv[0]/gv[2]>out[0]/out[2]+.1,'gravel roads are warmer than asphalt');
  const dash=lin(ROAD.dash);assert.ok(dash[0]>dash[2]*1.5,'Norwegian centre lines are yellow');
  console.log('Roads: asphalt',ROAD.asphalt,'(darker, bluer), kerb',ROAD.kerb,', contrast',(lum(k)/lum(a)).toFixed(1),': OK');}
+
+// 5b. Where roads meet (23 December 2026): gravel goes over into asphalt within a few metres, not at a seam; pieces of road and ground take even light.
+{const gravel=data.roads.filter(r=>['gravel','compacted','unpaved'].includes(r.surface)),paint=createRoadPainter(ground,{roads:data.roads,gravel:new Set(gravel),width:roadWidth}),out=new Float32Array(9);assert.ok(paint.mouths.length>=20,'gravel meets asphalt at '+paint.mouths.length+' places');
+ const warm=(x,z,road)=>{paint(0,gravel.includes(road),3,[x,0,z,x,0,z,x,0,z],out,road);return out[0]/out[2];},A=lin(ROAD.asphalt),G=lin(ROAD.gravel),share=v=>(v-A[0]/A[2])/(G[0]/G[2]-A[0]/A[2]);let seen=0,steps=0;
+ for(const m of paint.mouths){const road=gravel.find(r=>[r.p[0],r.p.at(-1)].some(p=>p[0]===m.x&&p[1]===m.z));if(!road)continue;const p=road.p[0][0]===m.x&&road.p[0][1]===m.z?road.p:road.p.slice().reverse(),l=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]);if(l<14)continue;seen++;
+  const v=[];for(let d=0;d<=13;d+=.5)v.push(share(warm(p[0][0]+(p[1][0]-p[0][0])*d/l,p[0][1]+(p[1][1]-p[0][1])*d/l,road)));assert.ok(v[0]<.25,'asphalt at the middle of the asphalt road ('+v[0].toFixed(2)+')');if(v.at(-1)>.7)steps++;assert.ok(v.every((q,i)=>!i||Math.abs(q-v[i-1])<.75),'no seam');}
+ assert.ok(seen>=8&&steps>=seen*.7,`and gravel 13 m up the gravel road (${steps} of ${seen})`);
+ const up=(y,kind)=>flatNormals(Float32Array.from([0,0,0,0,0,4,4,y,0]),Uint8Array.of(kind),(x,z,o)=>{o[0]=o[1]=0;});const tip=n=>Math.hypot(n[0],n[2])/127;assert.ok(tip(up(1,0))>.2&&tip(up(1,1))<.06&&tip(up(1,2))<.1&&up(1,2)[1]>0,'even light on roads and ground');
+ console.log(`Junctions: gravel into asphalt at ${paint.mouths.length} mouths, even light on road and ground: OK`);}
+
+// 5c. The far shadows (far-shadows.js): the shader of a world material looks in the far map where the near one ends; the map is drawn in parts and moves in whole texels.
+{const calls=[],renderer={autoClear:true,getRenderTarget:()=>null,setRenderTarget(t){calls.push(t);},render(s){s.traverse(o=>{if(o.visible&&o.isMesh)drawn.add(o);});parts++;},initRenderTarget(){}};let drawn=new Set(),parts=0;
+ const {direction:d}=createLights(T,new T.Scene()),far=createFarShadows({T,renderer,direction:d});assert.ok(far,'three.js has the shadow function it hooks into');
+ const shader={uniforms:{},vertexShader:T.ShaderLib.lambert.vertexShader,fragmentShader:T.ShaderLib.lambert.fragmentShader};far.teach(shader);assert.ok(shader.vertexShader.includes('vFar=(farMatrix')&&shader.fragmentShader.includes('nearShadow(shadowMap')&&(shader.fragmentShader.match(/float getShadow\(/g)||[]).length===1&&shader.uniforms.farMap,'both maps in the shader');
+ const g=new T.BoxGeometry(150,20,150,20,1,40).toNonIndexed();g.computeBoundingSphere();for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const q=g.clone().translate(i*160,0,j*160);q.computeBoundingSphere();far.add({geometry:q});}
+ far.update(0,0,0,0,1);assert.equal(far.uniforms.farOn.value,1,'the first map is there at once');const near=drawn.size;assert.ok(near>=9&&near<far.items.length,`only what stands within its reach (${near} of ${far.items.length})`);
+ const m0=far.uniforms.farMatrix.value.clone();parts=0;far.update(0,0,20,0,1);assert.equal(parts,0,'no new map before the car has gone some way');let frames=0;do{far.update(0,0,60,0,1);frames++;}while(far.uniforms.farMatrix.value.equals(m0)&&frames<200);assert.ok(frames>=1&&frames<60,'the next one takes '+frames+' frames');
+ const p=new T.Vector3(10,5,40),a=p.clone().applyMatrix4(m0),b=p.clone().applyMatrix4(far.uniforms.farMatrix.value),du=(a.x-b.x)*FAR.size,dv=(a.y-b.y)*FAR.size;assert.ok(Math.abs(du-Math.round(du))<.01&&Math.abs(dv-Math.round(dv))<.01&&Math.hypot(du,dv)>50,'whole texels: '+du.toFixed(3)+', '+dv.toFixed(3));
+ console.log(`Far shadows: ${2*FAR.half} m box, ${near} of ${far.items.length} pieces, redrawn over ${frames} frames, in whole texels: OK`);}
 
 // 6. Water: see-through, reflects the sky at a low angle, glitters in the sun.
 {const w=createWater(T),m=w.material;assert.ok(m.transparent&&m.opacity<1&&m.opacity>.6&&m.depthWrite===false,'see-through water over a coloured bed');assert.ok(m.specular.r>.8&&m.shininess>60,'sun glitter');

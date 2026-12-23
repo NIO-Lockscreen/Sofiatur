@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {createRoadSurface} from './dist/road-surface.js';
 import * as T from './dist/vendor/three.js';
 import {addStreetDetails,indexStreetDetails,fitPath,COLOURS,PATH_WIDTH,KERB_BAND,PATH_GAP} from './dist/street-details.js';
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './dist/transit-geometry.js';
@@ -49,6 +50,11 @@ for(const q of whites)for(const [x,y,z] of q.v){assert.ok(Number.isFinite(y),'Fi
 const stripe=whites.find(q=>Math.abs(Math.hypot(q.v[1][0]-q.v[0][0],q.v[1][2]-q.v[0][2])-.5)<.02&&Math.abs(Math.hypot(q.v[2][0]-q.v[1][0],q.v[2][2]-q.v[1][2])-3)<.02);assert.ok(stripe,'A stripe is 0.5 m wide and 3 m long');
 // Signs by the crossing (blue gangfelt) and at give-way points (red vikeplikt): two per crossing, one per give-way point.
 assert.equal(result.signs,zebra.length*2+S.give_way.length,'Signs beside every zebra crossing and give-way point');
+// On the roads as they are drawn (23 December 2026; the one by Munkvoll stood two metres out in the lane): no sign on the carriageway or within 0.25 m of it, except on a raised island, and nearly all still find a place.
+{const surface=createRoadSurface(data.roads,height,data),real=addStreetDetails({T,scene:new T.Scene(),data,height,roadTop:(x,z)=>surface.heightAt(x,z)??height(x,z)+.39,bucket:()=>({}),quad(){},tri(){},box(){},ribbon(){},groundPoly(){},ground:surface.groundTop,surfaceAt:(x,z)=>surface.heightAt(x,z)});
+ const inRing=(r,x,z)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[j],[bx,bz]=r[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;},onIsland=(x,z)=>S.islands.some(i=>inRing(i.p,x,z));
+ for(const [x,z] of real.signSpots)for(const [dx,dz] of [[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]])assert.ok(onIsland(x,z)||surface.heightAt(x+dx,z+dz)===null,`The sign at (${x.toFixed(1)},${z.toFixed(1)}) stands beside the road, not on it`);
+ assert.ok(real.signSpots.length>=result.signs*.95,`${real.signSpots.length} of ${result.signs} signs have a place`);console.log(`Signs: ${real.signSpots.length} of ${result.signs}, none on a carriageway: OK`);}
 
 // --- Give way, stop lines, tables --------------------------------------------------------------------------------------------------
 for(const g of S.give_way){const road=roads.get(String(g.r));assert.ok(distToRoads(...g.p).gap<0,`Give-way point on a drawn road (${road.name})`);}

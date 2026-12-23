@@ -26,7 +26,7 @@ export function parkedCar(quad,ground,x,z,ang,colour,base=.07){const C=Math.cos(
 export function straightPart(ground,a,b){const n=12,at=i=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],y=Array.from({length:n+1},(_,i)=>ground(...at(i))),bend=i=>Math.abs(y[i+1]-2*y[i]+y[i-1])>.035;
  let i=n/2,j=n/2;while(i>0&&!bend(i))i--;while(j<n&&!bend(j))j++;return (j-i)/n*Math.hypot(b[0]-a[0],b[1]-a[1])<2.4?null:[at(i),at(j)];}
 const CARS=['#d9dcdc','#2b2f33','#9ea5a9','#8a2027','#24476f','#46534b','#c7c2b4','#1f2a36'];
-export const WAY_COLOUR={driveway:'#8f928d',aisle:'#7d8380',service:'#8f928d',track:'#a49d8b',footway:'#aeaca2',path:'#9b8d72',steps:'#bab6a9',pedestrian:'#b3afa4'};
+export const WAY_COLOUR={driveway:'#7a8081',aisle:'#6a7174',service:'#767d7f',track:'#a49d8b',footway:'#aeaca2',path:'#9b8d72',steps:'#bab6a9',pedestrian:'#b3afa4'};
 const SURFACE={paving_stones:'#b3afa4',cobblestone:'#a7a398',sett:'#a7a398',gravel:'#a49d8b',fine_gravel:'#a49d8b',compacted:'#a8a08b',unpaved:'#a39a83',dirt:'#9b8d72',ground:'#9b8d72',concrete:'#bdbcb4',grass_paver:'#9ba88b',grass:'#9ba88b'};
 const WAY_LIFT={driveway:.1,aisle:.1,service:.1,track:.09,footway:.09,path:.08,steps:.1,pedestrian:.1};
 const THICK={fence:.12,hedge:.9,wall:.4,retaining:.4,noise:.14,guardrail:.16}; // what a line of this kind needs beside the road
@@ -239,7 +239,7 @@ export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop
   // An outline may touch a road or a wall: 25 of the 47 do, for the entrance is there, and they were left out altogether (22 December 2026). The road lies over the asphalt.
   const p=lot.p;if(p.filter(v=>inBuilding(...v)).length>p.length/3)continue;
   const pts=p.map(v=>new T.Vector2(v[0],v[1])),b0=bucket(p[0][0],p[0][1]);
-  if(pave)nTri+=pave(p,'#777d7b',.07,[],true);else for(const f of T.ShapeUtils.triangulateShape(pts,[])){const P=f.map(i=>p[i]);subdivide(P[0],P[1],P[2],(a,c,d)=>{const Y=v=>[v[0],ground(v[0],v[1])+.07,v[1]];T3(bucket(a[0],a[1]),Y(a),Y(c),Y(d),'#777d7b');});}
+  if(pave)nTri+=pave(p,'#676e72',.07,[],true);else for(const f of T.ShapeUtils.triangulateShape(pts,[])){const P=f.map(i=>p[i]);subdivide(P[0],P[1],P[2],(a,c,d)=>{const Y=v=>[v[0],ground(v[0],v[1])+.07,v[1]];T3(bucket(a[0],a[1]),Y(a),Y(c),Y(d),'#777d7b');});}
   count('parking');
   let L0=0,ang=0;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>L0){L0=l;ang=Math.atan2(-(c[1]-a[1]),c[0]-a[0]);}}
   const l=L(0,0,ang),inv=(x,z)=>[x*Math.cos(ang)-z*Math.sin(ang),x*Math.sin(ang)+z*Math.cos(ang)];

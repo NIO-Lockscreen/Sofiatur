@@ -146,3 +146,15 @@ for(const a of data.edges){const outs=adjacency.get(a.to)||[],ins=reverse.get(a.
   assert.ok(t1.x*t2.x+t1.z*t2.z>.9,`... in the same direction, within the error of a half-metre chord where the lane itself turns sharply (${a.id}>${b.id})`);}}
 console.log(`Junctions: ${pairs} road pairs have finite lines (${checked} checked for continuity); ${u} U-turns, ${sharp} other turns tighter than 5 m where the roads are short or meet sharply (the trips' turns are all 5 m or more)`);
 console.log(`Speed limit: sqrt(${A_LAT} m/s2 x radius) along every line, braking ahead of it; the tests above: OK`);
+
+// ---- Out of every roundabout on the right side (23 December 2026) ------------------------------------------------------
+// The way out of a ring onto a two-way road used to swing over the middle of it, up to three metres into the oncoming lane. Every way through every ring: on the road it leads out to the car
+// never crosses the centre line, from three metres after the ring.
+{const reach=new Map(Object.keys(data.nodes).map(n=>[n,1])),ring=new Set(data.edges.filter(e=>e.roundabout).map(e=>e.to));let ways=0,worst=9,at='';
+ for(const a of data.edges){if(a.roundabout||!ring.has(a.to))continue;for(const p of roundaboutChoices(a.to,a.from,adjacency,reach)){if(p.uTurn)continue;const exit=p.segments.find(e=>!e.roundabout);if(!expectedOffset(exit))continue;ways++;
+  const L=lines.line(a,p),C=roadLine(exit.path),[nx,nz]=data.nodes[exit.from],[ex,ez]=data.nodes[exit.to];
+  for(let i=0;i<L.n;i++){const x=L.x[i],z=L.z[i];if(Math.hypot(x-nx,z-nz)<8||Math.hypot(x-ex,z-ez)<8)continue;let near=1e9;for(let k=1;k<C.length;k++){const dx=C[k][0]-C[k-1][0],dz=C[k][1]-C[k-1][1],t=Math.max(0,Math.min(1,((x-C[k-1][0])*dx+(z-C[k-1][1])*dz)/(dx*dx+dz*dz||1)));near=Math.min(near,Math.hypot(C[k-1][0]+t*dx-x,C[k-1][1]+t*dz-z));}
+   if(near>4||ringNear(x,z))continue;const o=signedOffset(x,z,C);if(o<worst){worst=o;at=`${a.id}>${p.segments.map(e=>e.id).join('.')} at (${x.toFixed(0)},${z.toFixed(0)})`;}}}}
+ function ringNear(x,z){return data.edges.some(e=>e.roundabout&&e.path.some(n=>Math.hypot(data.nodes[n][0]-x,data.nodes[n][1]-z)<8));}
+ assert.ok(ways>=30,'enough ways out measured: '+ways);assert.ok(worst>.2,`out of a roundabout the car keeps to the right of the centre line (${worst.toFixed(2)} m right of it, ${at})`);
+ console.log(`Roundabouts: ${ways} ways out onto two-way roads, never nearer than ${worst.toFixed(2)} m to the centre line on its right side: OK`);}

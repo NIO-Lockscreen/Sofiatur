@@ -142,7 +142,7 @@ export function addTransit({T,scene,data,height,bucket,quad,box,groundPoly,ribbo
  // Asphalt depot apron and the gravel shop forecourt observed in exterior photos.
  const apron=[[1466,199],[1485,191],[1530,188],[1571,180],[1586,192],[1561,235],[1520,244],[1469,237]],paved=(x,z)=>{let inside=false;for(let i=0,j=apron.length-1;i<apron.length;j=i++){const [ax,az]=apron[j],[bx,bz]=apron[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;}return inside;};
  groundPoly(apron,'#888b82',.28);
- groundPoly([[1554.8,106.6],[1562.9,104.3],[1565,114.6],[1566,119.4],[1557.6,121.4]],'#8f928d',.1); // the asphalt in front of Sabrura (road photo FV6656 m02190)
+ groundPoly([[1554.8,106.6],[1562.9,104.3],[1565,114.6],[1566,119.4],[1557.6,121.4]],'#7a8081',.1); // the asphalt in front of Sabrura (road photo FV6656 m02190)
  groundPoly([[1605,193],[1635,188],[1642,215],[1628,229],[1613,230],[1601,216]],'#b4b2a2',.29);
  const railSegments=[],wires=[];
  const {bridges,railHeight}=createRailProfiles(data.rails||[],height,roadSegments);

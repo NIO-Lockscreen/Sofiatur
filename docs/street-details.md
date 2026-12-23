@@ -19,6 +19,8 @@ but nothing is painted. Approximate: 18 zebra crossings rest on `crossing=uncont
 is the older tagging for a marked crossing without signals; if OSM means an unmarked one there, the stripes are wrong.
 A footway and a cycleway side by side, or a node on a way, give one crossing (within 3.5 m). Blue gangfelt signs stand
 on both sides, facing the traffic they are for.
+A sign that would stand on the drawn asphalt moves to the nearest free spot, up to 9 m back along the road and 2 m out from it, on the verge or a raised
+island (23 December 2026). The one on Byåsveien by Munkvoll stood 2.2 m out in the lane, and six more partly on the road. One of 159 finds no spot and is left out.
 
 **Give way and stop** (`give_way`, 11 from OSM, `stop`, 0). `highway=give_way|stop` nodes on drawn roads, with the
 direction of the traffic that gives way: `direction=forward|backward` if tagged; otherwise the direction towards the

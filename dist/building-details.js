@@ -124,7 +124,7 @@ export function addKiwi({T,scene,building,height,bucket,tri,quad,box,groundPoly,
  for(let x=21;x<38;x+=3.4)for(let z=3;z<25;z+=2.6){quad(b,roofPoint(x,z,top+.24),roofPoint(x+3,z,top+.24),roofPoint(x+3,z+2.15,top+.62),roofPoint(x,z+2.15,top+.62),'#3b526b');quad(b,roofPoint(x+1.48,z,top+.26),roofPoint(x+1.53,z,top+.26),roofPoint(x+1.53,z+2.15,top+.64),roofPoint(x+1.48,z+2.15,top+.64),'#adb9c1');}
  // OSM surface parking polygon 526443211, not a guessed plaza.
  const parking=[[773.2,213.6],[789.5,241.9],[798.8,235.9],[798.6,230.3],[803.3,227.7],[789.7,204.1],[784.8,195.8],[780,198.3],[785.1,207.1]];
- groundPoly(parking,'#707773',.44);
+ groundPoly(parking,'#666d70',.44);
  for(let i=0;i<6;i++){const x=777.3+i*2.7*.5,z=215+i*2.7*.86;ribbon([[x,z],[x+4.5,z-2.6]],.13,'#e8e9df',.48);}
  for(const [x,z] of KIWI_CHARGERS){box(b,x,height(x,z)+.9,z,.6,1.6,.45,'#343e3d');box(b,x,height(x,z)+1.27,z,.61,.52,.46,'#8abd39');}
  return {bounds:[773,170,838,242]};

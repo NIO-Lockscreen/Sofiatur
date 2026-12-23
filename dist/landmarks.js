@@ -71,12 +71,12 @@ export function addLandmarkGround({height,bucket,quad,box,groundPoly,ribbon}){
  const wall=[[-20,-6],[-17,-3],[-14,-.2],[-11,2.3],[-8,4.3],[-5,5.5]];
  for(let i=0;i<wall.length-1;i++){const a=wall[i],c=wall[i+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]),angle=Math.atan2(a[1]-c[1],c[0]-a[0]);for(let d=0;d<len;d+=1.25){const t=Math.min(1,(d+.6)/len),x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t,y=height(x,z);for(let row=0;row<2;row++)box(b,x,y+.2+row*.32,z,1.3,.30,.6,row?'#a4a59a':'#72776f',angle);}}
  // Mapped parking 1323632156 beside the access route; positions copied from OSM.
- groundPoly([[1811.7,307],[1814.5,329.6],[1829.8,327.4],[1826.8,305.1]],'#777e78',.2);
+ groundPoly([[1811.7,307],[1814.5,329.6],[1829.8,327.4],[1826.8,305.1]],'#6a7174',.2);
  for(let z=309;z<326;z+=2.5){const x=1812+(z-307)*.124;ribbon([[x,z],[x+4.8,z-.65]],.10,'#efeee2',.23);}
  // Paved margin around the photo-observed preschool porch.
  ribbon([[1805,246],[1812,255],[1828,252],[1846,248],[1855,244]],3,'#949b91',.15);
  // Paved entrance forecourt connects the corrected goal to the eastern porch.
- groundPoly([[1856,260],[1842,262],[1830,256],[1846,248],[1857,244],[1862,252]],'#858c86',.18);
+ groundPoly([[1856,260],[1842,262],[1830,256],[1846,248],[1857,244],[1862,252]],'#6f7679',.18);
  // Asphalt strip in front of the photo-observed garage doors, not a lawn.
- groundPoly([[1917,249],[1924,249],[1930,309],[1924,312]],'#777e79',.25);
+ groundPoly([[1917,249],[1924,249],[1930,309],[1924,312]],'#6a7174',.25);
 }

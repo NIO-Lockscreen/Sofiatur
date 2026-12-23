@@ -35,7 +35,12 @@ export function mergeRide(T,ride){return mergeStill(T,ride.group,see=>{
  ride.hover?.(1,.5);see();ride.hover?.(0);ride.honk?.();for(let i=0;i<30;i++)step(.12,i%2?0:9);for(let i=0;i<24;i++)step(.12,0);});}
 // The flat face normals of loose triangles (nine floats each) as normalised bytes, straight from the positions: exactly what three.js' computeVertexNormals and rounding
 // to 1/127 give (verify-delight.mjs), in one loop over the numbers instead of a dozen vector calls a triangle.
-export function flatNormals(p){const n=p.length,N=new Int8Array(n),f=Math.fround;
+// even[i] (23 December 2026): 1, triangle i is a piece of a road. It takes the light as a surface that leans only a fifth as much as the piece itself, so neighbours look alike.
+// 2, a piece of the ground: each corner takes seven tenths of its light from the lie of the land there, lean(x,z,out) → the slope along x and z, and the rest from its own facet.
+// Less for a facet that hardly faces the sun: there its own shadow falls on it in fine stripes, seen only if it is lit as if it faced the sun more than it does.
+export function flatNormals(p,even=null,lean=null,sun=null){const n=p.length,N=new Int8Array(n),f=Math.fround,out=[0,0];
  for(let i=0;i+8<n;i+=9){const bx=p[i+3],by=p[i+4],bz=p[i+5],cx=p[i+6]-bx,cy=p[i+7]-by,cz=p[i+8]-bz,ax=p[i]-bx,ay=p[i+1]-by,az=p[i+2]-bz;
-  const x=f(cy*az-cz*ay),y=f(cz*ax-cx*az),z=f(cx*ay-cy*ax),k=1/(Math.sqrt(x*x+y*y+z*z)||1);N[i]=N[i+3]=N[i+6]=Math.round(f(x*k)*127);N[i+1]=N[i+4]=N[i+7]=Math.round(f(y*k)*127);N[i+2]=N[i+5]=N[i+8]=Math.round(f(z*k)*127);}
+  let x=f(cy*az-cz*ay),y=f(cz*ax-cx*az),z=f(cx*ay-cy*ax);const kind=even?even[i/9]:0,up=Math.abs(y)>.5*Math.hypot(x,z);if(kind===1&&up){x*=.2;z*=.2;}
+  const k=1/(Math.sqrt(x*x+y*y+z*z)||1);if(kind===2&&up&&lean){const d=(y<0?-1:1),w=.7*(sun?Math.min(1,Math.max(0,((x*sun[0]+y*sun[1]+z*sun[2])*k*d-.04)/.3)):1);for(let q=i;q<i+9;q+=3){lean(p[q],p[q+2],out);const m=w/Math.sqrt(1+out[0]*out[0]+out[1]*out[1]),a=x*k*d*(1-w)-out[0]*m,b=y*k*d*(1-w)+m,c=z*k*d*(1-w)-out[1]*m,l=127*d/(Math.sqrt(a*a+b*b+c*c)||1);N[q]=Math.round(a*l);N[q+1]=Math.round(b*l);N[q+2]=Math.round(c*l);}continue;}
+  N[i]=N[i+3]=N[i+6]=Math.round(f(x*k)*127);N[i+1]=N[i+4]=N[i+7]=Math.round(f(y*k)*127);N[i+2]=N[i+5]=N[i+8]=Math.round(f(z*k)*127);}
  return N;}

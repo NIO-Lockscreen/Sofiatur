@@ -8,6 +8,17 @@ export function hoverGlow(T,count,size){const N=32,px=new Uint8Array(N*N*4); // 
  const tx=new T.DataTexture(px,N,N),group=new T.Group();tx.colorSpace=T.SRGBColorSpace;tx.magFilter=tx.minFilter=T.LinearFilter;tx.needsUpdate=true;group.visible=false;
  const discs=Array.from({length:count},()=>{const d=new T.Mesh(new T.PlaneGeometry(size,size),new T.MeshBasicMaterial({map:tx,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));d.rotation.x=-Math.PI/2;d.renderOrder=3;group.add(d);return d;});
  return {group,discs,show(h,time){group.visible=h>.01;discs.forEach((d,i)=>{d.material.opacity=h*(.8+.12*Math.sin(time*31+i*1.7)+.06*Math.sin(time*17));});}};}
+// The light of the brakes (23 December 2026): the lamps turn from dark to bright red, and round each stands a red glare, with a pool of red on the road behind, so that a child sees from the
+// camera up behind the car that it brakes. lamps: where the glares stand [x,y,z,size]; road: [the back of the car, half its width]. show(k, grounded): k from 0 to 1, and how near
+// the wheels are to the road (0 when it hovers). Two draw calls while it brakes, none otherwise.
+export function stopLights(T,material,{lamps,road,dim='#7a1512',bright=[1.7,.13,.09],tilt=.42}){const N=32,px=new Uint8Array(N*N*4);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=Math.min(1,Math.hypot(x-N/2+.5,y-N/2+.5)/(N/2)),i=(y*N+x)*4,k=(1-r)*(1-r);px[i]=255;px[i+1]=36+90*k*k*k;px[i+2]=26+60*k*k*k;px[i+3]=255*k;}
+ const tx=new T.DataTexture(px,N,N),group=new T.Group();group.name='Bremselys';tx.colorSpace=T.SRGBColorSpace;tx.magFilter=tx.minFilter=T.LinearFilter;tx.needsUpdate=true;group.visible=false;
+ const sheet=(quads,opacity)=>{const p=[],uv=[],ix=[];quads.forEach((q,n)=>{for(const v of q)p.push(...v);uv.push(0,0,1,0,1,1,0,1);ix.push(4*n,4*n+1,4*n+2,4*n,4*n+2,4*n+3);});const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);
+  const m=new T.Mesh(g,new T.MeshBasicMaterial({map:tx,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));m.renderOrder=3;m.userData.full=opacity;group.add(m);return m;};
+ const s=Math.sin(tilt),c=Math.cos(tilt),glare=sheet(lamps.map(([x,y,z,r])=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*r*1.25,y+b*r*c+.12*s,z+.12*c-b*r*s])),.95),[back,half]=road,
+  pool=sheet([[[-half*1.7,.14,back+2.4],[half*1.7,.14,back+2.4],[half*1.7,.14,back-1.7],[-half*1.7,.14,back-1.7]]],.5),off=new T.Color(dim),on=new T.Color().setRGB(...bright);
+ return {group,glare,pool,show(k,grounded=1){material.color.lerpColors(off,on,k);group.visible=k>.02;glare.material.opacity=k*glare.userData.full;pool.material.opacity=k*pool.userData.full*grounded;}};}
 export function createET5(T){
  const car=new T.Group();car.name='NIO ET5 · Deep Black';const wheels=[],hinges=[];
  const paint=new T.MeshPhysicalMaterial({color:'#14171c',metalness:.72,roughness:.24,clearcoat:1,clearcoatRoughness:.16});
@@ -16,7 +27,7 @@ export function createET5(T){
  const rubber=new T.MeshStandardMaterial({color:'#15191c',roughness:.88});
  const trim=new T.MeshStandardMaterial({color:'#343b40',metalness:.55,roughness:.34});
  const silver=new T.MeshStandardMaterial({color:'#bfcbd0',metalness:.8,roughness:.24});
- const white=new T.MeshBasicMaterial({color:'#eefaff'}),red=new T.MeshBasicMaterial({color:'#ff433f'}),rear=new T.MeshBasicMaterial({color:'#d2302c'}); // rear: the light ribbon, brighter while the car brakes (brakeLight)
+ const white=new T.MeshBasicMaterial({color:'#eefaff'}),red=new T.MeshBasicMaterial({color:'#ff433f'}),rear=new T.MeshBasicMaterial({color:'#7a1512'}); // rear: the light ribbon, the lamps at its ends and the third brake light, dark red until the car brakes (stopLights)
  function mesh(g,m,x=0,y=0,z=0,parent=car){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
  function box(w,h,d,m,x,y,z,parent=car){return mesh(new T.BoxGeometry(w,h,d),m,x,y,z,parent);}
  function line(points,r,m,parent=car){return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),Math.max(8,points.length*5),r,5,false),m,0,0,0,parent);}
@@ -77,7 +88,9 @@ export function createET5(T){
  for(const x of [-.54,0,.54]){const y=1.444-.11*(x/.7)**2,s=mesh(new T.SphereGeometry(1,16,8),trim,x,y,-.47);s.scale.set(x===0?.12:.065,.05,.13);}
  const fin=mesh(new T.ConeGeometry(.055,.115,4),paint,0,1.455,.62);fin.scale.z=1.7;
  // A curved light ribbon follows the rear shoulder; spoiler is an integral ducktail.
- line([[-.86,.836,2.15],[-.75,.848,2.347],[0,.87,2.405],[.75,.848,2.347],[.86,.836,2.15]],.021,rear);
+ line([[-.86,.836,2.15],[-.75,.848,2.347],[0,.87,2.405],[.75,.848,2.347],[.86,.836,2.15]],.026,rear);
+ for(const side of [-1,1])line([[side*.875,.838,2.12],[side*.80,.846,2.27],[side*.70,.851,2.352],[side*.46,.86,2.378]],.05,rear); // the lamps at the corners
+ {const high=mesh(roundBox(T,.62,.05,.07,.02),rear,0,1.345,.93);high.rotation.x=.38;} // and the third one, at the top of the rear screen
  line([[-.85,.967,2.11],[-.7,.985,2.22],[0,.996,2.25],[.7,.985,2.22],[.85,.967,2.11]],.025,paint);
  box(1.19,.12,.035,rubber,0,.365,-2.398);box(1.41,.13,.06,trim,0,.27,2.34);
  for(const x of [-.5,-.25,0,.25,.5])box(.024,.10,.21,rubber,x,.24,2.30);
@@ -116,6 +129,6 @@ export function createET5(T){
  function hover(h,time=0){lights.show(h,time);hinges.forEach((hinge,i)=>{const side=hinge.userData.side;hinge.rotation.z=-side*h*Math.PI/2;hinge.position.x=side*(.916+.034*h);hinge.position.y=.355-.115*h;lights.discs[i].position.set(hinge.position.x,hinge.position.y-.13,hinge.position.z);});}
  // Everything on the body that shares a material becomes one mesh, and so do the parts of each wheel (merge.js, 22 December 2026): 133 meshes became about 30.
  mergeMeshes(T,car,car.children.filter(o=>o.isMesh));mergeMeshes(T,taxi,taxi.children.filter(o=>o.isMesh));for(const w of wheels)mergeMeshes(T,w,[...w.children]);
- const dim=new T.Color('#d2302c'),bright=new T.Color('#ff5148').multiplyScalar(1.5);function brakeLight(k){rear.color.lerpColors(dim,bright,k);}
- car.userData={model:'NIO ET5 sedan',length:4.79,width:1.96,wheelbase:2.888};return {car,wheels,hinges,paint,skins:{kiwi},taxi,glow,hover,brakeLight,seat};
+ const stop=stopLights(T,rear,{lamps:[[-.7,.86,2.36,.62],[.7,.86,2.36,.62],[0,1.36,.98,.42]],road:[2.4,.98]}),brakeLight=stop.show;car.add(stop.group);
+ car.userData={model:'NIO ET5 sedan',length:4.79,width:1.96,wheelbase:2.888};return {car,wheels,hinges,paint,skins:{kiwi},taxi,glow,hover,brakeLight,stop:stop.group,seat};
 }

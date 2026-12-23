@@ -165,7 +165,7 @@ export function addSportsGrounds({T,data,height,bucket,tri,box,ribbon,pave=null}
  for(const a of data.areas){
   if(!a.osm||!['pitch','track','parking'].includes(a.type))continue;
   const holes=a.holes||[];bounds.push([Math.min(...a.p.map(v=>v[0]))-1,Math.min(...a.p.map(v=>v[1]))-1,Math.max(...a.p.map(v=>v[0]))+1,Math.max(...a.p.map(v=>v[1]))+1]);
-  if(a.type==='parking'){if(pave)pave(a.p,'#83877f',.07,[],true);else drape(a.p,[],'#83877f',.07);continue;}
+  if(a.type==='parking'){if(pave)pave(a.p,'#676e72',.07,[],true);else drape(a.p,[],'#676e72',.07);continue;}
   drape(a.p,holes,SURFACE[a.surface]||SURFACE.grass,.1);
   if(a.type==='track'){for(const h of holes)laneLines(h,a.p);continue;}
   if(a.p.length===4&&/soccer/.test(a.sport)&&a.surface!=='asphalt')soccer(a.p);else loop(a.p,.1);

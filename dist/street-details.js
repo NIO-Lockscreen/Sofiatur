@@ -7,7 +7,7 @@ import {ROAD as ROAD_LOOK,PATH as PATH_LOOK} from './look.js'; // the colours of
 // road stands on roadTop() and everything beside it on ground() (the ground as it is seen: the world passes the verge strips over the ground mesh, else height), so the road surface can change without touching this.
 const WHITE='#f1f1e8',KERB=PATH_LOOK.kerbStone,PAVING=PATH_LOOK.paving,GRASS=ROAD_LOOK.island,POLE='#7f898d',BLUE='#1f57a8',RED='#c62330';
 const ROAD=ROAD_LOOK.asphalt,GRAVEL=ROAD_LOOK.gravel,ROAD_KERB=ROAD_LOOK.kerb; // as world.js draws the road
-export const COLOURS={WHITE,KERB,TABLE:'#858c89'}; // for the test
+export const COLOURS={WHITE,KERB,TABLE:'#747b7e'}; // for the test
 const MARK=.06; // markings float this far above the asphalt, over the centre-line dashes (4 cm): enough for the depth buffer at a distance, not enough to see
 export const PATH_WIDTH={sidewalk:2.2,cycleway:3},KERB_BAND=.7,PATH_GAP=.4; // road-surface.js draws a kerb band .7 m wider than the carriageway on each side
 const PATH_LIFT={sidewalk:.11,cycleway:.12},PATH_COLOUR={sidewalk:PATH_LOOK.sidewalk,cycleway:PATH_LOOK.cycleway};
@@ -76,7 +76,12 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  // A flat shape on a sign face: (s along the face, v up) to a point, the face looking along (nx,nz) from a pole at (x,z).
  const face=(x,z,nx,nz,y0,off)=>(s,v)=>[x-nz*s+nx*off,y0+v,z+nx*s+nz*off];
  // The road signs are on the driver's right, facing the traffic they are for: gangfelt (blue square, white triangle), vikeplikt (red-rimmed triangle on its point).
- function sign(kind,x,z,nx,nz){const b=bucket(x,z),y=ground(x,z);pole(b,x,z,y,2.5,.045,.04,POLE);out.signs++;
+ // None stands on a carriageway (23 December 2026): where a road is drawn as two halves the sign on the inner side of one half stood up to 2.2 m out in the other. A sign moves to the
+ // nearest free spot: further from its road (out: the way there), or back along it, on the verge or the refuge between the halves. Where there is none it is left out.
+ const free=(x,z)=>S.islands.some(o=>!o.f&&inRing(o.p,x,z))||[[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]].every(([a,c])=>surfaceAt(x+a,z+c)===null);
+ function sign(kind,x,z,nx,nz,out_){if(out_&&!free(x,z)){let best=null;for(let back=-1.6;back<=9;back+=.4)for(let o=-.8;o<=2;o+=.2){const cost=Math.abs(back)+2*Math.abs(o),a=x+nx*back+out_[0]*o,c=z+nz*back+out_[1]*o;if((!best||cost<best[0])&&free(a,c))best=[cost,a,c];}
+   if(!best)return;[,x,z]=best;}
+  const b=bucket(x,z),y=ground(x,z);pole(b,x,z,y,2.5,.045,.04,POLE);out.signs++;(out.signSpots??=[]).push([x,z]);
   if(kind==='gangfelt'){const f=face(x,z,nx,nz,y+1.95,.07),g=face(x,z,nx,nz,y+1.95,.085);quad(b,f(-.32,0),f(.32,0),f(.32,.64),f(-.32,.64),BLUE);tri(b,g(-.2,.1),g(.2,.1),g(0,.52),WHITE);}
   else{const f=face(x,z,nx,nz,y+1.85,.07),g=face(x,z,nx,nz,y+1.85,.085);tri(b,f(-.5,.9),f(.5,.9),f(0,0),RED);tri(b,g(-.29,.74),g(.29,.74),g(0,.24),WHITE);}}
  // A row of white haitenner across a lane: triangles with their points towards the driver, who comes along -d.
@@ -95,14 +100,14 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
   if(c.z||c.m){const k=Math.max(1,Math.floor((w-.3+.5)/1)),span=k-.5,pieces=[-2,0,2].some(u=>raise(px+tx*u,pz+tz*u)>0)?6:1; // on a speed table the stripes follow the ramps
    for(let i=0;i<k;i++){const v0=-span/2+i,v1=v0+.5;out.bars.push([px+nx*(v0+.25),pz+nz*(v0+.25),c.r]);
     for(let m=0;m<pieces;m++){const u0=-1.5+3*m/pieces,u1=-1.5+3*(m+1)/pieces;quad(b,P(u0,v0),P(u0,v1),P(u1,v1),P(u1,v0),WHITE);}}
-   if(c.z)for(const s of [1,-1]){const q=[px+nx*s*(w/2+1.3)-tx*s*2.4,pz+nz*s*(w/2+1.3)-tz*s*2.4];sign('gangfelt',q[0],q[1],-tx*s,-tz*s);}}
+   if(c.z)for(const s of [1,-1]){const q=[px+nx*s*(w/2+1.3)-tx*s*2.4,pz+nz*s*(w/2+1.3)-tz*s*2.4];sign('gangfelt',q[0],q[1],-tx*s,-tz*s,[nx*s,nz*s]);}}
   else for(const u of [-1.5,1.5])quad(b,P(u-.15,-w/2+.2),P(u-.15,w/2-.2),P(u+.15,w/2-.2),P(u+.15,-w/2+.2),WHITE); // crossing at signals: two lines
  }
 
  // ---- Give way and stop: haitenner or a stop line across the lane entering the junction, and the sign beside it ------------
  for(const g of S.give_way){const [x,z]=g.p,d=g.d,r=right(d),w=widthOf(g.r),cx=x+r[0]*w/4,cz=z+r[1]*w/4;
   if(g.ow)teeth(x,z,d,r,w/2-.35);else teeth(cx,cz,d,r,w/4-.15); // a one-way lane (the entry beside a splitter island) is given way across its whole width, a two-way road in its right-hand lane
-sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1]);}
+ sign('vikeplikt',x-d[0]*.8+r[0]*(w/2+1.2),z-d[1]*.8+r[1]*(w/2+1.2),-d[0],-d[1],r);}
  // Half the road, or the lanes that lead that way where they are counted (22 December 2026).
  for(const g of [...S.stop,...S.traffic_signals]){const [x,z]=g.p,d=g.d,r=right(d),w=widthOf(g.r),road=roads.get(String(g.r)),n=road?.lanes,q=road?.p,with_=n&&(q.at(-1)[0]-q[0][0])*d[0]+(q.at(-1)[1]-q[0][1])*d[1]>0,
    part=n?w*n[with_?0:1]/(n[0]+n[1]):w/2,o=w/2-part/2;stopLine(x+r[0]*o,z+r[1]*o,d,r,part/2-.1);}
