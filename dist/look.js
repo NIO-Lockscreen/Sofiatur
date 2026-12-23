@@ -28,6 +28,11 @@ export const GROUND={lawn:['#80a857','#8fb05e','#77a052'],meadow:['#a2a95d','#b1
 export const ROAD={asphalt:'#5f676c',kerb:'#b3b6b2',island:'#80a857',steep:'#767f84',gravel:'#a39a82',dash:'#ecd98a'};
 export const PATH={sidewalk:'#a9a9a2',cycleway:'#686f72',paving:'#b3b0a8',kerbStone:'#cbcac4'};
 export const WATER={colour:'#3f8cb6',specular:'#ffe6b8',pond:'#4a93ae',sky:'#cfe4f2',opacity:.86,bed:{sand:'#a9a684',shallow:'#6f9f94',mid:'#3f8b9d',deep:'#2a6e91'}};
+// December (winter.js, 23 December 2026): a clear, cold day with snow on the ground. The sun stands where it does the rest of the year, so the shadows, and the slopes that are lit
+// by them, are the same; it is paler, the sky is lighter and a little rosy low down, and the snow throws a cold light up under the eaves where the grass threw a green one.
+// snow: the colour of the snow itself. dark: the reflection of the ground in the paint of the car.
+export const WINTER={sky:{horizon:'#dde5ee',low:'#c3d6ec',mid:'#96b9e0',zenith:'#6c98cf',glow:'#ffe3c9'},sun:{colour:'#ffe9d3',intensity:3.15},hemi:{sky:'#a7c2ee',ground:'#a9b3c4',intensity:1.95},fill:{colour:'#cfe0ff',intensity:.5},
+ hills:['#a9bccd','#a3b7c6','#93a9b9'],fjord:'#8fa9bf',cloud:{belly:'#b9c5d8',top:'#fffaf5'},water:{colour:'#41667f',specular:'#ffe9cf',sky:'#cfdce8'},snow:'#e4eaf3',ground:['#c9d3de','#d5dce5','#b4c0cd']};
 
 // ---------------------------------------------------------------- small helpers
 const lin1=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
@@ -83,9 +88,9 @@ export function createLights(T,scene){
  return {hemi,sun,follow,fill,direction:d};
 }
 // A small sky-and-ground reflection map for the car's paint (MeshStandardMaterial only; the world's own material ignores it).
-export function createEnvironment(T){
+export function createEnvironment(T,S=SKY,[down,under,foot]=['#7b8d66','#a7b497','#62775a']){
  const faces=Array.from({length:6},(_,face)=>{const c=document.createElement('canvas');c.width=128;c.height=128;const q=c.getContext('2d'),g=q.createLinearGradient(0,0,0,128);
-  g.addColorStop(0,face===3?'#7b8d66':SKY.mid);g.addColorStop(.46,face===2?'#e8eef0':SKY.low);g.addColorStop(.5,SKY.horizon);g.addColorStop(.58,'#a7b497');g.addColorStop(1,'#62775a');q.fillStyle=g;q.fillRect(0,0,128,128);return c;});
+  g.addColorStop(0,face===3?down:S.mid);g.addColorStop(.46,face===2?'#e8eef0':S.low);g.addColorStop(.5,S.horizon);g.addColorStop(.58,under);g.addColorStop(1,foot);q.fillStyle=g;q.fillRect(0,0,128,128);return c;});
  const env=new T.CubeTexture(faces);env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true;return env;
 }
 
@@ -103,26 +108,26 @@ const angleDiff=(a,b)=>{let d=(a-b)%360;if(d>180)d-=360;if(d<-180)d+=360;return 
 export function hillElevation(layer,bearing){const L=HILLS[layer];let e=L.floor;for(const [c,w,p] of L.m)e+=p*Math.exp(-.5*Math.pow(angleDiff(bearing,c)/w,2));
  e*=.72+.56*vnoise(bearing/5+layer*7.3,layer*3.1)+.22*(vnoise(bearing/1.7+layer*2.1,5.5)-.5);return Math.max(.05,e);} // degrees above the horizon
 function dirAt(bearing,elevation,r){const b=bearing*Math.PI/180,e=elevation*Math.PI/180;return [Math.sin(b)*Math.cos(e)*r,Math.sin(e)*r,-Math.cos(b)*Math.cos(e)*r];}
-export function skyColour(elevation,bearing,out){ // the dome's colour in linear light
- const stops=[[-90,SKY.horizon],[0,SKY.horizon],[1.5,SKY.horizon],[6,SKY.low],[19,SKY.mid],[55,SKY.zenith],[90,SKY.zenith]];let k=0;while(k<stops.length-2&&elevation>stops[k+1][0])k++;
+export function skyColour(elevation,bearing,out,S=SKY){ // the dome's colour in linear light
+ const stops=[[-90,S.horizon],[0,S.horizon],[1.5,S.horizon],[6,S.low],[19,S.mid],[55,S.zenith],[90,S.zenith]];let k=0;while(k<stops.length-2&&elevation>stops[k+1][0])k++;
  const a=lin(stops[k][1]),b=lin(stops[k+1][1]),t=smooth(stops[k][0],stops[k+1][0],elevation);out[0]=mix(a[0],b[0],t);out[1]=mix(a[1],b[1],t);out[2]=mix(a[2],b[2],t);
  // The glow of the sun: wide and creamy (mixed in, not added, which would turn the blue lilac), faded out towards the horizon so the horizon stays the colour of the fog.
  const sd=sunDirection(),b2=bearing*Math.PI/180,e2=elevation*Math.PI/180,cosA=Math.sin(b2)*Math.cos(e2)*sd[0]+Math.sin(e2)*sd[1]-Math.cos(b2)*Math.cos(e2)*sd[2];
- const g=Math.min(.6,Math.pow(Math.max(0,cosA),6)*.5+Math.pow(Math.max(0,cosA),1.5)*.16)*smooth(3,11,elevation),gl=lin(SKY.glow);out[0]=mix(out[0],gl[0],g);out[1]=mix(out[1],gl[1],g);out[2]=mix(out[2],gl[2],g);return out;
+ const g=Math.min(.6,Math.pow(Math.max(0,cosA),6)*.5+Math.pow(Math.max(0,cosA),1.5)*.16)*smooth(3,11,elevation),gl=lin(S.glow);out[0]=mix(out[0],gl[0],g);out[1]=mix(out[1],gl[1],g);out[2]=mix(out[2],gl[2],g);return out;
 }
-export function createSky(T){
- const group=new T.Group();group.name='Himmel';const fog=lin(FOG.colour);
+export function createSky(T,winter=null){
+ const air=winter?.sky||SKY,group=new T.Group();group.name='Himmel';const fog=lin(air.horizon);
  let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  function mesh(positions,colours,order){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(positions),3));g.setAttribute('color',new T.BufferAttribute(Float32Array.from(colours),3));
   const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,fog:false,depthWrite:false,side:T.DoubleSide}));m.renderOrder=order;m.frustumCulled=false;m.matrixAutoUpdate=false;group.add(m);return m;}
  // Dome: rings at chosen elevations (close together near the horizon, where the gradient matters), 72 sectors.
  const E=[-90,-25,-6,0,1.5,3,5,8,12,18,26,36,50,68,90],S=72,pos=[],col=[],c3=[0,0,0];
- for(const e of E)for(let s=0;s<=S;s++){const b=s*360/S,p=dirAt(b,e,1500);pos.push(p[0],p[1],p[2]);skyColour(e,b,c3);col.push(c3[0],c3[1],c3[2]);}
+ for(const e of E)for(let s=0;s<=S;s++){const b=s*360/S,p=dirAt(b,e,1500);pos.push(p[0],p[1],p[2]);skyColour(e,b,c3,air);col.push(c3[0],c3[1],c3[2]);}
  const dome=[];for(let r=0;r<E.length-1;r++)for(let s=0;s<S;s++){const a=r*(S+1)+s,b=a+1,c=a+S+1,d=c+1;dome.push(a,b,d,a,d,c);}
  const domeMesh=mesh(dome.flatMap(i=>[pos[3*i],pos[3*i+1],pos[3*i+2]]),dome.flatMap(i=>[col[3*i],col[3*i+1],col[3*i+2]]),10);
  // Hills: one ring per layer, four rows (the foot far below and the horizon, both in the colour of the fog; the slope; the ridge), ridge height from the massifs above.
  const hillMeshes=[];
- HILLS.forEach((L,layer)=>{const N=180,rows=4,hp=[],hc=[],base=lin(L.colour),foot=-320;
+ HILLS.forEach((L,layer)=>{const N=180,rows=4,hp=[],hc=[],base=lin(winter?winter.hills[layer]:L.colour),foot=-320;
   const P=[],C=[];for(let i=0;i<=N;i++){const b=i*2,e=hillElevation(layer,b),top=Math.tan(e*Math.PI/180)*L.r,x=Math.sin(b*Math.PI/180)*L.r,z=-Math.cos(b*Math.PI/180)*L.r;
    const shade=1+.08*(vnoise(b/2.5+layer*9,1.7)-.5);
    // Slopes facing the camera side of the sun are lit a little more; the ridge is lighter and warmer, the foot dissolves into the haze.
@@ -132,11 +137,11 @@ export function createSky(T){
   for(let i=0;i<N;i++)for(let r=0;r<rows-1;r++){const a=i*rows+r,b=a+rows,c=a+1,d=b+1;for(const v of [a,b,d,a,d,c])hp.push(P[3*v],P[3*v+1],P[3*v+2]),hc.push(C[3*v],C[3*v+1],C[3*v+2]);}
   hillMeshes.push(mesh(hp,hc,11+layer*2));});
  // The fjord: a pale blue-grey ribbon low on the horizon towards the north and east, where Byåsen looks out over Trondheim.
- {const N=60,P=[],C=[],water=lin('#86b2d0'),edge=fog;for(let i=0;i<=N;i++){const b=-35+i*(135/N),t=Math.sin(Math.PI*i/N),r=1330,lo=dirAt(b,.05,r),hi=dirAt(b,.7+.5*t,r);P.push(lo[0],lo[1],lo[2],hi[0],hi[1],hi[2]);const a=Math.pow(t,.6);
+ {const N=60,P=[],C=[],water=lin(winter?.fjord||'#86b2d0'),edge=fog;for(let i=0;i<=N;i++){const b=-35+i*(135/N),t=Math.sin(Math.PI*i/N),r=1330,lo=dirAt(b,.05,r),hi=dirAt(b,.7+.5*t,r);P.push(lo[0],lo[1],lo[2],hi[0],hi[1],hi[2]);const a=Math.pow(t,.6);
    for(const w of [0,1])for(let k=0;k<3;k++)C.push(mix(edge[k],water[k]*(w?1.06:.96),a));}
   const fp=[],fc=[];for(let i=0;i<N;i++){const a=i*2,b=a+2,c=a+1,d=b+1;for(const v of [a,b,d,a,d,c])fp.push(P[3*v],P[3*v+1],P[3*v+2]),fc.push(C[3*v],C[3*v+1],C[3*v+2]);}mesh(fp,fc,12);}
  // Clouds: squashed low-poly puffs with flat bellies, lit from the sun's side, as one mesh that drifts slowly round the camera.
- const sd=sunDirection(),cp=[],cc=[],belly=lin('#aebfd9'),top=lin('#fffaf0').map(v=>v*1.12),warm=lin('#ffe2b4'),ico=new T.IcosahedronGeometry(1,1),ip=ico.attributes.position;
+ const sd=sunDirection(),cp=[],cc=[],belly=lin(winter?.cloud.belly||'#aebfd9'),top=lin(winter?.cloud.top||'#fffaf0').map(v=>v*1.12),warm=lin('#ffe2b4'),ico=new T.IcosahedronGeometry(1,1),ip=ico.attributes.position;
  const cloud=[];for(let n=0;n<16;n++){const bearing=(n+rnd()*.8)*360/16,R=1130+rnd()*170,alt=55+rnd()*130,size=55+rnd()*70,blobs=4+Math.floor(rnd()*3);
   const cx=Math.sin(bearing*Math.PI/180)*R,cz=-Math.cos(bearing*Math.PI/180)*R,tx=Math.cos(bearing*Math.PI/180),tz=Math.sin(bearing*Math.PI/180);
   for(let k=0;k<blobs;k++){const f=(k/(blobs-1)-.5)*2,rad=size*(.55+.45*Math.cos(f*1.3))*(.8+.4*rnd()),ox=f*size*1.35,oy=alt+rad*.5*(1-Math.abs(f)*.5);cloud.push({cx:cx+tx*ox,cz:cz+tz*ox,y:oy,rx:rad,ry:rad*.62,rz:rad*.85,base:alt,seed:n*17+k});}}
@@ -173,7 +178,7 @@ export function createWater(T){
  function build(triangles){const g=new T.BufferGeometry(),n=triangles.length/3,normal=new Float32Array(triangles.length);for(let i=0;i<n;i++)normal[3*i+1]=1;
   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(triangles),3));g.setAttribute('normal',new T.BufferAttribute(normal,3));g.computeBoundingSphere();
   const m=new T.Mesh(g,material);m.name='Vann';m.matrixAutoUpdate=false;m.updateMatrix();m.renderOrder=-1;return m;} // before the other see-through things (the duck's ripples lie on it)
- return {material,build,update:time=>{uniforms.time.value=time;}};
+ return {material,build,update:time=>{uniforms.time.value=time;},dress(C){material.color.set(C.colour);material.specular.set(C.specular);uniforms.sky.value.set(C.sky);}};
 }
 
 // ---------------------------------------------------------------- the ground
@@ -272,10 +277,14 @@ export function createRoadPainter(ground,{roads=[],gravel:unpaved=new Set(),widt
 // ---------------------------------------------------------------- everything together
 export function createLook({T,scene}){
  scene.background=new T.Color(FOG.colour);scene.fog=new T.Fog(FOG.colour,FOG.near,FOG.far);
- const lights=createLights(T,scene),sky=createSky(T),water=createWater(T);scene.add(sky.group);
+ const lights=createLights(T,scene),water=createWater(T);let sky=createSky(T),winter=false;scene.add(sky.group);
  // The world's own material: vertex colours, Lambert light. (scene.environment does not reach it.)
  const staticMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
- return {lights,sky,water,staticMaterial,configureRenderer:r=>configureRenderer(T,r),environment:()=>createEnvironment(T),
+ // The light, the sky, the fog and the water of the season (winter.js).
+ function dress(on){if(on===winter)return;winter=on;const W=on?WINTER:null,shown=sky.group.visible;scene.remove(sky.group);for(const m of sky.group.children){m.geometry.dispose();m.material.dispose();}
+  sky=createSky(T,W);sky.group.visible=shown;scene.add(sky.group);scene.background.set((W?.sky||SKY).horizon);scene.fog.color.set((W?.sky||SKY).horizon);water.dress(W?.water||WATER);
+  for(const [l,c] of [[lights.sun,W?.sun||SUN],[lights.fill,W?.fill||FILL]]){l.color.set(c.colour);l.intensity=c.intensity;}const h=W?.hemi||HEMI;lights.hemi.color.set(h.sky);lights.hemi.groundColor.set(h.ground);lights.hemi.intensity=h.intensity;}
+ return {lights,get sky(){return sky;},water,staticMaterial,dress,configureRenderer:r=>configureRenderer(T,r),environment:()=>winter?createEnvironment(T,WINTER.sky,WINTER.ground):createEnvironment(T),
   // Per frame: eye = the camera's position, pos = the car, hx/hz = the direction the car (camera) looks in on the ground.
   update(time,eye,pos,hx,hz){lights.follow(pos.x,pos.y,pos.z,hx,hz);sky.update(eye,time);water.update(time);}};
 }

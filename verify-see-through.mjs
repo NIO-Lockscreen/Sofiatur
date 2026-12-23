@@ -59,5 +59,5 @@ console.log('See-through: the shader discards the hidden buildings\' fragments: 
  assert.ok(w.includes("drawing=seeThrough?seeThrough.add(p):0;")&&w.includes(" drawing=0;\n"),'each building is drawn with its id, nothing after the loop');
  assert.ok(w.includes("tg.setAttribute('buildingId',")&&w.includes('seeThrough.attach(id,tm)')&&w.includes('seeThrough?.index();'),'the twin meshes carry the ids');
  assert.ok(w.includes('seeThrough.update(dt,camera.position,seeAt.set(pos.x,pos.y+1.2,pos.z))'),'each frame, the camera\'s line to the car');
- assert.ok(/for\(const m of buildingMeshes\)m\.material=seeThrough\.material;renderer\.compile/.test(w),'compiled in the warm-up');}
+ assert.ok(/for\(const m of buildingMeshes\)m\.material=seeThrough\.material;(for\(const c of trees\)c\.mesh\.material=close\.get\(c\.own\);)?renderer\.compile/.test(w),'compiled in the warm-up');}
 console.log('See-through: wired into world.js (ids, twin meshes, each frame, warm-up): OK');

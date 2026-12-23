@@ -26,12 +26,14 @@ export function createMeadow({T,scene,free,ground,colour}){
  const cells=Math.ceil(Math.PI*(REACH/CELL+1.5)**2),make=(g,max,name)=>{const m=new T.InstancedMesh(g,material,max);m.name=name;m.frustumCulled=false;m.receiveShadow=true;m.count=0;m.setColorAt(0,new T.Color());m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);return m;};
  const tufts=make(tuftGeometry(T),cells*TUFTS,'Gresstuster'),flowers=make(flowerGeometry(T),cells*FLOWERS,'Blomster'),known=new Map(),petals=FLOWER_COLOURS.map(c=>new T.Color(c));
  const m=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),p=new T.Vector3(),s=new T.Vector3(),tint=[0,0,0];let ci=1e9,cj=1e9;
+ // In December (winter.js) the flowers are gone and one tuft in three stands up out of the snow, dry and yellow.
+ let winter=false;const straw=new T.Color('#b9a274');function dress(on){if(on===winter)return;winter=on;known.clear();ci=cj=1e9;}
  // A square's plants: [tufts' matrices, their colours, flowers' matrices, their colours].
  function plants(i,j){const k=i*65536+j;let e=known.get(k);if(e)return e;const tm=[],tc=[],fm=[],fc=[],patch=vnoise(i*.37+50.5,j*.37+9.1);
-  for(let n=0;n<TUFTS+FLOWERS;n++){const flower=n>=TUFTS;if(flower&&patch<.44+.06*(n-TUFTS))break;const x=(i+hash2(i*31+n,j*17+3))*CELL,z=(j+hash2(i*13+7,j*29+n))*CELL;
+  for(let n=0;n<(winter?2:TUFTS+FLOWERS);n++){const flower=n>=TUFTS;if(flower&&patch<.44+.06*(n-TUFTS))break;const x=(i+hash2(i*31+n,j*17+3))*CELL,z=(j+hash2(i*13+7,j*29+n))*CELL;
    colour(x,z,tint);if(tint[1]<tint[0]*1.05||tint[1]<tint[2]*1.25||!free(x,z))continue; // only where the ground is green
    const h=hash2(i*7+n,j*11+n*3);p.set(x,ground(x,z)-.02,z);q.setFromAxisAngle(up,h*6.283);m.compose(p,q,s.setScalar(flower?1.5+.8*h:.9+.8*h));(flower?fm:tm).push(...m.elements);
-   if(flower){const c=petals[Math.floor(vnoise(i*.21+7.7,j*.21+3.3)*7.9+h*1.3)%petals.length];fc.push(c.r,c.g,c.b);}else tc.push(tint[0],tint[1],tint[2]);}
+   if(flower){const c=petals[Math.floor(vnoise(i*.21+7.7,j*.21+3.3)*7.9+h*1.3)%petals.length];fc.push(c.r,c.g,c.b);}else if(winter)tc.push(straw.r,straw.g,straw.b);else tc.push(tint[0],tint[1],tint[2]);}
   e=[Float32Array.from(tm),Float32Array.from(tc),Float32Array.from(fm),Float32Array.from(fc)];known.set(k,e);return e;}
  function update(pos,time){uniforms.time.value=time;uniforms.eye.value.set(pos.x,pos.z);const i0=Math.floor(pos.x/CELL),j0=Math.floor(pos.z/CELL);if(i0===ci&&j0===cj)return;ci=i0;cj=j0;
   const r=Math.ceil(REACH/CELL);let a=0,b=0;if(known.size>4000)known.clear();
@@ -39,5 +41,5 @@ export function createMeadow({T,scene,free,ground,colour}){
    if(tm.length/16+a<=tufts.instanceMatrix.count){tufts.instanceMatrix.array.set(tm,a*16);tufts.instanceColor.array.set(tc,a*3);a+=tm.length/16;}
    if(fm.length/16+b<=flowers.instanceMatrix.count){flowers.instanceMatrix.array.set(fm,b*16);flowers.instanceColor.array.set(fc,b*3);b+=fm.length/16;}}
   for(const [o,n] of [[tufts,a],[flowers,b]]){o.count=n;o.visible=n>0;o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}}
- return {tufts,flowers,update,plants,uniforms};
+ return {tufts,flowers,update,dress,plants,uniforms};
 }

@@ -8,8 +8,8 @@ import { constFrom } from './lines.mjs';
 export default {
   out: 'dist/tts/voice',
   files: ['dist/game.js', 'dist/teeth.js', 'dist/meal.js', 'dist/inside.js', 'dist/rides.js', 'dist/landmarks.js', 'dist/dream.js'],
-  // Never read: the download size in the voice's note in the settings.
-  skip: [/\bMB\b/],
+  // Never read: the download size in the voice's note in the settings, and the line on the screen when the hat blows off the car (the voice says only «Oi!»).
+  skip: [/\bMB\b/, 'Der blåste nisselua av!'],
   // Functions whose arguments are read aloud.
   calls: ['say', 'talk'],
   values(root) {

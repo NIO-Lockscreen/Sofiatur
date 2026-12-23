@@ -12,11 +12,11 @@ export const SPECIES={s:{name:'gran',h:14},p:{name:'furu',h:12},b:{name:'bjørk'
 const hash=(x,z,k=0)=>{let h=Math.imul((x*8.3|0)+k*374761393,668265263)^Math.imul((z*8.3|0)+k*2246822519,374761393);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 
 // ---- Models: unit height, flat shaded with vertex colours ---------------------------------------------------------------------------
-export function createTreeGeometries(T){
- const make=fn=>{const p=[],c=[],col=new T.Color();
-  const v=(x,y,z,hex)=>{col.set(hex);p.push(x,y,z);c.push(col.r,col.g,col.b);};
-  fn({tri:(a,b,d,ca,cb=ca,cd=ca)=>{v(...a,ca);v(...b,cb);v(...d,cd);}});
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;};
+export function createTreeGeometries(T,winter=false){
+ const make=fn=>{const p=[],c=[],w=[],col=new T.Color();
+  const v=(x,y,z,hex,snow)=>{col.set(hex);p.push(x,y,z);c.push(col.r,col.g,col.b);w.push(snow);};
+  fn({tri:(a,b,d,ca,cb=ca,cd=ca,[sa,sb,sd]=[0,0,0])=>{v(...a,ca,sa);v(...b,cb,sb);v(...d,cd,sd);}}); // sa, sb, sd: the snow at the corners, in December
+  const g=new T.BufferGeometry();if(winter)g.setAttribute('snow',new T.Float32BufferAttribute(w,1));g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;};
  // Faces turn their front outwards (23 December 2026: the cones and lenses had it inwards, so of every spruce, birch and shrub one saw the inside of the far side, lit from below).
  // A cone (or cylinder, r1 > 0) of `sides` faces from y0 up by h.
  const ring=(cx,y,cz,r,sides,rot)=>Array.from({length:sides},(_,i)=>{const a=rot+i/sides*Math.PI*2;return [cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];});
@@ -29,6 +29,26 @@ export function createTreeGeometries(T){
  const blob=(m,cx,cy,cz,rx,ry,rz,cLow,cTop)=>{for(let i=0;i<ico.count;i+=3){const P=[0,1,2].map(k=>[cx+ico.getX(i+k)*rx,cy+ico.getY(i+k)*ry,cz+ico.getZ(i+k)*rz]);
   const cs=P.map(q=>{const t=Math.max(0,Math.min(1,(q[1]-(cy-ry))/(2*ry)));return t<.5?cLow:cTop;});m.tri(P[0],P[1],P[2],cs[0],cs[1],cs[2]);}};
  const trunk=(m,x,z,y0,h,r0,r1,sides,c)=>cone(m,x,y0,z,r0,r1,h,sides,.4,c,c);
+ // In December (winter.js, 23 December 2026) the spruces and pines carry snow and what sheds its leaves stands bare. The snow of a corner is from 0 to 1: where it passes a half on its way
+ // over a face, the face turns white (winter.js teachTrees). So the snow on a spruce ends in a ragged edge over its green rim, with no more triangles than in summer.
+ // A bough: a thin three-sided spike from a towards b, white along its upper side, with rime at the tip. The side it has underneath is left out (2 triangles): the other two lean so far over
+ // that they are seen from everywhere but straight below. So a bare tree is 48 to 56 triangles, not 69 to 80 (later on 23 December 2026), and casts its shadow with both sides of them (shadowSide).
+ const bough=(m,a,b,r,c0,c1)=>{const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d)||1,u=d.map(v=>v/l),h=Math.hypot(u[0],u[2])||1,s=[-u[2]/h,0,u[0]/h],w=[s[1]*u[2]-s[2]*u[1],s[2]*u[0]-s[0]*u[2],s[0]*u[1]-s[1]*u[0]],up=w[1]<0?-1:1,
+   P=[[0,1.1],[.95,-.55],[-.95,-.55]].map(([x,y])=>a.map((v,i)=>v+(s[i]*x+w[i]*up*y)*r));for(let i=0;i<3;i+=2){const j=(i+1)%3,p=P[i],q=P[j],n=[(p[1]-b[1])*(q[2]-b[2])-(p[2]-b[2])*(q[1]-b[1]),(p[2]-b[2])*(q[0]-b[0])-(p[0]-b[0])*(q[2]-b[2]),(p[0]-b[0])*(q[1]-b[1])-(p[1]-b[1])*(q[0]-b[0])],o=p.map((v,k)=>(v+q[k])/2-a[k]),S=k=>k?0:1;
+    if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]>0)m.tri(p,q,b,c0,c0,c1,[S(i),S(j),.45]);else m.tri(q,p,b,c0,c0,c1,[S(j),S(i),.45]);}};
+ // A bare crown: boughs all round the trunk between two heights, longest in the middle, each with twigs that fork off it and point up and out.
+ const crown=(m,{from,to,n,reach,rise,r,twigs,bark,rime,seed=0})=>{for(let i=0;i<n;i++){const t=i/(n-1),y=from+(to-from)*t,a=seed+i*2.4,q=reach*(.62+.38*Math.sin(Math.PI*Math.min(1,t*1.15+.12)))*(1-.45*t*t),tip=[Math.cos(a)*q,y+rise*(1-.35*t),Math.sin(a)*q];bough(m,[0,y,0],tip,r*(1-.45*t),bark,rime);
+   for(let k=0;k<twigs;k++){const f=.45+.3*k,e=a+(k%2?-.62:.62),g=q*(.52-.1*k);bough(m,[tip[0]*f,y+(tip[1]-y)*f,tip[2]*f],[tip[0]*f+Math.cos(e)*g,y+(tip[1]-y)*f+rise*.75,tip[2]*f+Math.sin(e)*g],r*.55*(1-.4*t),bark,rime);}}};
+ const heavy=(m,cx,cy,cz,rx,ry,rz,c)=>{for(let i=0;i<ico.count;i+=3){const P=[0,1,2].map(k=>[cx+ico.getX(i+k)*rx,cy+ico.getY(i+k)*ry,cz+ico.getZ(i+k)*rz]);m.tri(P[0],P[1],P[2],c,c,c,P.map(q=>.5+.75*(q[1]-cy)/ry));}};
+ if(winter)return {
+  s:make(m=>{trunk(m,0,0,0,.2,.026,.02,3,'#51402f');
+   [[.07,.42,.25],[.32,.4,.19],[.57,.42,.125]].forEach(([y0,h,r],i)=>{const a=ring(0,y0,0,r,6,i*.7),top=[0,y0+h,0],rim=['#3b6a4a','#41714f','#487855'][i],w=j=>[.02,.4][(j+i)%2];
+    for(let j=0;j<6;j++){const k=(j+1)%6;m.tri(a[k],a[j],top,rim,rim,rim,[w(k),w(j),1]);}});}),
+  p:make(m=>{trunk(m,0,0,0,.62,.034,.02,4,'#85664a');heavy(m,0,.78,0,.29,.13,.29,'#44705a');heavy(m,.16,.58,.05,.17,.09,.17,'#44705a');}),
+  b:make(m=>{trunk(m,0,0,0,.98,.022,0,4,'#dedbd2');crown(m,{from:.4,to:.88,n:8,reach:.2,rise:.16,r:.0085,twigs:2,bark:'#7d726d',rime:'#cfd5e0'});}),
+  r:make(m=>{trunk(m,0,0,0,.6,.034,.012,3,'#64564a');crown(m,{from:.32,to:.62,n:7,reach:.32,rise:.29,r:.014,twigs:2,bark:'#70635c',rime:'#cfd5e0',seed:.6});}),
+  l:make(m=>{trunk(m,0,0,0,.74,.05,.012,4,'#5b4d41');crown(m,{from:.34,to:.72,n:8,reach:.42,rise:.26,r:.016,twigs:2,bark:'#6a5d55',rime:'#cfd5e0',seed:1.1});}),
+  x:make(m=>{const a=ring(0,.3,0,.5,6,.2);for(let i=0;i<6;i++){const j=(i+1)%6,w=k=>[.12,.42][k%2];m.tri(a[i],a[j],[0,.04,0],'#4c5a45','#4c5a45','#3e4a3a');m.tri(a[j],a[i],[0,.66,0],'#5d6b52','#5d6b52','#5d6b52',[w(j),w(i),1]);}})};
  return {
   // Spruce: three tiers of six-sided cones, darker below, on a thin trunk (24 triangles)
   s:make(m=>{trunk(m,0,0,0,.2,.026,.02,3,'#5a4330');
@@ -60,9 +80,9 @@ const CHUNK=320;
 // a frame (picture and shadow). Within JOINED m they are joined instead, all species together, into one mesh per BLOCK m: a third of the triangles and fewer draw calls, for 9 MB of memory.
 const JOINED=470,BLOCK=100,GIVE=32; // GIVE: the tallest and widest tree, the scale of the byte that says how far a corner sways
 
-export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1,view=null}){
+export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,winter=false,density=1,gardenDensity=1,view=null}){
  const S=data.roadside||{},out={list:[],counts:{},chunks:[],forestCells:0};
- const geo=createTreeGeometries(T),material=new T.MeshLambertMaterial({vertexColors:true});
+ const geo=createTreeGeometries(T,winter),material=new T.MeshLambertMaterial({vertexColors:true}),bothSides=on=>{for(const m of [material,joined])m.shadowSide=on?T.DoubleSide:null;};
  // The crowns sway a little in the wind (22 December 2026): the top moves most, the foot not at all, each tree in its own time. Done in the vertex shader; wind(time) sets the time.
  const breeze={value:0};out.wind=time=>{breeze.value=time;};
  material.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;').replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -72,7 +92,7 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  // The same for the trees that are joined into one mesh (below): how far each corner gives way is stored with it.
  const joined=new T.MeshLambertMaterial({vertexColors:true});
  joined.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;\nattribute float sway;').replace('#include <begin_vertex>',`#include <begin_vertex>
-  {float t=breeze*.9+transformed.x*.13+transformed.z*.17,k=sway*${GIVE}.;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+transformed.x));transformed.z+=k*.009*sin(t*.8+1.3);}`);};joined.customProgramCacheKey=()=>'joined trees';
+  {float t=breeze*.9+transformed.x*.13+transformed.z*.17,k=sway*${GIVE}.;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+transformed.x));transformed.z+=k*.009*sin(t*.8+1.3);}`);};joined.customProgramCacheKey=()=>'joined trees';bothSides(winter);
  const timing=out.timing={};let lapAt=performance.now();const lap=k=>{const n=performance.now();timing[k]=Math.round(n-lapAt);lapAt=n;};
  const inst=[],spacing=new Map(),cellKey=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
  // Distance from (x,z) to the nearest road edge (along a road segment of the smoothed centre lines).
@@ -178,15 +198,19 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
    mesh.setColorAt(i,tint(t));});
   mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
   out.chunks.push({mesh,x:Math.floor(list[0].x/CHUNK)*CHUNK+CHUNK/2,z:Math.floor(list[0].z/CHUNK)*CHUNK+CHUNK/2,half:CHUNK/2,trees:list.length});triangles+=perTree*list.length;}
- for(const list of blocks.values()){let n=0;for(const t of list)n+=geo[t.sp].attributes.position.count;
-  const P=new Float32Array(3*n),N=new Int8Array(3*n),C=new Uint8Array(3*n),S=new Uint8Array(n);let o=0;
-  for(const t of list){const g=geo[t.sp].attributes,p=g.position.array,q=g.normal.array,k=g.color.array,co=Math.cos(t.rot),si=Math.sin(t.rot),w=t.h*t.wf,c=tint(t);
+ const join=(g,list)=>{let n=0;for(const t of list)n+=geo[t.sp].attributes.position.count;
+  const P=new Float32Array(3*n),N=new Int8Array(3*n),C=new Uint8Array(3*n),S=new Uint8Array(n),W=winter?new Uint8Array(n):null;let o=0;
+  for(const t of list){const g=geo[t.sp].attributes,p=g.position.array,q=g.normal.array,k=g.color.array,white=g.snow?.array,co=Math.cos(t.rot),si=Math.sin(t.rot),w=t.h*t.wf,c=tint(t);
    for(let i=0;i<p.length;i+=3,o++){const a=3*o,x=p[i]*w,z=p[i+2]*w,u=q[i],v=q[i+1]*t.wf,f=q[i+2],l=127/(Math.hypot(u,v,f)||1);P[a]=t.x+co*x+si*z;P[a+1]=t.y+p[i+1]*t.h;P[a+2]=t.z-si*x+co*z;
     N[a]=Math.round((co*u+si*f)*l);N[a+1]=Math.round(v*l);N[a+2]=Math.round((co*f-si*u)*l);C[a]=Math.min(255,Math.round(k[i]*c.r*255));C[a+1]=Math.min(255,Math.round(k[i+1]*c.g*255));C[a+2]=Math.min(255,Math.round(k[i+2]*c.b*255));
-    S[o]=Math.min(255,Math.round(p[i+1]*p[i+1]*w/GIVE*255));}}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));g.setAttribute('sway',new T.BufferAttribute(S,1,true));g.computeBoundingSphere();
+    if(W)W[o]=Math.round(white[i/3]*255);S[o]=Math.min(255,Math.round(p[i+1]*p[i+1]*w/GIVE*255));}}
+  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));g.setAttribute('sway',new T.BufferAttribute(S,1,true));if(W)g.setAttribute('snow',new T.BufferAttribute(W,1,true));else g.deleteAttribute('snow');g.computeBoundingSphere();return n;};
+ for(const list of blocks.values()){const g=new T.BufferGeometry(),n=join(g,list);
   const mesh=new T.Mesh(g,joined);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
-  out.chunks.push({mesh,x:Math.floor(list[0].x/BLOCK)*BLOCK+BLOCK/2,z:Math.floor(list[0].z/BLOCK)*BLOCK+BLOCK/2,half:BLOCK/2+5,trees:list.length});triangles+=n/3;}
+  out.chunks.push({mesh,x:Math.floor(list[0].x/BLOCK)*BLOCK+BLOCK/2,z:Math.floor(list[0].z/BLOCK)*BLOCK+BLOCK/2,half:BLOCK/2+5,trees:list.length,list});triangles+=n/3;}
+ // The trees of the season, when it changes while the game is open: other corners in the same geometries, so that the meshes, and their shadows far off (far-shadows.js), go on as they were.
+ out.dress=on=>{if(on===winter)return;winter=on;bothSides(on);const next=createTreeGeometries(T,on);for(const sp in geo){geo[sp].dispose();for(const k of ['position','normal','color','snow'])if(next[sp].attributes[k])geo[sp].setAttribute(k,next[sp].attributes[k]);else geo[sp].deleteAttribute(k);geo[sp].computeBoundingSphere();}
+  for(const c of out.chunks){if(c.mesh.isInstancedMesh)c.mesh.computeBoundingSphere();else{c.mesh.geometry.dispose();join(c.mesh.geometry,c.list);}}};
  lap('instances');out.triangles=triangles;out.instances=inst.length;
  return out;
 }

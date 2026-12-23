@@ -57,7 +57,7 @@ export function fitPath(points,halfWidth,index){
 // The island in the middle of a roundabout is one more such segment, a point with the island's diameter as its width.
 export function indexStreetDetails({paths,central},index){for(const [a,b,w] of [...paths,...central.map(c=>[c.p,c.p,2*c.rad])]){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),seg=[a,b,w-5];for(let d=0;d<=len;d+=15){const t=len?d/len:0;index(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,{road:seg});}index(b[0],b[1],{road:seg});}}
 
-export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments,ground=height,surfaceAt=()=>null,lakeAt=()=>null,groundColour=null,turning=[]}){
+export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments,ground=height,surfaceAt=()=>null,lakeAt=()=>null,groundColour=null,turning=[],asphaltAt=surfaceAt}){
  const S=data.street,out={paths:[],lamps:[],bars:[],islands:[],turning:[],central:[],signs:0,beds:createBeds()};if(!S)return out;
  const roads=new Map(data.roads.map(r=>[String(r.id),r])),widthOf=id=>roadWidth(roads.get(id)||{type:'residential'});
  const segs=segments||streetSegments(data.roads),index=segmentIndex(segs); // the drawn (smoothed) centre lines when world.js passes them
@@ -205,17 +205,27 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
    for(let j=0;j<k;j++){const p=[a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k],q=[a[0]+(c[0]-a[0])*(j+1)/k,a[1]+(c[1]-a[1])*(j+1)/k],pi=[p[0]+nx*.25,p[1]+nz*.25],qi=[q[0]+nx*.25,q[1]+nz*.25];
     quad(b,[p[0],Math.min(Y(p,-.03)[1],ground(...p)),p[1]],[q[0],Math.min(Y(q,-.03)[1],ground(...q)),q[1]],Y(q,lift),Y(p,lift),KERB);
     quad(b,Y(p,lift+.005),Y(q,lift+.005),Y(qi,lift+.005),Y(pi,lift+.005),'#dedcd3');}}}
+ // Hatching is painted on asphalt. Where the carriageways either side leave a gap in the middle of it, with a kerb and a strip of lawn, or snow, under the stripes, that is paved first
+ // (later on 23 December 2026).
  function paintedIsland(poly){
-  const b=bucket(poly[0][0],poly[0][1]),P=v=>[v[0],roadTop(v[0],v[1])+MARK,v[1]],size=Math.abs(poly.reduce((s,v,i)=>{const w=poly[(i+1)%poly.length];return s+v[0]*w[1]-w[0]*v[1];},0))/2;
+  const pieces=[];if(ground!==height){const pts=poly.map(v=>new T.Vector2(v[0],v[1]));for(const f of T.ShapeUtils.triangulateShape(pts,[]))subdivide(poly[f[0]],poly[f[1]],poly[f[2]],(p,q,r)=>pieces.push([p,q,r]),1);}
+  const level=islandTop(poly),gap=pieces.some(t=>t.some(([x,z])=>asphaltAt(x,z,surfaceAt(x,z)??level(x,z))===null)),long=gap?1:6,
+   // One of the two may lie higher than the other: the paving comes down from it at a slope of not more than .4, and where it ends above the other it has an edge.
+   high=gap?[...new Map(pieces.flat().map(v=>[v.join(),v])).values()].map(([x,z])=>[x,z,surfaceAt(x,z)??level(x,z)]):[],seen=new Map(),
+   paved=(x,z)=>{const at=x+','+z;let y=seen.get(at);if(y===undefined){y=surfaceAt(x,z)??-1e9;for(const [a,c,h] of high)if(h>y){const k=h-.4*Math.max(0,Math.hypot(a-x,c-z)-.75);if(k>y)y=k;}seen.set(at,y);}return y+.05;};
+  const b=bucket(poly[0][0],poly[0][1]),P=gap?v=>[v[0],paved(v[0],v[1])+.045,v[1]]:v=>[v[0],roadTop(v[0],v[1])+MARK,v[1]],size=Math.abs(poly.reduce((s,v,i)=>{const w=poly[(i+1)%poly.length];return s+v[0]*w[1]-w[0]*v[1];},0))/2;
+  if(gap){for(const t of pieces)tri(b,...t.map(([x,z])=>[x,paved(x,z),z]),ROAD_LOOK.asphalt);
+   for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]),k=Math.max(1,Math.ceil(l)),at=j=>[a[0]+(c[0]-a[0])*j/k,a[1]+(c[1]-a[1])*j/k];for(let j=0;j<k;j++){const [p,q]=[at(j),at(j+1)],[y,h]=[paved(...p),paved(...q)],low=v=>Math.min(ground(...v),...[[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]].map(([u,w])=>surfaceAt(v[0]+u,v[1]+w)??1e9))-.05;
+     quad(b,[p[0],low(p),p[1]],[q[0],low(q),q[1]],[q[0],h,q[1]],[p[0],y,p[1]],ROAD_LOOK.asphalt);}}}
   for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]),[ux,uz]=unit(c[0]-a[0],c[1]-a[1]);
-   for(let d=0;d<len;d+=6){const e=Math.min(len,d+6),p=[a[0]+ux*d,a[1]+uz*d],q=[a[0]+ux*e,a[1]+uz*e];quad(b,P([p[0]-uz*.1,p[1]+ux*.1]),P([p[0]+uz*.1,p[1]-ux*.1]),P([q[0]+uz*.1,q[1]-ux*.1]),P([q[0]-uz*.1,q[1]+ux*.1]),WHITE);}}
+   for(let d=0;d<len;d+=long){const e=Math.min(len,d+long),p=[a[0]+ux*d,a[1]+uz*d],q=[a[0]+ux*e,a[1]+uz*e];quad(b,P([p[0]-uz*.1,p[1]+ux*.1]),P([p[0]+uz*.1,p[1]-ux*.1]),P([q[0]+uz*.1,q[1]-ux*.1]),P([q[0]-uz*.1,q[1]+ux*.1]),WHITE);}}
   if(size<6)return; // a flush island of a few square metres: only its outline, there is no room for hatching (22 December 2026)
   // Hatching at 45°: chords of the polygon along each hatch line, .35 m stripes every 1.2 m.
   const s2=Math.SQRT1_2,cs=poly.map(v=>v[0]*s2-v[1]*s2),lo=Math.min(...cs),hi=Math.max(...cs);
   for(let c=lo+.8;c<hi-.4;c+=1.2){const xs=[];for(let i=0;i<poly.length;i++){const a=poly[i],e=poly[(i+1)%poly.length],ca=a[0]*s2-a[1]*s2,ce=e[0]*s2-e[1]*s2;if((ca>c)!==(ce>c)){const f=(c-ca)/(ce-ca),x=a[0]+(e[0]-a[0])*f,z=a[1]+(e[1]-a[1])*f;xs.push([x,z,x*s2+z*s2]);}}
    xs.sort((p,q)=>p[2]-q[2]);
    for(let i=0;i+1<xs.length;i+=2){const p=xs[i],q=xs[i+1],len=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len<.6)continue;const [ux,uz]=unit(q[0]-p[0],q[1]-p[1]),a=[p[0]+ux*.25,p[1]+uz*.25],e=[q[0]-ux*.25,q[1]-uz*.25];
-    const k=Math.max(1,Math.ceil(len/4));for(let j=0;j<k;j++){const f0=j/k,f1=(j+1)/k,m=[a[0]+(e[0]-a[0])*f0,a[1]+(e[1]-a[1])*f0],n=[a[0]+(e[0]-a[0])*f1,a[1]+(e[1]-a[1])*f1];
+    const k=Math.max(1,Math.ceil(len/Math.min(4,long)));for(let j=0;j<k;j++){const f0=j/k,f1=(j+1)/k,m=[a[0]+(e[0]-a[0])*f0,a[1]+(e[1]-a[1])*f0],n=[a[0]+(e[0]-a[0])*f1,a[1]+(e[1]-a[1])*f1];
      quad(b,P([m[0]-uz*.17,m[1]+ux*.17]),P([m[0]+uz*.17,m[1]-ux*.17]),P([n[0]+uz*.17,n[1]-ux*.17]),P([n[0]-uz*.17,n[1]+ux*.17]),WHITE);}}}}
  for(const i of S.islands){const n=i.p.length,cx=i.p.reduce((v,q)=>v+q[0],0)/n,cz=i.p.reduce((v,q)=>v+q[1],0)/n;
   if(Math.max(...i.p.map(q=>Math.hypot(q[0]-cx,q[1]-cz)))<4&&![[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].some(([dx,dz])=>roadNear(cx+dx,cz+dz)))continue; // a small one with none of the drawn roads beside it: a kerb left over in the lawn
