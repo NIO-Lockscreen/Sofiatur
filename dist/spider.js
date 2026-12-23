@@ -7,10 +7,9 @@
 // kinematics. Walking slowly, the stride matches the speed, so the feet do not slide; faster, it scuttles at up to five or six steps a second. Standing, it
 // breathes, looks about, blinks and taps a front foot now and then. On the horn it rears up and waves its front legs, and Sofia waves.
 // The same API as the rides in rides.js: update(dt, speed m/s, time, colour) with the paint colour (the head, the body and the legs; the bands, the heart, the spots,
-// the knees, the brows and the beard are a light shade of it, or a dark one on a light paint), the KIWI logo on the abdomen's flanks (skins), honk(), and seat
+// the knees, the brows and the beard are a light shade of it, or a dark one on a light paint), the KIWI logo behind the last legs, on the abdomen (skins), honk(), and seat
 // (where the rider sits). Forward is −z and the ground is y = 0. About 4.6 m long, 6 m across the feet and 2.4 m high to the saddle.
-import {flankLogos} from './rides.js';
-
+import {laidLogos} from './ride-kit.js';
 export const SPIDER_PURPLE='#7b4cc2';
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=k=>k*k*(3-2*k);
 // The head-chest (cephalothorax) and the abdomen, as ellipsoids: centre and radii. The abdomen hangs from the waist (its pivot), so it can sway and jiggle.
@@ -24,7 +23,7 @@ export function createSpider(T,{logos={},rider=null}={}){
  const group=new T.Group();group.name='Edderkopp';
  const std=(color,roughness=.85,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
  const coat=std(SPIDER_PURPLE),light=std('#c9b4f4',.8),deep=std('#3e2470',.7);
- const gloss=std('#1d1526',.12,{metalness:.1}),glint=new T.MeshBasicMaterial({color:'#ffffff'}),blush=new T.MeshBasicMaterial({color:'#ff8fb1'}),dark=new T.MeshBasicMaterial({color:'#2a1530'});
+ const gloss=std('#1d1526',.04,{metalness:.35}),glint=new T.MeshBasicMaterial({color:'#ffffff'}),blush=new T.MeshBasicMaterial({color:'#ff8fb1'}),dark=new T.MeshBasicMaterial({color:'#2a1530'});
  const leather=std('#8a4b2a',.55),strap=std('#5e3119',.6),blanket=std('#e5528f',.8),trim=std('#ffd34d',.6);
  const sphere=new T.SphereGeometry(1,28,18),ball=new T.SphereGeometry(1,14,10),cone=new T.ConeGeometry(1,1,10),cyl=new T.CylinderGeometry(1,1,1,14);
  const V=(x,y,z)=>new T.Vector3(x,y,z),UP=V(0,1,0);
@@ -69,6 +68,11 @@ export function createSpider(T,{logos={},rider=null}={}){
  shell(new T.ShapeGeometry(heart,14).scale(.95,.95,1),light,ABD.c,ABD.r,V(0,.5,.87),.02,abd);
  for(const s of [-1,1])for(const [y,z,r] of [[.2,.55,.14],[.05,.15,.12],[-.15,.65,.1],[.42,.85,.09]])shell(new T.CircleGeometry(r,16),light,ABD.c,ABD.r,V(s*.9,y,z),.02,abd);
  part(cone,deep,[0,ABD.c[1]-.25,ABD.c[2]+ABD.r[2]-.05],[.12,.25,.12],abd).rotation.x=Math.PI/2+.5;
+ // Soft tufts of fuzz all over the back and the head (22 December 2026), leaning backwards; none under the saddle or on the heart.
+ {const tuft=new T.ConeGeometry(.05,.13,5).translate(0,.045,0),q=V(0,0,0),lean=V(0,.05,.9);let k=0;
+  for(let i=0;i<150;i++){const y=1-(i+.5)/150*1.5,r=Math.sqrt(Math.max(0,1-y*y)),a=i*2.39996,d=V(Math.cos(a)*r,y,Math.sin(a)*r);if(d.y>.72&&Math.abs(d.x)<.7||d.z>.5&&Math.abs(d.x)<.62&&d.y>.1)continue;
+   const m=part(tuft,k++%7?coat:light,[ABD.c[0]+d.x*ABD.r[0],ABD.c[1]+d.y*ABD.r[1],ABD.c[2]+d.z*ABD.r[2]],[1,1,1],abd);m.quaternion.setFromUnitVectors(UP,q.copy(d).add(lean).normalize());m.castShadow=false;}
+  for(let i=0;i<46;i++){const y=1-(i+.5)/46*.9,r=Math.sqrt(1-y*y),a=i*2.39996,d=V(Math.cos(a)*r,y,Math.sin(a)*r);if(d.z<-.25)continue;const m=part(tuft,coat,[CEPH.c[0]+d.x*CEPH.r[0],CEPH.c[1]+d.y*CEPH.r[1],CEPH.c[2]+d.z*CEPH.r[2]],[1,.9,1],body);m.quaternion.setFromUnitVectors(UP,q.copy(d).add(lean).normalize());m.castShadow=false;}}
  // The saddle sits on the top of the abdomen, a little forward of its middle; a strap goes round the abdomen under it.
  const SEAT_DIR=V(0,.97,-.24).normalize(),seatT=1/Math.hypot(SEAT_DIR.x/ABD.r[0],SEAT_DIR.y/ABD.r[1],SEAT_DIR.z/ABD.r[2]),SEAT=[ABD.c[0],ABD.c[1]+SEAT_DIR.y*seatT,ABD.c[2]+SEAT_DIR.z*seatT];
  {const k=Math.sqrt(1-((SEAT[2]-ABD.c[2])/ABD.r[2])**2);part(new T.TorusGeometry(1,.045,8,40),strap,[0,ABD.c[1],SEAT[2]],[ABD.r[0]*k+.02,ABD.r[1]*k+.02,1],abd).castShadow=false;}
@@ -77,7 +81,6 @@ export function createSpider(T,{logos={},rider=null}={}){
  part(sphere,leather,[0,.07,0],[.36,.1,.42],saddle);part(sphere,leather,[0,.14,.36],[.32,.13,.09],saddle);
  part(cyl,strap,[0,.2,-.36],[.05,.22,.05],saddle);part(ball,leather,[0,.32,-.36],[.09,.07,.09],saddle);
  const seat=new T.Group();seat.position.set(0,.14,.02);saddle.add(seat);
- const skins=flankLogos(T,abd,logos,{cy:ABD.c[1],cz:ABD.c[2],rx:ABD.r[0],ry:ABD.r[1],rz:ABD.r[2],w:1.25,h:.36,y:ABD.c[1]-.15,z:ABD.c[2]+.1});
 
  // ---- The legs: a femur from the head-chest up to a high knee, a banded tibia down to a round foot. Built along +y and turned into place every frame. ----
  const legs=[];
@@ -149,5 +152,6 @@ export function createSpider(T,{logos={},rider=null}={}){
   rider.head.rotation.y*=1-run;rider.head.rotation.z*=1-run; // she looks about while it stands (girl.js), ahead while it runs
  }
  update(0,0,0);
+ const skins=laidLogos(T,group,logos,{y:1.55,z:1.5,w:1.2,h:.38,lift:.125},o=>abd.children.includes(o)); // on the curve of the abdomen, clear of the fuzz
  return {group,update,skins,seat,honk(){rear=1;},get rearing(){return rear>0;}};
 }

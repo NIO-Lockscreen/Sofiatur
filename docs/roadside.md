@@ -45,7 +45,8 @@ deciduous, 50 ha mixed), 191 ha of it within 330 m of a drawn road or a house, w
 
 **Furniture** (253): bench 80, bin 49, post box 7, recycling 10, picnic table 16, bicycle stand 43, flagpole 4, communication mast 6 and
 lighting mast 19 (Dalgård's floodlights), 8 towers of the power line (6 lattice towers and 2 portals; OSM `power=tower`, NVE; all drawn as lattice towers), playground node 11.
-The playgrounds in `data.areas` (56) get their equipment from the area. 47 car parks (3.1 ha) were mapped but not drawn.
+The playgrounds in `data.areas` (56) get their equipment from the area. 47 car parks (3.1 ha) were mapped but not drawn. (25 of them were still left out until 22 December 2026, because their outline touches a road or a wall, as most car parks do. All 47 are drawn now, and flowers,
+grass tufts and seeded trees keep off them.)
 
 **Not used, and why.** NVDB Belysningspunkt (693) and Lysmast (525) are the road authority's lamps: the street details draw the 118 OSM
 lamps and the lights belong to someone else; `fetch-nvdb.py` can fetch them (types 87 and 181) if wanted: they are left out of the committed cache to keep it small. NVDB Skiltplate
@@ -65,7 +66,9 @@ mapped only where an OSM contributor has drawn them: most houses have none in th
   default by kind.
 - **Driveways and paths** are ribbons on the visible ground (`groundTop`), cut at buildings and roads. Steps get a stripe every 0.85 m.
   About 40 % of the driveways longer than 7 m and 2.6 m wide have a parked car at the house end (a seeded choice, not data); car parks that
-  were not drawn get a surface, bay lines and cars on about half the bays.
+  were not drawn get a surface, bay lines and cars on about half the bays. The asphalt lies on the ground as it is drawn and passes under the roads that cross it (`carPark` in `dist/road-surface.js`),
+  bays that would reach a road or a wall are left out, and lots down to 6 m wide have bays. Which bays have a car is a seeded choice, not data. A parked car (`parkedCar`) stands on
+  its four wheels, tilted as the ground is, and there is none where a bay is too steep or uneven; a bay line ends before the asphalt bends up to the aisle (`straightPart`).
 - **Trees.** Five species as instanced low-poly models (spruce, pine, birch, rowan, large broadleaf; 24 to 48 triangles) and shrubs (12), in one
   `InstancedMesh` per species and 320 m chunk, with a size, a width and a tint of their own. They are chunks of the world: the same distance
   and shadow rules. Mapped trees stand where OSM and NVDB put them. Forest: AR5 cells and OSM wood areas, one tree per 80 m² within 35 m of a
@@ -94,6 +97,9 @@ the game draws it standing on the smoothed ground, so a wall that holds back a b
   `addRoadside` takes 0.6 to 1.0 s of it; the old trees took about 1 s.
 - Draw calls per frame at chase height (renderer.info): 59 to 150 at the junction, 62 to 144 at Dalgård, 28 to 52 at Lianvannet; triangles per frame +28 %, +14 %, +33 %.
 - `dist/map.json` grows by 316 kB (barriers 79 kB, ways 100 kB, AR5 57 kB, trees and areas 70 kB).
+
+**22 December 2026**, with all 47 car parks and 346 parked cars (207 before): 146,000 merged and 529,000 instanced triangles, 19.9 % more than the old trees (the limit is 20 %). To make room for them the
+undersides of things that stand on the ground are no longer built.
 
 ## Tests
 

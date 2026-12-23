@@ -7,7 +7,7 @@
 import json,math,collections
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from map_fixes import in_added,fit_circle
+from map_fixes import in_added,fit_circle,MUNKVOLL_LIGHTS,MUNKVOLL_WEST
 
 M=Path('dist/map.json');D=json.loads(M.read_text());lon0,lat0=D['origin'];sx=111320*math.cos(math.radians(lat0))
 in_region=lambda x,z:-220<x<2220 and -700<z<820 or in_added(x,z)
@@ -170,6 +170,23 @@ for n,t in NT.items():
    if (oneway in ('yes','1','true') and step==1) or oneway=='-1' and step==-1:continue
    x,z=walk(ids,i,step,7.5);dx,dz=unit(N[n][0]-x,N[n][1]-z);signals.append({'p':[R(x),R(z)],'d':[R(dx,3),R(dz,3)],'r':rid,'o':'n'+n})
 
+# Lights with a crossing in front (22 December 2026): the stop line lies before the crossing, not between it and the junction. Road photos at Munkvoll show it about
+# 5.4 m from the middle of the crossing (Statens vegvesen, Vegbilder, FV6656 metres 2150 to 2190, July 2025), and white stripes on that crossing although OSM only says
+# crossing=traffic_signals. m=1: striped, but without the blue signs of a crossing without lights. The other arm has no photo and gets the same distance.
+STRIPED_AT_LIGHTS={'w963312312'}
+def before_crossings(signals,crossings,on_road):
+ for c in crossings:
+  if c['o'] in STRIPED_AT_LIGHTS:c['m']=1
+ for g in signals:
+  for c in crossings:
+   ux,uz=c['p'][0]-g['p'][0],c['p'][1]-g['p'][1];back=-(ux*g['d'][0]+uz*g['d'][1])
+   if not 0<back<12 or abs(ux*g['d'][1]-uz*g['d'][0])>2:continue # `back`: the line lies this far past the crossing
+   (x,z),(dx,dz),rid=on_road(c['p'][0]-g['d'][0]*5.4,c['p'][1]-g['d'][1]*5.4)
+   k=1 if dx*g['d'][0]+dz*g['d'][1]>0 else -1;g.update(p=[round(x,2),round(z,2)],d=[round(dx*k,3),round(dz*k,3)],r=rid)
+def on_road(x,z):
+ _,rid,k,t=nearest_road(x,z,5);p=ROADS[rid]['p'];return project(x,z,p[k],p[k+1])[:2],t,rid
+before_crossings(signals,crossings,on_road)
+
 # --- Roundabouts ---------------------------------------------------------------------------------------------------------------
 # Every circle gets a kerbed island in the middle (dist/street-details.js) and haitenner on each arm that enters it: in Norway a
 # roundabout is always entered giving way to the traffic in the circle, but OSM only maps a few of the give-way points. The circle
@@ -319,7 +336,20 @@ for i,w in WAYS.items():
 # --- Street lamps ----------------------------------------------------------------------------------------------------------
 lamps=[[R(N[n][0]),R(N[n][1])] for n,t in NT.items() if t.get('highway')=='street_lamp' and in_region(*N[n])]
 
-D['street']={'crossings':crossings,'give_way':give,'stop':stops,'traffic_signals':signals,'islands':islands,'turning_circles':turning,'roundabouts':roundabouts,'tables':tables,'paths':paths,'lamps':lamps,
+# The way through the lights at Munkvoll is parted there (map_fixes.add_munkvoll_lanes): what lies west of the lights belongs to the western part.
+for g in crossings+give+stops+signals+tables:
+ if g['r']=='1099493496' and g['p'][0]<N[MUNKVOLL_LIGHTS][0]:g['r']=MUNKVOLL_WEST
+# Lane markings from the road photos (22 December 2026): Bøckmans veg at Munkvoll, Fv. 6656 metres 2193-2250. s: metres along the road from its first point, v: metres to the
+# right of its middle. dash: lines of l metres with g metres between, w wide, y: yellow; arrow: the tip at s, t: which way it points.
+MARKINGS=[
+ {'r':MUNKVOLL_WEST,'k':'dash','v':-1.6,'s':[1.5,13.5],'l':3,'g':1.5,'w':.12,'y':1}, # between the directions, beside the splitter island
+ {'r':MUNKVOLL_WEST,'k':'dash','v':-1.6,'s':[16,34],'l':1,'g':3,'w':.12},
+ {'r':MUNKVOLL_WEST,'k':'dash','v':1.6,'s':[8,34],'l':1,'g':3,'w':.12}, # between straight on and right
+ *[{'r':MUNKVOLL_WEST,'k':'arrow','v':v,'s':s,'t':t} for s in (7.5,23.5) for v,t in ((0,'ahead'),(3.2,'right'))],
+ {'r':'1099493496','k':'dash','v':-2.95,'s':[33,105],'l':1,'g':2,'w':.12}, # the lay-by in front of the school
+]
+
+D['street']={'crossings':crossings,'give_way':give,'stop':stops,'traffic_signals':signals,'markings':MARKINGS,'islands':islands,'turning_circles':turning,'roundabouts':roundabouts,'tables':tables,'paths':paths,'lamps':lamps,
  'source':'OpenStreetMap (ODbL), byasen.osm; see docs/street-details.md'}
 M.write_text(json.dumps(D,ensure_ascii=False,separators=(',',':')))
 zebra=sum(c['z'] for c in crossings)

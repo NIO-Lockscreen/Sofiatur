@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {createRoadSurface} from './dist/road-surface.js';
-import {addRoadside} from './dist/roadside.js';
+import {addRoadside,parkedCar,straightPart} from './dist/roadside.js';
 import {SPECIES} from './dist/trees.js';
 import {streetSegments,segmentIndex,projectPoint} from './dist/transit-geometry.js';
 import {KERB_BAND} from './dist/street-details.js';
@@ -48,15 +48,22 @@ const distanceSegment=(x,z,a,b)=>projectPoint([x,z],a,b).distance;
 // world.js's clear(), as it is there (the assertion on the source below keeps the copy honest)
 const clear=(x,z)=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const a=obstacles.get((Math.floor(x/40)+dx)+','+(Math.floor(z/40)+dz))||[];for(const o of a){if(o.road&&distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4)return false;if(o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3])return false;}}return true;};
 const world=fs.readFileSync('dist/world.js','utf8');
-assert.ok(world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+4'),'clear() is the rule this test copies');
+assert.ok(world.includes('function clear(x,z,margin=4)')&&world.includes('distanceSegment(x,z,o.road[0],o.road[1])<o.road[2]/2+margin'),'clear() is the rule this test copies');
 assert.ok(world.includes('addRoadside({')&&world.includes('segments:roadSegments')&&world.includes('index,clear'),'world.js draws the roadside with the road segments, its obstacle index and clear()');
 assert.ok(!world.includes('for(let n=0;n<12000;n++)'),'The old random tree loops are gone');
 assert.ok(world.includes('chunks.push(...roadside.chunks)'),'The instanced trees are chunks like the rest (distance and shadow culling)');
 assert.ok(fs.readFileSync('dist/software-renderer.js','utf8').includes('isInstancedMesh'),'The software fallback draws instanced meshes too');
+// A parked car stands with its wheels on the ground, on a slope too, and there is none where the ground is too steep or uneven; a bay line ends before the asphalt bends up to the aisle.
+{const car=g=>{const v=[];return {ok:parkedCar((a,b,c,d)=>v.push(a,b,c,d),g,3,-2,.7,'#fff'),v};},slope=(x,z)=>5+.15*x-.08*z,{ok,v}=car(slope);assert.ok(ok&&v.length===56,'14 faces');
+ const over=v.map(([x,y,z])=>y-slope(x,z));assert.ok(Math.min(...over)>.05&&Math.min(...over)<.09&&Math.max(...over)<1.5,'wheels on the slope');assert.ok(v.every(([x,,z])=>Math.hypot(x-3,z+2)<2.45),'no longer than a car');
+ assert.equal(car((x,z)=>.3*x).ok,false,'none on a steep bank');assert.equal(car((x,z)=>Math.hypot(x-4.55,z+2.26)<.4?.6:0).ok,false,'none where one wheel would hang');
+ const line=straightPart(x=>x>4?(x-4)*.4:0,[0,0],[5,0]);assert.ok(line[0][0]===0&&line[1][0]>3.2&&line[1][0]<4.3,'the line ends where the ground bends');assert.equal(straightPart(x=>Math.abs(x-2.5)*.5,[0,0],[5,0]),null);}
 const primitives={tris:0,quads:0,boxes:0};
 const draw=()=>{primitives.tris=primitives.quads=primitives.boxes=0;obstacles.forEach((v,k)=>{});
  const bucket=()=>({}),tri=()=>primitives.tris++,quad=()=>primitives.quads++,box=()=>primitives.boxes++;
- const started=performance.now(),out=addRoadside({T,scene:new T.Scene(),data,height,ground:surface.groundTop,roadTop:(x,z)=>surface.heightAt(x,z)??height(x,z)+.39,onSurface,bucket,tri,quad,box,segments,index:indexAt,clear,lakeAt:()=>false});
+ // the car parks are laid by the road surface, as world.js does it (pavedPoly)
+ const pave=(poly,colour,lift,holes=[],under=false)=>{let n=0;const p=poly.slice();if(p[0]+''===p.at(-1)+'')p.pop();if(under)surface.carPark(T,p,lift,()=>n++);else surface.onGround(T,p,holes,()=>n++);return n;};
+ const started=performance.now(),out=addRoadside({T,scene:new T.Scene(),data,height,pave,ground:surface.groundTop,roadTop:(x,z)=>surface.heightAt(x,z)??height(x,z)+.39,onSurface,bucket,tri,quad,box,segments,index:indexAt,clear,lakeAt:()=>false});
  out.ms=performance.now()-started;return out;};
 const a=draw(),b=draw(),ms=Math.min(a.ms,b.ms);
 assert.deepEqual(a.trees.map(t=>[t.x,t.z,t.sp,t.h]),b.trees.map(t=>[t.x,t.z,t.sp,t.h]),'The same trees grow on every run');

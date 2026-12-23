@@ -41,7 +41,8 @@ not an architectural survey or a guarantee of present-day conditions.
 - Museum frontage (2 July 2023, Reinhard Dietrich, CC BY-SA 4.0):
   <https://commons.wikimedia.org/wiki/File:Stra%C3%9Fenbahnmuseum_Trondheim.jpg>.
   Dark vertical timber, pale corrugated pitched roof, repeated tall silver-framed
-  glazed bays and white museum wordmark on dark sign. OSM 89233421.
+  glazed bays and white museum wordmark on dark sign. OSM 89233421. The name's place along the
+  wall and the benches are an estimate; the name stops before the entrance wing.
 - Old three-door hall (2 July 2023, Reinhard Dietrich, CC BY-SA 4.0):
   <https://commons.wikimedia.org/wiki/File:Wagenhalle_Museum.jpg>.
   Charcoal timber, white gable trim, red sliding doors numbered 11–13. OSM 89233428.
@@ -62,12 +63,21 @@ not an architectural survey or a guarantee of present-day conditions.
     barge boards. Sunny Beach Solstudio has a large dark board with yellow letters and an orange
     sun badge on the west gable facing the junction ("Åpent 07–23 alle dager"), and a second sign
     over its door on the north wall. Byåsen Fotklinikk's plate is by the east door. Earlier pale
-    grey colours are replaced.
+    grey colours are replaced. A dark railing follows the kerb round the corner by the lights
+    (m02173, m02190; the road database has it on the middle of the road, `MOVED` in
+    `add-roadside.py`). The south side faces the tram and is in no road photo: its windows, door and
+    sign are an estimate. They hung 4.5 m out from the wall, for a porch that neither OSM nor the
+    survey has, until 22 December 2026.
   - Sabrura (Bøckmans veg 113, OSM 186841226; the OSM point for the restaurant lies in this
     footprint): dark green vertical boards, red-brown tiled gable roof, white window frames,
     chimney. The round Sabrura badge and "TAKEAWAY" are on the east gable facing the side road.
+    Corrected on 22 December 2026 (m02190): roof edges dark like the walls, a tall window, the door
+    and an opening on the gable, two windows on the south side, a planter, a clay pipe and a steel
+    flue, asphalt in front. The two halves of its measurement had changed places, so the low part
+    stood in front and the badge hung in the air over it.
   - Lille Szechuan Byåsen (Bøckmans veg 113, OSM 186841234): white two-storey house with a
-    red-brown tiled roof. The name is painted in red and black on the east gable. There is a
+    red-brown tiled roof. The name is painted on the east gable: LILLE and BYÅSEN dark, SZECHUAN
+    red, with one small window above and none beside it (m02190, m02210). There is a
     timber balcony on the south side. The white annex (OSM 186841240) has a flat roof.
   - Skolemuseum (OSM 295892550): white boarded school house, grey slate roof, dark green window
     frames. Bøckmans veg 108/108B and the garage have grey-green boards and dark tiled roofs.
@@ -89,6 +99,15 @@ not an architectural survey or a guarantee of present-day conditions.
   spur 92540874 in the depot's asphalt service lane, north of the workshop door where the user
   marked the yard, pulled 2.5 m back from the Selsbakkvegen crossing. The pantograph reaches just
   under the modelled contact wire.
+
+- Uno-X Munkvoll fuel station (OSM 211034767, tagged `building=roof`). Drawn by `addFuelCanopy` in `dist/munkvoll.js`.
+  - From the laser survey of 2022: the canopy is a shallow V, 5.4 m above the forecourt along both long edges and 4.95 m
+    over the middle, and a price pylon 7.0 m high stands 3 m outside it, towards the road. The outline is OSM's and agrees with the survey.
+  - From a road photo (FV6650, metre 3141, July 2025): yellow canopy and pylon, two grey columns on round concrete bases
+    down the middle with a pump at each, a paved forecourt with a pale slab under the canopy, "Uno" in black and a white X
+    on red by the corner nearest the road, and dark number panels on the pylon.
+  - Estimated: where along the canopy the columns and pumps stand (the photo gives 7 to 8 m between them), how far the
+    paving reaches, and the logo at the top of the pylon (a tree hides it in the photo). The game shows no prices.
 
 ## Transit and NIO
 

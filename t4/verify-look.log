@@ -1,0 +1,9 @@
+Renderer: tone curve that keeps the paint, sRGB, exposure 1.16 , soft shadows, pixel ratio 1.6 : OK
+Lights: warm sun 37 degrees up from bearing 238 , cool sky light, shadow map 2048 , snapped to texels: OK
+Sky: 11936 triangles, fog = #c8dde9 at the horizon over 48 bearings, zenith bluer, warm towards the sun, 3 hill layers, clouds drift: OK
+Ground: 127766 vertices painted in 158 ms; 538 distinct colours, lawn varies 16 %, forest floor 34 % of lawn, darker at buildings 15 %, steep ground greyer, lake bed by depth: OK
+Roads: asphalt #5f676c (darker, bluer), kerb #b3b6b2 , contrast 3.5 : OK
+Water: see-through, fresnel and glitter shader, bed by depth: OK
+WebGL unavailable: using software 3D renderer
+World: look wired in, 2350145 triangles of which the sky 11936, 849 chunks, 1710 sampled colours, built in 5217 ms: OK
+verify-look: all checks passed

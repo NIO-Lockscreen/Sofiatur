@@ -69,6 +69,16 @@ function build(){
  let triangles=0,sum=0;for(const b of buckets.values()){triangles+=b.n/9;for(let i=0;i<b.n;i++){assert.ok(Number.isFinite(b.p[i]),'finite vertex');sum+=b.p[i]*((i%7)+1);}}
  return {houses,triangles,sum,drawn,wallBase,buckets};
 }
+// ---- the lawn round a house on a slope goes round the corners without a slit (22 December 2026) ----
+{
+ const b={p:new Float32Array(2304),c:new Float32Array(2304),n:0},tri=(b,a,c,d)=>{if(b.n+9>b.p.length){const p=new Float32Array(b.p.length*2),q=new Float32Array(b.p.length*2);p.set(b.p);q.set(b.c);b.p=p;b.c=q;}b.p.set([...a,...c,...d],b.n);b.n+=9;},quad=(b,a,c,d,e)=>{tri(b,a,c,d);tri(b,a,d,e);};
+ const p=[[-7,-5],[7,-5],[7,5],[-7,5]],building={id:1,t:{building:'house'},p:[...p,p[0]]},height=(x,z)=>50-z*.75;
+ const small={...data,buildings:[building],measured:{}},houses=createHouses({T,scene:{add(){}},data:small,height,bucket:()=>b,tri,quad,box:()=>{},groundPoly:()=>{},junctionBuildings:{style:()=>({}),add:()=>null,details:()=>{}},buildingStyles:{}});
+ houses.add({building,p,cx:0,cz:0,area:140,wallBase:new Map(),houseBounds:[]});
+ const top=(x,z)=>{let best=-Infinity;for(let i=0;i<b.n;i+=9){const [ax,ay,az,bx,by,bz,cx,cy,cz]=b.p.subarray(i,i+9),d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)continue;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;if(u<-1e-6||v<-1e-6||u+v>1+1e-6)continue;const y=u*ay+v*by+(1-u-v)*cy;if(y<52)best=Math.max(best,y);}return best;};
+ const lawn=top(0,5.3);assert.ok(lawn>height(0,5.3)+.5,'the lawn is filled up below the house: '+lawn);
+ for(const s of [-1,1])for(let k=0;k<=10;k++){const a=k/10*Math.PI/2,r=.3,y=top(s*(7+Math.sin(a)*r),5+Math.cos(a)*r);assert.ok(Math.abs(y-lawn)<.03,`level round the corner: ${y} beside ${lawn} at ${k}`);}
+}
 const t0=Date.now(),first=build(),ms=Date.now()-t0,second=build();
 assert.equal(first.triangles,second.triangles,'same triangles on every run');assert.equal(first.sum,second.sum,'same vertices on every run');
 const s=first.houses.stats;
@@ -76,7 +86,8 @@ const s=first.houses.stats;
 assert.ok(first.triangles<1330000,'house triangles '+first.triangles);
 assert.ok(first.triangles/first.drawn<260,'triangles per building '+first.triangles/first.drawn);
 assert.ok(s.doors>.8*s.buildings*.85,'most buildings have a door: '+s.doors+' / '+s.buildings);
-assert.ok(s.windows>60000&&s.chimneys>1000&&s.verandas>100&&s.balconies>100&&s.seams>5000,JSON.stringify({w:s.windows,c:s.chimneys,v:s.verandas,b:s.balconies,s:s.seams}));
+// most houses have one storey and a loft since they are as high as measured (22 December 2026), so there are fewer windows (79 826 before)
+assert.ok(s.windows>50000&&s.chimneys>1000&&s.verandas>100&&s.balconies>100&&s.seams>5000,JSON.stringify({w:s.windows,c:s.chimneys,v:s.verandas,b:s.balconies,s:s.seams}));
 assert.ok(s.lod[2]>3000&&s.lod[0]>100,'detail levels follow the drivable network '+s.lod);
 assert.equal(first.wallBase.size,first.drawn,'wallBase for every building (other modules read it)');
 // the palettes: every colour family is used, nothing outside them

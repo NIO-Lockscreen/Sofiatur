@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
-import {createRoadSurface} from './dist/road-surface.js';
+import {createRoadSurface,LINES} from './dist/road-surface.js';
 import {addStreetDetails,PATH_COLOURS} from './dist/street-details.js';
 import {fillet,bendRadius,maxGrade,pointKey} from './dist/road-geometry.js';
 import {roadWidth} from './dist/transit-geometry.js';
@@ -112,7 +112,8 @@ const chainAt=(c,s)=>{let lo=0,hi=c.s.length-1;s=Math.max(0,Math.min(c.len,s));w
  for(const q of quads)for(const [u,v] of [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]]){const P=k=>q[0][k]*(1-u)*(1-v)+q[1][k]*u*(1-v)+q[2][k]*u*v+q[3][k]*(1-u)*v,x=P(0),z=P(2);if(x>end[0]||z>end[1])continue;above.push(P(1)-visible(x,z));}
  globalThis.document=globalDocument;
  const hidden=above.filter(v=>v<.05).length/above.length,proud=above.filter(v=>v>.5).length/above.length,med=pct(above,.5);
- assert.ok(quads.length>5000&&hidden<=.01&&proud<=.01&&med>.15&&med<.3,`paths lie on the visible ground (${(hidden*100).toFixed(2)} % hidden, ${(proud*100).toFixed(2)} % stand out, median ${med.toFixed(3)} m above it)`);
+ // since 22 December 2026 a path is level from side to side (path-bed.js, verify-paths.mjs), so on a slope its downhill edge stands out, over a grass bank
+ assert.ok(quads.length>3000&&hidden<=.003&&proud<=.2&&med>.1&&med<.3,`paths lie on the visible ground (${(hidden*100).toFixed(2)} % hidden, ${(proud*100).toFixed(2)} % stand out, median ${med.toFixed(3)} m above it)`);
  console.log(`Paths: ${quads.length} path pieces, ${above.length} samples: ${(hidden*100).toFixed(2)} % under the visible ground, ${(proud*100).toFixed(2)} % more than 0.5 m over it, median ${med.toFixed(3)} m above it (the lift): OK`);}
 
 // 12. No verge strip lies above a carriageway: sampled inside every strip, the drawn road below is not more than 5 cm under the strip (a bridge deck over it does not count).
@@ -168,3 +169,11 @@ const chainAt=(c,s)=>{let lo=0,hi=c.s.length-1;s=Math.max(0,Math.min(c.len,s));w
   const mean=ns.reduce((s,v)=>[s[0]+v[0],s[1]+v[1],s[2]+v[2]],[0,0,0]),ml=Math.hypot(...mean);for(const v of ns)spread=Math.max(spread,Math.acos(Math.min(1,(v[0]*mean[0]+v[1]*mean[1]+v[2]*mean[2])/ml))*180/Math.PI);tilt=Math.max(tilt,Math.atan(g.slope)*180/Math.PI);}
  assert.ok(spread<2,`ring asphalt normals within ${spread.toFixed(2)} degrees of one another: no spokes`);
  console.log(`Roundabouts: ${rings.length} rings round to ${(worst.round*100).toFixed(1)} cm, islands centred to ${(worst.centre*100).toFixed(1)} cm, asphalt in its plane to ${(worst.flat*1000).toFixed(2)} mm (${samples} quad corners; planes tilt up to ${tilt.toFixed(1)} degrees), island rims to ${(worst.rim*100).toFixed(1)} cm, ${lanes} lane mouths without a kerb band above the asphalt, normals within ${spread.toFixed(2)} degrees (no spokes): OK`);}
+// Lane lines (22 December 2026): every piece lies on the asphalt, off the zebra crossings, in the pattern the photos show at that place; edge lines only where the photos show them.
+{const near=(x,z)=>LINES.reduce((m,q)=>{const d=Math.hypot(q[0]-x,q[1]-z);return d<m[0]?[d,q[2]]:m;},[Infinity])[1],count={short:0,long:0,double:0},edge={short:0,long:0,double:0};
+ for(const [list,sum] of [[surface.dashes,count],[surface.edgeLines,edge]])for(const d of list){const mx=(d[0][0]+d[2][0])/2,mz=(d[0][2]+d[2][2])/2;sum[near(mx,mz)]+=Math.hypot(d[0][0]-d[3][0],d[0][2]-d[3][2]);
+  for(const [x,y,z] of d){const h=surface.heightAt(x,z,y);assert.ok(h!==null&&y-h>.01&&y-h<.09,`lane line at ${x.toFixed(0)},${z.toFixed(0)} is ${h===null?'off the road':(y-h).toFixed(3)+' m over it'}`);}
+  assert.ok(!data.street.crossings.some(c=>c.z&&Math.hypot(c.p[0]-mx,c.p[1]-mz)<2.2),'no lane line on a zebra crossing');}
+ assert.ok(count.short>500&&count.long>700&&count.double>300,'all three patterns are painted');assert.equal(edge.short,0,'no edge lines north of Dalgårdbrua');assert.ok(edge.long>1500&&edge.double>250,'edge lines south of it');
+ assert.ok(surface.linesHidden<200,'few pieces are covered');
+ console.log(`Lane lines: ${count.short|0} m of short and ${count.long|0} m of long dashes, ${count.double|0} m of double line, ${(edge.long+edge.double)|0} m of edge line, all on the asphalt (${surface.linesHidden} of ${surface.linesHidden+surface.dashes.length+surface.edgeLines.length} pieces left out where another road covers them): OK`);}

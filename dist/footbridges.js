@@ -8,8 +8,10 @@ export const CLEARANCE=4.7; // m from the road to the underside of a deck (Norwe
 export const DECK_T=.45; // the slab and its edge beams
 export const MAX_SLOPE=1/8,RAMP_SLOPE=1/10; // the steepest allowed, and what a ramp is built to (1:10)
 export const TUNNEL_H=2.8,ROOF_T=.6,WALL_T=.35; // clear height of an underpass, roof slab, retaining and portal walls
-export const LIFT=.24; // paths lie this far over the ground (street-details.js PATH_LIFT for a cycleway)
+export const LIFT=.12; // paths lie this far over the ground (street-details.js PATH_LIFT for a cycleway)
 const FILL_H=1.6; // a ramp lower than this over the ground is closed with concrete sides, higher ones stand on piers
+// railing colours seen in the road photos of July 2025: Stavset Gangbru dark green-grey, the path bridge beside Kystadbrua blue-green like the road bridge
+const RAILS={w191325644:'#46524d',w101187272:'#35606b'};
 const COL={CONCRETE:'#b6b7b0',EDGE:'#c8c9c2',UNDER:'#cbccc4',DARK:'#22272a',INSIDE:'#3c4144',CEIL:'#2a2e30',ASPHALT:'#6d7573',RAIL:'#8f989b',TIMBER:'#8c6d4b',TIMBER_DARK:'#6f5339',STEP:'#c2c2bb',PIER:'#aeb0a9',LAMP:'#f7f2cc',BLUE:'#1f57a8',WHITE:'#f1f1e8',POLE:'#7f898d'};
 export const COLOURS=COL;
 const unit=(x,z)=>{const l=Math.hypot(x,z)||1;return [x/l,z/l];};
@@ -228,7 +230,7 @@ export function addFootbridges({data,surface,terrain=data.terrain,bucket,quad,bo
 
  // ---- footbridges ------------------------------------------------------------------------------------------------------------------
  for(const B of plan.bridges){
-  const {st,G,Y,solid,w,n}=B,timber=B.k==='span'&&w<3,deck=timber?COL.TIMBER:COL.ASPHALT,face=timber?COL.TIMBER_DARK:COL.CONCRETE,rail=timber?COL.TIMBER_DARK:COL.RAIL,T=timber?.22:DECK_T;
+  const {st,G,Y,solid,w,n}=B,timber=B.k==='span'&&w<3,deck=timber?COL.TIMBER:COL.ASPHALT,face=timber?COL.TIMBER_DARK:COL.CONCRETE,rail=timber?COL.TIMBER_DARK:RAILS[B.id]||COL.RAIL,T=timber?.22:DECK_T;
   const at=(i,o,h)=>[st.X[i]+st.NX[i]*o,Y[i]+h,st.Z[i]+st.NZ[i]*o],step=2;
   const hw=w/2,edge=timber?0:.4;
   for(let i=0;i<n;i+=step){const j=Math.min(n,i+step),bk=bucket(st.X[i],st.Z[i]);

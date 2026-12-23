@@ -48,6 +48,32 @@ def apply_road_widths(data):
     return count
 
 
+# Bøckmans veg between the roundabout and the lights at Munkvoll (22 December 2026). The road authority's photos (Vegbilder, Fv. 6656 metre 2193-2250, 14 July 2025) show three
+# equal lanes there: one to the roundabout, one straight on and one to the right into Selsbakkvegen. The laser terrain model (0.5 m grid) gives 9.3 m between the kerbs by the
+# roundabout, 9.5 in the middle and 10.0 at the stop line; 9.6 is drawn all along. OSM has one way from the roundabout to the east side of the junction, and NVDB's mean for it
+# (6.1 m) is right only east of the lights, so the way is parted at the lights. 'lanes': along the road's points, and against them.
+MUNKVOLL_LIGHTS, MUNKVOLL_WEST = '91783986', '1099493496w'
+# In front of the school east of the lights the north kerb steps back 2.7-2.8 m between x 1608 and 1670 (laser terrain model and photo metre 2110-2170): a lay-by with
+# a dashed line along the lane. side: +1 right of the road's direction, -1 left; from, to: metres along the road between the ends of its two tapers; d: depth; t: tapers.
+SCHOOL_LAY_BY = {'side': -1, 'from': 32.0, 'to': 106.0, 'd': 2.75, 't': [4.0, 7.0]}
+
+
+def add_munkvoll_lanes(data):
+    roads = data['roads']
+    if any(str(r['id']) == MUNKVOLL_WEST for r in roads):
+        return False
+    k = next((i for i, r in enumerate(roads) if str(r['id']) == '1099493496'), None)
+    if k is None:
+        return False
+    road, node = roads[k], [round(v, 2) for v in data['nodes'][MUNKVOLL_LIGHTS]]
+    at = road['p'].index(node)
+    west = {**road, 'id': MUNKVOLL_WEST, 'p': road['p'][:at + 1], 'width': 9.6, 'lanes': [2, 1]}
+    road['p'] = road['p'][at:]
+    road['bays'] = [dict(SCHOOL_LAY_BY)]
+    roads.insert(k, west)
+    return True
+
+
 # Roundabouts: diameter (m) of the grass island, measured on the Esri aerial photo (the green area found by colour,
 # checked by eye at 1:60), by the OSM ring way. The ring nodes in OSM lie 1-2.5 m further out than the middle of the
 # carriageway (the mapper traced the outer part of the circle), so the game drew the islands 4-7 m too wide: Kystadlia

@@ -1,0 +1,15 @@
+Fillets: pure, tangent, circular, limited by the segments: OK
+Fixed points: 472 edge ends and ring nodes exactly where the map has them: OK
+Edge lines: 817 edges, continuous and through their nodes: OK
+Cross slope: 23378 samples, 99.70 % at most 3 %, 99th percentile 0.76 % (median 0.00 %); 163 throat samples tilt into a steep corner, 99th percentile 17.9 %: OK
+Profile: 99.49 % of 77.5 km without kinks over 6 % per 8 m; grade median 4.9 %, 99th 25.1 %, max 37.3 %: OK
+Coverage: 165339 samples within half a width of the centre lines, 9 uncovered: OK
+Junctions: 824 of 829 patches cover their hubs and curb returns completely (5 leave a small notch); 2297 arm mouths, 12 step more than 3 cm (worst 45.0 cm): OK
+Ground: 195255 samples on the carriageway, 3 not below it (closest 0.099 m): OK
+Bridge deck straight, 8 rings round: OK
+Wedges: 21017 ground samples between arms within 24 m of a node, 11 more than 0.3 m above the arm's road (worst 0.83 m): OK
+Paths: 5258 path pieces, 25346 samples: 0.01 % under the visible ground, 14.88 % more than 0.5 m over it, median 0.225 m above it (the lift): OK
+Verges: 40975 strips, 7 lie over a carriageway: OK
+Bridges: 2 decks, 66 sample points under them with the ground untouched, no patch or verge on a deck: OK
+KIWI chargers stand beside the parking bays, at least 1 m from any drawn road: OK
+Roundabouts: 8 rings round to 6.0 cm, islands centred to 0.6 cm, asphalt in its plane to 0.00 mm (2312 quad corners; planes tilt up to 11.3 degrees), island rims to 0.2 cm, 47 lane mouths without a kerb band above the asphalt, normals within 0.00 degrees (no spokes): OK

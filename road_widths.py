@@ -93,8 +93,10 @@ ROAD_WIDTHS = {
     '1443998975': 4.5,
     '1443998976': 4.5,
     # Bøckmans veg (FV6656)
-    '697301988': 7.3,
-    '1099493496': 6.1,
+    # NVDB's mean for the long stretch east of Munkvoll is 7.3 m, but the kerbs in the laser terrain model (0.5 m grid) stand 6.2 m apart in 237 of 252
+    # cross-sections (half of them between 5.9 and 6.4), 22 December 2026
+    '697301988': 6.2,
+    '1099493496': 6.1, # east of the lights; west of them map_fixes.add_munkvoll_lanes
     # one-way carriageways beside splitter islands (a single lane each):
     '22903047': 4.0,
     '1099493495': 4.0,

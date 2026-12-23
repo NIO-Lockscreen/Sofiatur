@@ -187,7 +187,7 @@ n_osm=len(barriers)
 # same OSM line (within 3.5 m) it is the same thing: the OSM line stays and, unless OSM gives a height, takes NVDB's height, material and colour; only
 # the stretches of the NVDB object that OSM has no line for are added.
 NV=json.loads(NVDB_FILE.read_text())['types'] if NVDB_FILE.exists() else {}
-COLOURS={'rød':'#9a3f33','blå':'#3d5f8f','brun':'#6f4f38','ubehandlet':'#a88a62','kvit':'#e8e6de','hvit':'#e8e6de','grønn':'#4f7a52','grå':'#8f9594','svart':'#3a3c3d'}
+COLOURS={'rød':'#9a3f33','blå':'#3d5f8f','brun':'#6b5a49','ubehandlet':'#9c917c','kvit':'#e8e6de','hvit':'#e8e6de','grønn':'#4f7a52','grå':'#8f9594','svart':'#3a3c3d'}
 def colour_of(s):
  s=(s or '').lower()
  for k,v in COLOURS.items():
@@ -236,9 +236,14 @@ for o,p in nvdb_items('rekkverk'):
  if 'Brurekkverk' in typ or 'Plassering på bru' in e:continue # bridges draw their own railings
  if 'Betong' in typ:nvdb_barrier('rekkverk','rekkverk','wall',o,p,'wall','concrete',.9,None)
  else:nvdb_barrier('rekkverk','rekkverk','guardrail',o,p,'guardrail','tube' if 'rør' in typ else 'beam',.8,None,post='tre' if 'trestolper' in typ else 'stål')
+# The database puts the railing at the lights at Munkvoll on the road's centre line. In the road photos (FV6656 m02173 and m02190, 14 July 2025) it is black and follows the
+# kerb round Palermo's corner, from the crossing on Bøckmans veg into Selsbakkvegen; its 8 m are laid along the kerb there (22 December 2026).
+MOVED={'169958695':([[1584.5, 145.5], [1582.2, 147.2], [1581.1, 148.9], [1580.2, 152.0]],'#2c3134')}
 for o,p in nvdb_items('gjerde'):
  e=o.get('e',{});typ=e.get('Type','');h=num(e.get('Høyde, gjennomsnitt'),1.2)
  sub='mesh' if 'Flettverk' in typ else 'rail' if 'rør' in typ or 'Gelender' in e.get('Bruksområde','') else 'picket'
+ if str(o['id']) in MOVED:
+  p,c=MOVED[str(o['id'])];add_barrier('fence','rail',p,h,f"n{NV['gjerde']['typeid']}:{o['id']}",c);nv_count['gjerde']+=1;continue
  nvdb_barrier('gjerde','gjerde','fence',o,p,'fence',sub,h,{'Galvanisert':'#9ca2a2','Lakkert':'#4a5258','Malt':'#6d5a48','Impregnert':'#7b6a52','Beiset':'#6b4f3a'}.get(e.get('Overflatebehandling')) if sub!='mesh' else None)
 for o,p in nvdb_items('stottekonstruksjon'):
  e=o.get('e',{});typ=e.get('Type','');h=num(e.get('Høyde, synlig, gjennomsnitt')) or num(e.get('Høyde, synlig, maksimal'),1.2)*.7
@@ -432,6 +437,14 @@ for rid,t,rel in RELS:
   for ring in rings_of(rel)['outer']:
    if any(in_region(*q) for q in ring):add_parking(ring,t,'r'+rid)
 
+# Seen in the road authority's photos of 14 July 2025 (docs/building-references.md): a timber fence where a short glass screen in NVDB had given its material to the
+# whole OSM line, and the white picket fence round the corner garden at the Munkvoll lights, which neither source has.
+for b in barriers:
+ if b['o'].startswith('w1329191724+'):b['t']='timber';b['h']=2.0
+# The phone mast at Stavset Gangbru stands on a timber-clad base (road photos FV6650 metre 5396 to 5436, July 2025: base about 3.7 m wide and 6.9 m high, mast at least 35 m)
+for f in furn:
+ if f['o']=='n12615739928':f['m']='b';f['h']=35.0
+barriers.append({'k':'fence','t':'picket','p':[[1549.5,143.9],[1559.5,141.3],[1561.2,137.5],[1560.2,131.5]],'h':1.0,'c':'#f1efe8','o':'svv:FV06656-m02210'})
 D['roadside']={'barriers':barriers,'ways':ways_out,'trees':trees,'forest':forest,'scrub':scrub,'shrubs':shrubs,'ar5':ar5,'furniture':furn,'power_lines':lines,'parking':parking,
  'source':'OpenStreetMap (ODbL), byasen.osm; Statens vegvesen NVDB (NLOD 2.0), nvdb-roadside.json; NIBIO AR5 (NLOD / CC BY 4.0), ar5-skog.json; see docs/roadside.md'}
 M.write_text(json.dumps(D,ensure_ascii=False,separators=(',',':')))

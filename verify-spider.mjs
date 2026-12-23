@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {createSpider,SPIDER_PURPLE} from './dist/spider.js';
+import {mergeRide} from './dist/merge.js';
 import {createGirlModel} from './dist/girl.js';
 
 // The spider (dist/spider.js, 11 November 2026): the model, Sofia on its saddle, the legs' inverse kinematics, the gait, the rearing up on the horn and the paint.
@@ -16,7 +17,7 @@ const world=o=>{o.updateWorldMatrix(true,false);return V(0,0,0).setFromMatrixPos
  for(let i=0;i<120;i++)s.update(dt,0,i*dt,purple);const b=new T.Box3().setFromObject(s.group),size=b.getSize(V(0,0,0));
  assert.ok(size.x>5&&size.x<6.6,'about 6 m across the feet: '+size.x.toFixed(2));assert.ok(size.z>5&&size.z<7.5,'about 6.5 m from the front feet to the back feet: '+size.z.toFixed(2));
  assert.ok(size.y>3.2&&size.y<4.4,'Sofia on the saddle is the top: '+size.y.toFixed(2));assert.ok(b.min.y>-.08,'nothing under the ground: '+b.min.y.toFixed(3));
- const n=meshes(s.group);assert.ok(n<200,'a modest number of meshes for the iPad: '+n);
+ mergeRide(T,s);const n=meshes(s.group);assert.ok(n<200,'a modest number of meshes for the iPad, once its still parts are joined as the game does: '+n);
  console.log(`Spider: a ride's API, ${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m with Sofia, ${n} meshes, nothing under the ground: OK`);}
 
 // 2. The legs: eight, femur and tibia each; every frame the knee is exactly a femur from the root and the foot exactly a tibia from the knee (the IK keeps the bones'

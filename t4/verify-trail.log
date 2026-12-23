@@ -1,0 +1,3 @@
+Trail: buffers and draw range identical to the original at 18 frames in 2 scenarios: OK
+Trail: no Float32Array.set calls, heap growth over 600 frames 156544 bytes: OK
+Trail: off, on again, jump, hide: OK

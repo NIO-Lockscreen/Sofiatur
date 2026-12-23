@@ -10,11 +10,18 @@ export const SKY={horizon:'#c8dde9',low:'#9fc6ee',mid:'#74a9e5',zenith:'#558fd4'
 export const FOG={colour:SKY.horizon,near:110,far:560}; // the fog is the colour of the sky at the horizon, so the far ground melts into it
 // The sun stands in the west-south-west, 33 degrees up (afternoon light, long soft shadows); the sky light is blue above
 // and warm olive from the ground, so shadows come out cool and lit grass warm.
-export const SUN={azimuth:238,elevation:37,colour:'#ffd9a6',intensity:2.9,distance:230};
-export const HEMI={sky:'#b0c9ea',ground:'#869160',intensity:2.05};
+// 22 December 2026: no ACES, which had greyed the sky, the grass and the white houses, but a curve that leaves a colour as it is and only rounds off the brightest
+// (toneCurve). Khronos' neutral curve does that too, but it also takes away a fixed amount of light for the gloss it expects on everything: on matt paint that turned brown timber
+// orange and charcoal black. A house painted falu red (#9a3f30) is seen as #a9432e in the sun. The sun is warm, but white houses are white in it. A weak cool light from the
+// east (FILL, no shadow) gives the walls on the shaded side some shape.
+export const SUN={azimuth:238,elevation:37,colour:'#ffe6c4',intensity:3.7,distance:230};
+export const HEMI={sky:'#a9c6f0',ground:'#8a9164',intensity:2.1};
+export const FILL={azimuth:62,elevation:26,colour:'#cfe0ff',intensity:.6};
+// 23 December 2026: more sun and less sky (3.3 and 2.5 until then): shadows are clearly darker and cooler than what stands in the sun, which is as light as it was. With the shadows of
+// far-shadows.js the houses up the hills and the woods get a sunny and a shaded side too.
 // The shadow box (2 October 2026: 124 m, 30 m ahead of the car, was 108 m and 18 m) reaches about 90 m ahead, near where the fog begins, so shadows no longer
 // appear just in front of the car; a shadow-map texel is 6 cm.
-export const RENDER={exposure:1.12,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
+export const RENDER={exposure:1.16,shadowSize:2048,shadowHalf:62,shadowAhead:30,maxPixelRatio:1.6};
 // Ground, in sRGB hex. The ground is painted per vertex from these, by land cover, slope and a little noise.
 export const GROUND={lawn:['#80a857','#8fb05e','#77a052'],meadow:['#a2a95d','#b1b064','#97a259'],forest:['#476b44','#3e5e3c','#58703f'],rock:'#8d8b7b',earth:'#9b8d6c',sand:'#a9a684',reed:'#7a8f55'};
 // Roads, kerbs and paths. Asphalt a touch darker and bluer than before, the kerb band a clean light concrete grey.
@@ -32,7 +39,7 @@ export function hash2(i,j){let h=(Math.imul(i|0,374761393)+Math.imul(j|0,6682652
 // Smooth value noise in [0,1], from a 256 x 256 table of hashes (it repeats after 256 cells: 2.4 km at the finest scale used here).
 const LATTICE=new Float32Array(65536);for(let j=0;j<256;j++)for(let i=0;i<256;i++)LATTICE[j<<8|i]=hash2(i,j);
 export function vnoise(x,z){const fi=Math.floor(x),fj=Math.floor(z),u=x-fi,v=z-fj,i=fi&255,j=fj&255,i1=(i+1)&255,j1=(j+1)&255,a=LATTICE[j<<8|i],b=LATTICE[j<<8|i1],c=LATTICE[j1<<8|i],d=LATTICE[j1<<8|i1],su=u*u*(3-2*u),sv=v*v*(3-2*v);return a+(b-a)*su+(c-a)*sv+(a-b-c+d)*su*sv;}
-const sunDirection=()=>{const az=SUN.azimuth*Math.PI/180,el=SUN.elevation*Math.PI/180;return [Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];}; // x east, z south
+const sunDirection=(l=SUN)=>{const az=l.azimuth*Math.PI/180,el=l.elevation*Math.PI/180;return [Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)];}; // x east, z south
 
 // Sets layer[index]=value for every vertex of the grid inside a polygon (even-odd over all the rings given: an outline and its islands),
 // row by row: the cost is the rows times the edges, not every cell times every edge.
@@ -44,9 +51,14 @@ function fillRings(rings,layer,value,nx,nz,step,x0,z0){
 }
 
 // ---------------------------------------------------------------- renderer, lights, fog
+// The tone curve, on linear colour after the exposure: nothing below ROUND; above it the brightest channel eases towards 1, the others with it, and fades a little to white.
+export const ROUND=.76;
+export function toneCurve(c){const p=Math.max(...c);if(p<ROUND)return c.slice();const d=1-ROUND,n=1-d*d/(p+d-ROUND),g=1-1/(.15*(p-n)+1);return c.map(v=>v*n/p*(1-g)+n*g);}
+const TONE_GLSL=`vec3 CustomToneMapping(vec3 color){color*=toneMappingExposure;float p=max(color.r,max(color.g,color.b));if(p<${ROUND})return color;
+ float d=1.-${ROUND},n=1.-d*d/(p+d-${ROUND});return mix(color*n/p,vec3(n),1.-1./(.15*(p-n)+1.));}`;
 export function configureRenderer(T,renderer){
  renderer.setPixelRatio(Math.min(devicePixelRatio,RENDER.maxPixelRatio));
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=RENDER.exposure;
+ renderer.outputColorSpace=T.SRGBColorSpace;const S=T.ShaderChunk;if(S)S.tonemapping_pars_fragment=S.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',TONE_GLSL);renderer.toneMapping=T.CustomToneMapping;renderer.toneMappingExposure=RENDER.exposure;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 }
 // Sun and sky light. follow() moves the shadow box with the car, a little ahead of it, in whole shadow-map texels so the shadow
@@ -59,6 +71,7 @@ export function createLights(T,scene){
  sun.shadow.normalBias=.08;sun.shadow.bias=-.0012;
  // Bias found by trial: less shows a sawtooth shadow of the 9 cm kerb step on the kerb band, and a larger normal bias makes that worse.
  sun.position.set(off[0],off[1],off[2]);scene.add(sun);scene.add(sun.target);
+ const fill=new T.DirectionalLight(FILL.colour,FILL.intensity);fill.position.set(...sunDirection(FILL));scene.add(fill); // its target stays at the origin: only the direction counts
  // The light's own axes (the shadow camera looks from the sun at the target with y up): x = up × sunDir, y = sunDir × x.
  let rx=d[2],rz=-d[0];const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=d[1]*rz,uy=d[2]*rx-d[0]*rz,uz=-d[1]*rx,texel=2*half/RENDER.shadowSize;
  function follow(px,py,pz,hx,hz){
@@ -67,7 +80,7 @@ export function createLights(T,scene){
   tx+=da*rx+db*ux;ty+=db*uy;tz+=da*rz+db*uz;
   sun.target.position.set(tx,ty,tz);sun.position.set(tx+off[0],ty+off[1],tz+off[2]);sun.target.updateMatrixWorld();
  }
- return {hemi,sun,follow,direction:d};
+ return {hemi,sun,follow,fill,direction:d};
 }
 // A small sky-and-ground reflection map for the car's paint (MeshStandardMaterial only; the world's own material ignores it).
 export function createEnvironment(T){
@@ -222,17 +235,35 @@ export function createGround({data,gh,nx,nz,step,x0,z0,lakes=[],shoreDistance=()
 // ---------------------------------------------------------------- the road surface
 // Colours for the primitives of road-surface.js (class 0 carriageway, 1 kerb band, 2 island grass, 3 verge, 4 steep face), per
 // corner, in linear light: asphalt with slow patches of lighter and darker, gravel roads warmer, kerbs a light concrete.
-export function createRoadPainter(ground){
+// Where a gravel road ends in an asphalt one, the asphalt runs out over the first metres of it and the gravel lies ragged over its edge (23 December 2026; it was
+// a straight seam across the mouth). roads: the map's roads, gravel: the set of those that are gravel, width(road).
+export function createRoadPainter(ground,{roads=[],gravel:unpaved=new Set(),width=()=>6}={}){
  const asphalt=lin(ROAD.asphalt),kerb=lin(ROAD.kerb),island=lin(ROAD.island),steep=lin(ROAD.steep),gravel=lin(ROAD.gravel),g=[0,0,0];
- return function paint(cls,isGravel,n,c,out){
+ // mouths: the points where the two kinds meet, with the asphalt roads there. By cells of 32 m.
+ const REACH=16,at=new Map(),cells=new Map(),key=p=>p[0]+','+p[1];
+ if(unpaved.size)for(const road of roads)for(const p of road.p){const k=key(p);let m=at.get(k);if(!m)at.set(k,m={x:p[0],z:p[1],hard:[],loose:false});if(unpaved.has(road))m.loose=true;else if(!m.hard.includes(road))m.hard.push(road);}
+ // Every asphalt road that comes near counts, also one that meets the junction a few metres further on: its surface stays asphalt.
+ for(const m of at.values())if(m.loose&&m.hard.length)for(const road of roads){if(unpaved.has(road)||m.hard.includes(road))continue;for(let i=1;i<road.p.length;i++){const [ax,az]=road.p[i-1],[bx,bz]=road.p[i],dx=bx-ax,dz=bz-az,t=clamp(((m.x-ax)*dx+(m.z-az)*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(ax+t*dx-m.x,az+t*dz-m.z)<REACH+8){m.hard.push(road);break;}}}
+ // segments: the pieces of those roads that can matter within REACH of the mouth, as numbers: start, direction, 1/length², half the width.
+ for(const m of at.values())if(m.loose&&m.hard.length){m.segments=[];for(const road of m.hard)for(let i=1;i<road.p.length;i++){const [ax,az]=road.p[i-1],[bx,bz]=road.p[i],dx=bx-ax,dz=bz-az,k=1/(dx*dx+dz*dz||1),t=clamp(((m.x-ax)*dx+(m.z-az)*dz)*k,0,1);if(Math.hypot(ax+t*dx-m.x,az+t*dz-m.z)<2*REACH+14)m.segments.push(ax,az,dx,dz,k,width(road)/2);}}
+ for(const m of at.values())if(m.loose&&m.hard.length){for(let i=Math.floor((m.x-REACH)/32);i<=Math.floor((m.x+REACH)/32);i++)for(let j=Math.floor((m.z-REACH)/32);j<=Math.floor((m.z+REACH)/32);j++){const k=i+','+j;(cells.get(k)||cells.set(k,[]).get(k)).push(m);}}
+ // How much gravel at (x,z): 0 on the asphalt, 1 from about four metres out from its edge, null where no mouth is near, or where the piece's road is another asphalt road, one that only passes by.
+ const loose=(x,z,own)=>{const near=cells.get(Math.floor(x/32)+','+Math.floor(z/32));if(!near)return null;let d=Infinity;
+  for(const m of near){if((m.x-x)**2+(m.z-z)**2>REACH*REACH||(own&&!unpaved.has(own)&&!m.hard.includes(own)))continue;const g=m.segments;for(let i=0;i<g.length;i+=6){const dx=g[i+2],dz=g[i+3],t=clamp(((x-g[i])*dx+(z-g[i+1])*dz)*g[i+4],0,1),ex=g[i]+t*dx-x,ez=g[i+1]+t*dz-z,e=Math.sqrt(ex*ex+ez*ez)-g[i+5];if(e<d)d=e;}}
+  if(d===Infinity)return null;return smooth(.6,4.2,d+1.6*(vnoise(x/1.7+3.1,z/1.7+8.7)-.5)+1.1*(vnoise(x/.8,z/.8)-.5));};
+ function paint(cls,isGravel,n,c,out,own=null){
   for(let k=0;k<n;k++){const x=c[3*k],z=c[3*k+2];let base,amp,m;
    if(cls===3){ground.sample(x,z,g);m=.96;out[3*k]=g[0]*m;out[3*k+1]=g[1]*m;out[3*k+2]=g[2]*m;continue;}
-   if(cls===0)base=isGravel?gravel:asphalt;else if(cls===1)base=kerb;else if(cls===2)base=island;else base=steep;
-   amp=cls===0?.2:cls===1?.08:.14;
+   if(cls===0){base=isGravel?gravel:asphalt;const w=cells.size?loose(x,z,own):null;if(w!==null)base=[0,1,2].map(i=>mix(asphalt[i],gravel[i],w));}else if(cls===1)base=kerb;else if(cls===2)base=island;else base=steep;
+   amp=cls===0?.09:cls===1?.06:.14; // .2 on the asphalt until 23 December 2026: spread over the long triangles of a junction it made spots with straight edges
    // Patches about 11 m wide and a fine speckle; the bigger patches also shift a little in hue (warmer where it is worn).
-   const n=vnoise(x/11+.5,z/11+9.5),f=1+amp*(n-.5)*2+.05*(vnoise(x/3.1,z/3.1)-.5);
+   const n=vnoise(x/11+.5,z/11+9.5),f=1+amp*(n-.5)*2+(cls===0?.02:.05)*(vnoise(x/3.1,z/3.1)-.5);
    out[3*k]=base[0]*f*(1+.05*(n-.5));out[3*k+1]=base[1]*f;out[3*k+2]=base[2]*f*(1-.05*(n-.5));}
- };
+ }
+ // Does this piece of carriageway lie in one of the mouths, where the colour changes within it?
+ paint.mixed=(n,c,own)=>{if(!cells.size)return false;let lo=1,hi=0,any=false;for(let k=0;k<=n;k++){let x=0,z=0;if(k<n){x=c[3*k];z=c[3*k+2];}else{for(let i=0;i<n;i++){x+=c[3*i]/n;z+=c[3*i+2]/n;}}const w=loose(x,z,own);if(w===null)continue;any=true;lo=Math.min(lo,w);hi=Math.max(hi,w);}return any&&hi>.02&&lo<.98;};
+ paint.mouths=[...at.values()].filter(m=>m.loose&&m.hard.length);
+ return paint;
 }
 
 // ---------------------------------------------------------------- everything together

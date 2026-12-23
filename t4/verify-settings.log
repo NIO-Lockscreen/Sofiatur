@@ -1,0 +1,3 @@
+Music, blindvei and choosing-ahead settings survive a reload: OK
+Blindveier saved on before they became off by default are off again; other settings kept: OK
+Blocked or damaged storage falls back to defaults: OK

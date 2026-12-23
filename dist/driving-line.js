@@ -1,7 +1,7 @@
-import {roadWidth} from './transit-geometry.js';
+import {roadWidth,kerbLane} from './transit-geometry.js';
 // The car's line through the streets, as a pure geometric model (no three.js). Built on the drawn road's centre lines
 // (`roadLine(path)`: [x,z,y] samples along an edge's node path, see road-geometry.js / road-surface.js):
-//  - LANES. On a two-way road the car drives a quarter of the carriageway width right of the centre line; on one-way roads,
+//  - LANES. On a two-way road the car drives a quarter of the carriageway width right of the centre line (in the kerb-side lane where the lanes are counted); on one-way roads,
 //    roundabout rings and single-lane service roads it stays centred. Where a lane ends at home, the kindergarten gate or a
 //    parking place it eases to the centre so the car stops on the node.
 //  - CONNECTORS. At every node the car leaves the lane of the road it came along some metres before the node and joins the
@@ -18,6 +18,7 @@ const WINDOW=1.5;            // curvature is measured over this far either side 
 const CUT=.8;               // how far a lane may cut a bend, at most (metres from the lane; less on narrow roads, where the car stays .5 m off the kerb)
 const RAMP=9;                // a lane eases between the centre and its offset over this many metres at home, gate and parking
 const MIN_R=5.5;             // the smallest radius a connector aims for (a little over the 5 m the tests hold)
+const EXIT=13;               // a way out of a roundabout begins at most this far before the exit, on the ring, and is over as far into the road
 const CUSP=.8;               // speed through the cusp of a three-point turn
 const TOP=60;                // no curvature limit above this speed
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -104,12 +105,22 @@ export function createDrivingLines(opts){
  const infos=new Map();
  function info(e){
   let v=infos.get(e);if(v)return v;
-  let rev=0,len=0,wsum=0;const types={};
+  let rev=0,len=0,wsum=0,share=laneShare;const types={};
   for(let i=1;i<e.path.length;i++){const a=e.path[i-1],b=e.path[i],l=Math.hypot(data.nodes[b][0]-data.nodes[a][0],data.nodes[b][1]-data.nodes[a][1]);len+=l;if(pairs.has(b+'>'+a))rev+=l;
-   const r=roadOf.get(pk(a)+'|'+pk(b));if(r){wsum+=roadWidth(r)*l;types[r.type]=(types[r.type]||0)+l;}}
+   const r=roadOf.get(pk(a)+'|'+pk(b));if(r){if(r.lanes)share=kerbLane(r,laneShare);wsum+=roadWidth(r)*l;types[r.type]=(types[r.type]||0)+l;}}
   const type=Object.keys(types).sort((a,b)=>types[b]-types[a])[0]||'residential',width=len>0&&wsum>0?wsum/Math.max(1e-9,Object.values(types).reduce((a,b)=>a+b,0)):roadWidth({type}),twoWay=!e.roundabout&&len>0&&rev/len>=.5;
-  v={width,type,twoWay,offset:twoWay&&!(type==='service'&&width<4.6)?width*laneShare:0};infos.set(e,v);return v;
+  v={width,type,twoWay,offset:twoWay&&!(type==='service'&&width<4.6)?width*share:0};infos.set(e,v);return v;
  }
+// A one-way half of a main road (beside the island at a roundabout) ends on, or begins at, the MIDDLE of the two-way road, so a car in the middle of its half came over to the
+ // centre line there, and swung back to its own side after it (23 December 2026). Near that node the lane moves aside as much as it takes to be in the right-hand lane of the
+ // two-way road already: off(s) is what is missing to the two-way road's own offset, measured from its centre line carried on.
+ function halves(e,base){const f=[];
+  for(const end of [0,1]){const node=end?e.to:e.from,list=end?adjacency.get(node)||[]:incoming.get(node)||[],d=directionAt(base,end?base.len:0,1.5);let best=null;
+   for(const b of list){if((end?b.to:b.from)===(end?e.from:e.to)||b.roundabout||!info(b).twoWay||!info(b).offset)continue;const L=pathOf(roadLine(b.path)),q=directionAt(L,end?0:L.len,1.5),cos=d[0]*q[0]+d[1]*q[1];if(cos>.8&&(!best||cos>best.cos))best={cos,q,o:info(b).offset};}
+   if(!best)continue;const P=sampleAt(base,end?base.len:0,{}),o={};
+   f.push(s=>{const far=end?base.len-s:s;if(far>40)return 0;sampleAt(base,s,o);return clamp(best.o-((o.x-P.x)*-best.q[1]+(o.z-P.z)*best.q[0]),0,best.o)*clamp((40-far)/10,0,1)*clamp((base.len-far-4)/8,0,1);});} // not at the other end, where it meets the roundabout
+  // and no further than the drawn road goes: the right-hand wheels stay on it
+  return f.length?s=>{let v=Math.max(...f.map(g=>g(s)));if(v>0&&surfaceTop){const p=sampleAt(base,s,{}),d=directionAt(base,s);while(v>0&&surfaceTop(p.x-d[1]*(v+1.15),p.z+d[0]*(v+1.15))===null)v=Math.max(0,v-.1);}return v;}:null;}
  // The lane of one graph edge (a road between two nodes), as a path from its first node to its last.
  // The lane of one graph edge (a road between two nodes), as a path from its first node to its last: the centre line moved to the side and
  // smoothed (lane0). The connectors at the junctions are fitted to lane0; lane() is lane0 with the bends between the junctions opened out.
@@ -119,7 +130,7 @@ export function createDrivingLines(opts){
   let L=lanes0.get(e);if(L)return L;
   const c=pathOf(roadLine(e.path)),I=info(e),o=I.offset,a=centred(e.from),b=centred(e.to),len=c.len;
   const ease=t=>t*t*(3-2*t),profile=s=>o*Math.min(a?ease(clamp(s/Math.min(RAMP,len/2),0,1)):1,b?ease(clamp((len-s)/Math.min(RAMP,len/2),0,1)):1);
-  const base=pathOf(resample(c)),pts=offsetPath(base,profile);
+  const base=pathOf(resample(c)),aside=I.twoWay||e.roundabout?null:halves(e,base),pts=offsetPath(base,aside||profile);
   L=pathOf(e.roundabout?pts:fair(pts,FAIR));L.edge=e;L.width=I.width;L.offset=o;L.plain=true;lanes0.set(e,L);return L;
  }
  // Bends open out along the middle of a road, every sample staying within `cut` metres of lane0 (the road's width less .5 m to the kerb). Near a junction the lane stays as
@@ -128,19 +139,23 @@ export function createDrivingLines(opts){
   let L=lanes.get(e);if(L)return L;
   const L0=lane0(e);if(e.roundabout||L0.len<20){lanes.set(e,L0);return L0;}
   const I=info(e),a=centred(e.from),b=centred(e.to),cut=clamp(I.width/2-.5-I.offset,.3,opts.cut??CUT),len=L0.len,n=L0.n;
-  const reachStart=a?1:Math.max(2.5,...(incoming.get(e.from)||[]).map(x=>connection(x,e).xb))+2,reachEnd=b?1:stopX(e)+2;
+  const reachStart=a?1:Math.max(2.5,...(incoming.get(e.from)||[]).map(x=>x.roundabout?Math.min(EXIT,.45*L0.len):connection(x,e).xb))+2,reachEnd=b?1:stopX(e)+2;
   const pts=relax(Array.from({length:n},(_,i)=>[L0.x[i],L0.z[i],L0.y[i]]),i=>{const s=L0.s[i],d=Math.min((s-reachStart)/6,(len-s-reachEnd)/6);return d<=0?0:cut*Math.min(1,d);});
   L=pathOf(pts);L.edge=e;L.width=I.width;L.offset=I.offset;lanes.set(e,L);return L;
  }
+ const chains=new Map();function chained(ring){const key=ring.map(e=>e.id).join();let L=chains.get(key);if(!L){const pts=[];for(const e of ring){const q=lane0(e);for(let i=pts.length?1:0;i<q.n;i++)pts.push([q.x[i],q.z[i],q.y[i]]);}L=pathOf(pts);L.width=lane0(ring.at(-1)).width;L.offset=0;chains.set(key,L);}return L;}
  // ---- connectors between the lanes of two consecutive edges --------------------------------------------------
  const connections=new Map();
  const P0={},P3={};
  // Radius wanted for a turn of phi radians between roads of widths wa and wb: about the tangent length of a right-angle turn
  // between residential streets (7.5 m) for sharp turns, larger where the roads bend only slightly.
  function wanted(phi,wa,wb,sharp){const T0=5+.5*Math.max(wa,wb);return clamp(T0/Math.tan(Math.max(.05,phi)/2),sharp?4:MIN_R+.5,35);}
- function connection(A,B){
-  const key=A.id+'>'+B.id;let c=connections.get(key);if(c)return c;
-  const LA=lane0(A),LB=lane0(B),dA=directionAt(LA,LA.len),dB=directionAt(LB,0);
+ // across: B is the next way out, a few metres along the ring from A's way in: one curve from road to road, which starts at most so far before the end of A.
+ // ring: the pieces of the roundabout driven before the exit B, the last of them A, and free: how many metres of them the way in leaves. A small ring is cut into pieces of a few
+ // metres between its roads, and a car that may only begin to turn out on the last of them turns too sharply (23 December 2026).
+ function connection(A,B,ring=null,free=0,across=0){
+  const key=(ring?ring[0].id+'~'+Math.round(free*10)+'~':across?'across~':'')+A.id+'>'+B.id;let c=connections.get(key);if(c)return c;
+  const LA=ring?chained(ring):lane0(A),LB=lane0(B),dA=directionAt(LA,LA.len),dB=directionAt(LB,0);
   sampleAt(LA,LA.len,P0);const ea={x:P0.x,z:P0.z};sampleAt(LB,0,P3);const sb={x:P3.x,z:P3.z};
   const dot=dA[0]*dB[0]+dA[1]*dB[1],phi=Math.acos(clamp(dot,-1,1)),uturn=phi>2.5,sharp=phi>1.9;
   // Continuing on the same lane: nothing to connect.
@@ -151,8 +166,10 @@ export function createDrivingLines(opts){
   // 45 % of a road, so the two ends of a short road do not meet). At a node where the car stops (home, gate, parking place) it starts on the node.
   // A U-turn starts no earlier than the stop line the other roads need.
   const fixA=centred(A.to),want=uturn?3.5:wanted(phi,LA.width,LB.width,sharp),hard=uturn?2:sharp?3.6:MIN_R;
-  const cap=uturn?(stopFor(A,false)||14):sharp?12:22,xTop=Math.max(.5,fixA?Math.min(.45*LB.len,cap):Math.min(.45*LA.len,.45*LB.len,cap));
-  const topA=Math.max(.5,fixA?0:Math.min(.45*LA.len,cap)),topB=Math.max(.5,Math.min(.45*LB.len,cap));
+  const cap=uturn?(stopFor(A,false)||14):sharp?12:22,most=ring?Math.min(free,EXIT):across?Math.min(across,.45*LA.len):.45*LA.len,xTop=Math.max(.5,fixA?Math.min(.45*LB.len,cap):Math.min(most,.45*LB.len,cap));
+  // Out of a roundabout it may start on whatever the way in has left of the ring.
+  const topA=Math.max(.5,fixA?0:Math.min(most,cap)),topB=Math.max(.5,Math.min(.45*LB.len,cap,A.roundabout||across?EXIT:99));
+  const keep=!uturn&&!B.roundabout&&(ring||LA.len>=8)&&dB[1]*dA[0]-dB[0]*dA[1]>-.2?Math.max(.6,.6*LB.offset):0,O={}; // how far left of its lane counts as the wrong side; not where the car comes off a piece of road of a few metres, with no room to begin the turn
   let best=null;const top=[]; // the best few on the drawn road at the coarse check
   // Radius and surface check of one connector (starts xa before the end of A, ends xb after the start of B, Bezier handles h0 and h3).
   // Curvature is measured over the connector and 1.5 m of lane either side, on samples .25 m apart.
@@ -161,18 +178,21 @@ export function createDrivingLines(opts){
    const X=[t0.x,...pts.map(q=>q[0]),t1.x],Z=[t0.z,...pts.map(q=>q[1]),t1.z],loc=pathOf(X.map((v,i)=>[v,Z[i],0])),n=Math.max(2,Math.round(loc.len/.25)),rx=[],rz=[];
    for(let k=0;k<=n;k++){const o=sampleAt(loc,loc.len*k/n,{});rx.push(o.x);rz.push(o.z);}
    const rmin=minRadius(rx,rz,loc.len/n);let off=0;if(surfaceTop)for(const q of pts)if(surfaceTop(q[0],q[1])===null)off++;
-   // Cost: staying on the drawn road first, then the radius (hard: the least acceptable, want: what the turn deserves), then a short setback.
-   const cost=30*off+6*Math.max(0,hard-rmin)+.6*Math.max(0,want-rmin)+.03*(xa+xb)/2;
-   if(!best||cost<best.cost)best={xa,xb,pts,rmin,off,cost,h0,h3};
-   if(off===0&&(top.length<8||cost<top.at(-1).cost)){top.push({xa,xb,pts,rmin,off,cost,h0,h3});top.sort((p,q)=>p.cost-q.cost);if(top.length>8)top.pop();}
-   return off===0&&rmin>=want;};
+   // Cost: staying on the drawn road first, then the radius (under 3.8 m nearly as bad, hard: the least acceptable, want: what the turn deserves), then a short setback.
+   // Turning right or going straight on, the car keeps out of the oncoming lane (23 December 2026): out of a roundabout it swung as much as 3 m over the centre line, because it left the
+   // ring too late. wide: metres of the connector on the wrong side of the new road.
+   let wide=0;if(keep)for(let k=1;k<pts.length;k++){const q=pts[k],t=(q[0]-sb.x)*dB[0]+(q[1]-sb.z)*dB[1];if(t<.5)continue;const s=Math.min(t,xb+2),c=sampleAt(LB,s,O),n=directionAt(LB,s),left=(q[0]-c.x)*n[1]-(q[1]-c.z)*n[0];if(left>keep)wide+=.25*Math.min(2,left/keep);}
+   const cost=30*off+2.5*wide+14*Math.max(0,3.8-rmin)+6*Math.max(0,hard-rmin)+.6*Math.max(0,want-rmin)+.03*(xa+xb)/2;
+   if(!best||cost<best.cost)best={xa,xb,pts,rmin,off,wide,cost,h0,h3};
+   if(off===0&&(top.length<8||cost<top.at(-1).cost)){top.push({xa,xb,pts,rmin,off,wide,cost,h0,h3});top.sort((p,q)=>p.cost-q.cost);if(top.length>8)top.pop();}
+   return off===0&&rmin>=want&&wide<.3;};
   const frames=(xa,xb)=>{const a=sampleAt(LA,LA.len-xa,{}),b=sampleAt(LB,xb,{});return [a,b,directionAt(LA,LA.len-xa),directionAt(LB,xb),Math.hypot(b.x-a.x,b.z-a.z)];};
   const tryConnector=(xa,xb)=>{const [a,b,da,db,chord]=frames(xa,xb);let good=false;for(const k of uturn?[1,1.5,2,3,4.5,6,8]:[.25,.35,.45,.55,.65]){const h=uturn?k:k*chord;if(evaluate(xa,xb,h,h,a,b,da,db))good=true;}return good;};
   // Equal setbacks, shortest first: the first that gives the radius wanted on the drawn road is taken.
   let done=false;
   for(let x=Math.min(2,xTop);x<=xTop+1e-9&&!done;x+=.5)done=tryConnector(fixA?0:x,x);
   // Otherwise unequal setbacks (a long approach can start its arc early and join a short road late), a metre apart.
-  if(!done&&!(best.off===0&&best.rmin>=hard))for(let xa=fixA?0:Math.min(2,topA);xa<=topA+1e-9&&!done;xa+=fixA?99:1)for(let xb=Math.min(2,topB);xb<=topB+1e-9&&!done;xb+=1)if(Math.abs(xa-xb)>=1)done=tryConnector(xa,xb);
+  if(!done&&!(best.off===0&&best.rmin>=hard&&best.wide<.3))for(let xa=fixA?0:Math.min(2,topA);xa<=topA+1e-9&&!done;xa+=fixA?99:1)for(let xb=Math.min(2,topB);xb<=topB+1e-9&&!done;xb+=1)if(Math.abs(xa-xb)>=1)done=tryConnector(xa,xb);
   // Still short of the radius wanted: the two handles of the best one, separately.
   if(!done&&!uturn&&best.rmin<want){const {xa,xb}=best,[a,b,da,db,chord]=frames(xa,xb);for(let i=3;i<=18&&!done;i++)for(let j=3;j<=18&&!done;j++)done=evaluate(xa,xb,chord*i*.05,chord*j*.05,a,b,da,db);}
   // The surface has notches narrower than the .25 m of the check above: the best few are checked again every 5 cm and the one with the least of its way off the road wins.
@@ -238,11 +258,17 @@ export function createDrivingLines(opts){
   const key=(a?(a.roundaboutPlan?a.from+'>':'')+a.id:'-')+'/'+(b.roundaboutPlan?b.from+'>':'')+b.id;
   let L=cache.get(key);if(L)return L;
   const seq=[];if(a)seq.push(segs(a).at(-1));seq.push(...segs(b));
-  const lns=seq.map(lane),cs=[];for(let j=0;j+1<seq.length;j++)cs.push(connection(seq[j],seq[j+1]));
+  const lns=seq.map(lane),n=seq.length,cs=[],trim=seq.map(()=>0); // trim: metres left out at the end of each piece, where the connector has taken over
+  for(let j=0;j+1<n;j++){
+   if(!seq[j].roundabout||seq[j+1].roundabout||(j===0&&a)){cs.push(connection(seq[j],seq[j+1]));trim[j]=cs[j].xa;continue;}
+   // The way out of a roundabout: it may begin anywhere on the ring after the way in, also on a piece before the last one. What joined the pieces it runs over falls away.
+   let i=j;while(i>0&&seq[i-1].roundabout)i--;const into=i>0?cs[i-1].xb:0,length=lns.slice(i,j+1).reduce((l,p)=>l+p.len,0);cs.push(connection(seq[j],seq[j+1],seq.slice(i,j+1),Math.max(.5,length-into-.5)));
+   if(i>0&&length<16&&!seq[i-1].roundabout){const c=connection(seq[i-1],seq[j+1],null,0,Math.max(.5,stopX(seq[i-1]))),worst=q=>(q.off||0)*4+Math.max(0,MIN_R+.5-q.rmin)+(q.wide||0);
+    if(c.pts&&worst(c)<Math.max(worst(cs[i-1]),worst(cs[j]))){cs[i-1]=c;trim[i-1]=c.xa;for(let k=i;k<=j;k++){cs[k]={xa:0,xb:c.xb,pts:null};trim[k]=lns[k].len;}continue;}}
+   let left=cs[j].xa;for(let k=j;k>=i&&left>1e-9;k--){trim[k]=Math.min(lns[k].len,left);left-=trim[k];if(k>i&&(left>1e-9||lns[k].len-trim[k]<cs[k-1].xb)){cs[k-1]={xa:0,xb:0,pts:null};trim[k-1]=0;}}}
   const pts=[],addLane=(ln,s0,s1)=>{const o={},k=Math.max(1,Math.ceil((s1-s0)/STEP));for(let i=0;i<=k;i++){sampleAt(ln,s0+(s1-s0)*i/k,o);pts.push([o.x,o.z,o.y]);}};
-  for(let j=0;j<seq.length;j++){const ln=lns[j],first=j===0,last=j===seq.length-1;
-   const s0=first?(a?ln.len-stopX(seq[0]):0):cs[j-1].xb,s1=last?ln.len-stopX(seq[j]):ln.len-cs[j].xa;
-   addLane(ln,s0,Math.max(s0,s1)); // even an empty stretch adds its point, so the connector keeps its first and last
+  for(let j=0;j<n;j++){const ln=lns[j],last=j===n-1,s0=j?cs[j-1].xb:a?ln.len-stopX(seq[0]):0,s1=last?ln.len-stopX(seq[j]):ln.len-trim[j];
+   if(last||!seq[j].roundabout||trim[j]<ln.len-1e-6)addLane(ln,s0,Math.max(s0,s1)); // even an empty stretch adds its point, so the connector keeps its first and last; a piece of ring the way out runs over adds none
    if(!last&&cs[j].pts)for(const q of cs[j].pts.slice(1,-1))pts.push(q);}
   L=finish(pts);L.a=a;L.b=b;cache.set(key,L);return L;
  }

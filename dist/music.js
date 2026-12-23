@@ -24,7 +24,7 @@ export function createMusic({fetch=globalThis.fetch,horns:files=HORNS}={}){
   reverb.buffer=impulse;wet=ctx.createGain();wet.gain.value=.45;wet.connect(reverb).connect(master);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();else if(wanted)wake();});
   // iOS can interrupt audio (calls, other apps); the next touch resumes it.
-  document.addEventListener('pointerdown',()=>{if(wanted&&ctx.state!=='running')wake();});
+  for(const type of ['pointerdown','pointerup','touchend','click'])document.addEventListener(type,()=>{if(wanted&&ctx.state!=='running')wake();},{passive:true}); // Safari on the iPad counts the lifting of a finger as the gesture, not its touching down (22 December 2026)
  }
  // resume() returns a promise (undefined in old Safari) that may reject, e.g. with no gesture yet; swallow that so it is never an unhandled rejection (11 November 2026).
  const wake=()=>{try{ctx.resume()?.catch?.(()=>{});}catch{}},hush=()=>{try{ctx.suspend()?.catch?.(()=>{});}catch{}};
@@ -73,6 +73,8 @@ export function createMusic({fetch=globalThis.fetch,horns:files=HORNS}={}){
   reward:[[1046.5,0,.35,.05],[1396.9,.14,.35,.05],[1760,.28,.35,.05],[2093,.45,.25,.02],[2793.8,.52,.25,.02],[3520,.59,.25,.02]],
   fanfare:[[698.46,.15,.5,.05],[880,.45,.5,.05],[1046.5,.75,.5,.05],[698.46,1.05,.18,.045],[880,1.11,.18,.045],[1046.5,1.17,.18,.045],[1396.9,1.23,.18,.045],
    [349.23,1.29,.88,.035,'triangle'],[440,1.29,.88,.035,'triangle'],[523.25,1.29,.88,.035,'triangle'],[698.46,1.29,.88,.035,'triangle'],[1760,1.35,.2,.02],[2093,1.41,.2,.02],[2793.8,1.47,.2,.02]]};
+ // The stars on the road (22 December 2026, road-stars.js): star0 to star7, up the scale the music is in, soft and short, for they can come six a second.
+ [698.46,783.99,880,1046.5,1174.66,1396.91,1567.98,1760].forEach((f,i)=>{SOUNDS['star'+i]=[[f,0,.32,.042],[f*1.5,.07,.22,.016]];});
  // Mealtime and tooth brushing (23 November 2026): a happy «nam», the click of the tube, the pump's beeps, a soft brushing sound, toothpaste, rinsing,
  // and ding0..ding15, a note higher for each clean tooth (C major from C5).
  Object.assign(SOUNDS,{nam:[[330,0,.12,.07],[392,.14,.15,.06]],click:[[1500,0,.035,.025,'square'],[950,.05,.05,.022,'square']],beep:[[1760,0,.13,.05]],pumpdone:[[1760,0,.13,.05],[1760,.24,.13,.05],[1760,.48,.13,.05]],

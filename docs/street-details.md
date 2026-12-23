@@ -19,6 +19,8 @@ but nothing is painted. Approximate: 18 zebra crossings rest on `crossing=uncont
 is the older tagging for a marked crossing without signals; if OSM means an unmarked one there, the stripes are wrong.
 A footway and a cycleway side by side, or a node on a way, give one crossing (within 3.5 m). Blue gangfelt signs stand
 on both sides, facing the traffic they are for.
+A sign that would stand on the drawn asphalt moves to the nearest free spot, up to 9 m back along the road and 2 m out from it, on the verge or a raised
+island (23 December 2026). The one on Byåsveien by Munkvoll stood 2.2 m out in the lane, and six more partly on the road. One of 159 finds no spot and is left out.
 
 **Give way and stop** (`give_way`, 11 from OSM, `stop`, 0). `highway=give_way|stop` nodes on drawn roads, with the
 direction of the traffic that gives way: `direction=forward|backward` if tagged; otherwise the direction towards the
@@ -74,6 +76,55 @@ between the kerb band and a path. Trees keep 1.5 m from their edge.
 every street has lamps. A slim grey pole, 7.6 m (estimate), with a 2 m arm over the nearest road within 16 m and a lamp head
 with a pale underside, or a lamp head on the pole beside a car park or a path. A lamp OSM puts on a carriageway or its kerb
 stands on the verge (half a road + 0.7 m + 0.4 m from the centre line).
+
+**Lane lines** (22 December 2026; not OSM). Byåsveien is the only road in the game with a centre line; road photos show that
+Bøckmans veg has none. The pattern comes from the road authority's photos (Statens vegvesen, Vegbilder, 14 July 2025, NLOD): 66 photos along
+Byåsveien were flattened to a view from above and the lines read off them. The photos were only looked at; nothing of them is in the game.
+
+| Stretch | Centre line | White edge lines |
+| --- | --- | --- |
+| Munkvoll to the north end of Dalgårdbrua (metre 2766 to 3850) | yellow, 3 m dashes, 1 m gaps | none, kerbs |
+| Dalgårdbrua to the south edge of the map (3887 to 6066) | yellow, 9 m dashes, 3 m gaps | both sides |
+| in that stretch: metre 4446 to 4650, 4966 to 5155, 5560 to 5630 | two unbroken yellow lines | both sides |
+
+Dash and gap are 3 : 1 in the photos, and the dashes are about three times longer in the south; the lengths in metres are those of the
+Norwegian warning line (varsellinje) with these proportions. `LINES` in `dist/road-surface.js` holds the places. Line ends are right to
+within about 20 m (the photos stand 20 m apart). **Estimates:** metre 5413 to 5534 (the junction at Stavset), where the photos
+show fresh asphalt without lines, takes the pattern of the road beside it. Left out: places where one of the two
+lines is dashed. An earlier version of this note spoke of a left-turn lane at metre 5015. There is none: it is the way in to a roundabout, which the game has. No line is drawn over a zebra crossing.
+
+**The lights at Munkvoll** (22 December 2026; road photos of FV6656, metres 2110 to 2233). The crossing on Bøckmans veg (OSM `crossing=traffic_signals`, way 963312312) is
+striped in four photos, so it is striped here (`m` in `street.crossings`; no blue signs seen). The stop line lies 5.4 m before the middle of the crossing; the game had it
+between the crossing and the junction. The same distance is used on Selsbakkvegen, where no photo shows it (**estimate**). The lights stand by the stop lines.
+
+**The three lanes west of the lights** (22 December 2026; `add_munkvoll_lanes` in `map_fixes.py`, `MARKINGS` in `add-street-details.py`). Two independent sources:
+
+| What | Value | Source |
+| --- | --- | --- |
+| Lanes | one towards the roundabout, one straight on, one to the right into Selsbakkvegen | road photos of FV6656, metres 2193, 2210, 2213 and 2233, 14 July 2025 |
+| Width between the kerbs | 9.3 m by the roundabout, 9.5 m in the middle, 10.0 m at the stop line; **9.6 m drawn all along** (was 6.1 m) | laser terrain model, 0.5 m grid (hoydedata.no) |
+| Each lane | 3.2 m drawn, 3.4 to 3.5 m in the photos | road photos |
+| Arrows | two sets, straight on in the middle lane, right turn in the right one | road photos |
+| Lines | white, 1 m and 3 m gap; three yellow of 3 m beside the splitter island | road photos |
+| Lay-by in front of the school, east of the lights | 2.75 m deep between x 1608 and 1670, dashed line along the lane | terrain model (2.7 to 2.8 m), photos of metres 2110 to 2170 |
+
+The road database's mean width for the way (6.1 m) holds only east of the lights, so the way is parted at them. The car keeps to the right-turn lane when it is going right, and to
+the middle lane when it is going straight on. The mapped middle of the road lies 0.4 m south of the measured one and is kept (**approximate**).
+Bøckmans veg east of the junction with the old school road is 6.2 m wide and not 7.3: the kerbs stand 5.9 to 6.4 m apart in half of 237 cross-sections of the terrain model.
+
+**Where roads and car parks meet** (22 December 2026, `dist/road-surface.js`). Roads, aisles and driveways are laid one by one, each with a kerb on both sides, so a kerb could lie across
+the asphalt of the next one. Kerbs on another carriageway, and those along an aisle in a car park, are covered with asphalt (2,209 pieces). Grass between two carriageways side by side lies
+level with them and not in a ditch. Splitter islands and speed tables have one even top. The six lay-bys (five by Dalgårdvegen, OSM `parking=street_side`, and the one above) are asphalt level with
+the road. `verify-seams.mjs` checks this.
+
+**Ends of paths** (22 December 2026, `dist/path-bed.js`). A path that ends within 9 m of a mapped crossing, but misses the road straight ahead, turns to the kerb at the crossing.
+Any other end that stands over the ground gets a grass bank. Nothing is joined where no crossing is mapped.
+
+**Bridges and the mast at Stavset** (22 December 2026, the same photos). Dalgårdbrua and Kystadbrua have a blue-green railing with grey mesh panels
+and a grey pipe rail in front (it was a grey rail on a concrete wall). Stavset Gangbru has a dark green railing. The phone mast beside it is a
+slim lattice on a square base clad in brown boards: base about 3.7 m wide and 6.9 m high by sight lines, mast at least 35 m (35 drawn, estimate).
+The small timber hut behind it and the bridge's single round column are not drawn. Guard rails have weathered grey posts, as the photos and the road
+database say (wooden posts, steel beam or tube).
 
 ## Drawing
 

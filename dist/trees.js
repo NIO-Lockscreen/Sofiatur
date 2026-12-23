@@ -58,6 +58,12 @@ const CHUNK=320;
 export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1}){
  const S=data.roadside||{},out={list:[],counts:{},chunks:[],forestCells:0};
  const geo=createTreeGeometries(T),material=new T.MeshLambertMaterial({vertexColors:true});
+ // The crowns sway a little in the wind (22 December 2026): the top moves most, the foot not at all, each tree in its own time. Done in the vertex shader; wind(time) sets the time.
+ const breeze={value:0};out.wind=time=>{breeze.value=time;};
+ material.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;').replace('#include <begin_vertex>',`#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  {vec2 at=instanceMatrix[3].xz;float t=breeze*.9+at.x*.13+at.y*.17,k=transformed.y*transformed.y;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+at.x));transformed.z+=k*.009*sin(t*.8+1.3);}
+  #endif`);};
  const timing=out.timing={};let lapAt=performance.now();const lap=k=>{const n=performance.now();timing[k]=Math.round(n-lapAt);lapAt=n;};
  const inst=[],spacing=new Map(),cellKey=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
  // Distance from (x,z) to the nearest road edge (along a road segment of the smoothed centre lines).

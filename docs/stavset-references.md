@@ -89,15 +89,19 @@ customer car park 89061200 and its aisle 89061191; Rema 1000 Stavset, node 19362
 - REMA 1000's logo as published on rema.no: rounded red REMA (#D71F2E) and blue 1000 (#023EA5). The game draws it on a
   white panel; the file itself is not used.
 
-**Model.** Walls follow the footprint, 5.4 m, light render with a blue band and blue pilasters; glazed shop fronts in
-blue frames on the walls facing the car park; a low hipped grey roof (3.2 m rise) over the whole outline. The entrance
-front between footprint points 5 and 8 is made straight (it bends by less than 0.5 m) and drawn as the black block, 8.3
-m high, with the portal, the letters and a 7.6 m REMA 1000 logo over the doors, and granite blocks. Shop signs sit on
-the fronts nearest the mapped shops; the pharmacy's sign is placed right of the entrance as in photo 4, not at its
-mapped node, which lies inside the building. **Stylised, not from a photograph:** the second REMA 1000 logo (9 m) on
-the north wall facing Byåsveien, so the shop can be seen from the road; the shop sign colours of Byåsen Bakeri,
-Fiinbeck & Fia and Mester Grønn; the trolley shelter's form. The floor level is the car park's at the entrance, on the
-levelled plot.
+- Kartverket's laser survey of 2022 (`docs/measured-buildings.md`): the heights.
+- A road photo of 14 July 2025 (Statens vegvesen, Vegbilder, NLOD; the slip road FV6650 m5515, metre 81), only looked at: the west and north-west side.
+
+**Model** (rebuilt 22 December 2026; before, one hipped roof with a 3.2 m rise stood over the whole outline, with blue trim).
+
+- *Measured:* a flat roof 6 m over the car park; a lean-to along the car park, 6 m down to under 4 m; a west wing from 5.8 m down to 3.5 m; a block 8.1 m high in the north-west corner (footprint points 29 to 31).
+- *From the 2025 photo:* the white edge about 1 m high along the top of light walls, no blue trim; the corner block clad in black with the shops' names in white (FIINBECK & FIA, MESTER GRØNN and APOTEK 1 are legible or partly legible and match the map); the brown doors, the dark canopy in the corner and the windows on the west side; a dark board with a pizza on it. Their places along the walls are right to within about a metre.
+- *From the user's photo 3:* Rema 1000's entrance between footprint points 5 and 8, with the portal, the letters, the logo and the granite blocks.
+- **Estimated:** the height of the entrance block (8.3 m from the proportions in photo 3; the survey of 2022 shows only 4.2 m there, so it is newer than that or lower than drawn); how the glass along the car park is divided; the colours of the shop signs over it.
+- **Not known, so left out:** the other names on the black block, which trees hide wholly or partly in the photo; the name on the pizza board, which cannot be read (the game writes "Pizza"); the terrace with its fence in front of the board.
+- **Stylised, not from a photograph:** the second REMA 1000 logo (9 m) on the north wall, so that the shop can be found from Byåsveien; the trolley shelter's form.
+
+The pharmacy's sign is right of the entrance as in photo 4, not at its mapped node, which lies inside the building.
 
 **The road into the car park.** The car park is reached from Nedre Stavsetvegen by the service road along the centre's
 east side (18939739). `map_fixes.add_rema_parking` gives Nedre Stavsetvegen a junction there; the road *Rema 1000*

@@ -1,0 +1,5 @@
+detour to Stavset: 5 spots where the road's own centre line is tighter than 6 m (car radius there): (228,1364) road 1.2 m, car 2.1 m; (160,1388) road 5.4 m, car 6.2 m; (153,1378) road 5.5 m, car 3.8 m; (153,1377) road 5.0 m, car 7.9 m; (153,1376) road 2.7 m, car 10.9 m
+main trip: 194 s, min radius 5.3 m (standing starts 5.3 m, ), 3186 m, average 59 km/h, peak 200 km/h; min radius 5.3 m, max lateral acceleration 2.62 m/s2, 19 roads checked for their side (18 two-way, worst 0.31 m off)
+detour to Stavset: 331 s, min radius 5.8 m (sharp turns 3.6 m, standing starts 3.6 m, 5 of the road's own tight bends, tightest car 2.1 m), 5536 m, average 60 km/h, peak 200 km/h; min radius 5.8 m, max lateral acceleration 2.60 m/s2, 21 roads checked for their side (16 two-way, worst 0.31 m off)
+Junctions: 2122 road pairs have finite lines (401 checked for continuity); 743 U-turns, 72 other turns tighter than 5 m where the roads are short or meet sharply (the trips' turns are all 5 m or more)
+Speed limit: sqrt(2.5 m/s2 x radius) along every line, braking ahead of it; the tests above: OK

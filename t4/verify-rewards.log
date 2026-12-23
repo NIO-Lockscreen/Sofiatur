@@ -1,0 +1,47 @@
+First arrival unlocks the colour picker on the start screen: OK
+Second arrival turns the car into a running cat; the switch survives a reload: OK
+Third arrival unlocks the rainbow trail; the trail switch survives a reload: OK
+Fourth arrival unlocks the horn, then the dog, duck, rocket, unicorn, soap bubbles, fire engine, the rainbow colour (eleventh), hot-air balloon and last the T. rex; everything survives a reload: OK
+Secrets: counted on the start card once the thirteen trips are made (the KIWI car, Ludvig, the duck, the taxi, the pig, the hover car), with a riddle-hint for one of the missing at a time: OK
+Locked rewards stay locked: OK
+Blocked or damaged storage falls back to the locked start: OK
+Parking at KIWI unlocks the secret KIWI car, and every later visit switches to it: OK
+Parking at home brings the colour picker back: OK
+Visiting Ludvig unlocks him; he and the rainbow trail are alternatives on the start screen: OK
+Free driving counts visits: KIWI, Ludvig, Lianvannet, the kindergarten and home, all within reach: OK
+RE-ward: saves everything unlocked and starts over, the rollback brings the saved game back (two taps each, a stack, kept on the device): OK
+RE-ward also saves, clears and restores the places visited, the taxi, the pig, the hover car and the house: OK
+Easter egg: visiting the duck as the duck and honking sets a duck running after the car; it is one of the alternatives behind it: OK
+The double duck: a smaller duck follows the small duck after a second honk at the lake, as the duck; it is not saved and goes with a reload or a new game: OK
+The duckling stays behind the small duck with every ride, through trips, and has its own row on the start card for this visit only: OK
+The horn button shows by the water, at a choice of road and in free driving: OK
+Rainbow trail follows, fades and resets: OK
+Ludvig runs after the car, round bends, catches up when it stops and waves: OK
+The running duck follows the car, waddles, beats its wings and flaps them by the parked car: OK
+The duckling follows the small duck 1.2 m behind it, driving and standing: OK
+Followers move smoothly: no hops in the distance behind the car, no steps of yaw in a bend, steps in the road are ramps, the same at any frame rate; the rainbow trail starts at the bumper and the bubbles keep their tints: OK
+Debug keys: X and Z count trips up and down, unlocking and locking the rewards: OK
+The cat wears the KIWI logo on both flanks with the KIWI skin: OK
+The dog, the duck and the rocket: car-sized, painted, KIWI logos on both flanks, moving: OK
+The duck quacks with the horn: the lower bill drops open for each of the two quacks, shuts in between and after, the head lifts a little: OK
+Unicorn, fire engine, hot-air balloon and T. rex: sizes, logos, paint, movement, honk; soap bubbles blown, rising and popping: OK
+The KIWI logo is visible on every ride: nothing else of the ride lies over it: OK
+The fire engine takes the colour; its beacons follow it (red: blue, KIWI: green and white, one pair a colour, the rainbow): OK
+Ludvig in the T. rex's mouth: held by the upper jaw, unmoved by a roar, not inside its head or body: OK
+Ludvig's ragdoll: trails, swings on, swings out in bends, settles, limbs flop, cheap: OK
+Easter egg: the T. rex carries Ludvig in its mouth, his legs still running: OK
+Taxi: KIWI, Ludvig, Dalgård ishall, Rema 1000 and the kindergarten in any order, yellow, announced once with the caller's own words, remembered; hints name the missing places: OK
+Hover car: only when every other unlock is there; announced once; switch on the start screen, remembered; Z and X follow the trip count: OK
+Inside the house: the button, the girl in the balloon (no announcement), 19 places with texts and hints, taps, the pig, the way out: OK
+Bedtime: the first tap on the sofa makes her jump on it ("Hopp, hopp, hopp!", "Det var gøy!"), the next puts her to bed and wakes her, "Stå opp", night in the room, names in the dream, the comet, leaving while asleep: OK
+  (396 jumps in 2000 later trips to the sofa)
+Bedtime: after the first jump, each later tap on the sofa has a 20 % chance of another jump instead of bed; a tap in the middle of a jump is bed: OK
+Debug keys inside the house: X unlocks the podium one place at a time (trips, KIWI, Ludvig, the duck, the taxi, the pig, the hover car and the spider), Z locks it again, outside they count trips: OK
+Horn on the start screen: a button beside "Gå inn" once the horn is unlocked, every ride sounds, H too, silent with the sound off, gone while driving and in the house: OK
+The pig takes the paint: pink when chosen or found (also with no trips), any colour afterwards and remembered, KIWI green with its logos, the rainbow: OK
+Every switch of ride gives it its own colour (black, the cat brown, the taxi yellow, the pig pink, the duck grey, the fire engine red); a colour picked afterwards stays until the next switch: OK
+Models: the pig (car-sized, pink to begin with, takes the paint, KIWI logos, trots, hops), the car's four hinges and taxi group, six hinged fire engine wheels, the girl (1.05 m, brown hair) and the balloon's seat: OK
+On the duck, the voice and the texts say «anda» (home, Ludvig, the small duck, KIWI, the bubbles); on the car «bilen»; the start card follows: OK
+Friends: the duckling follows Ludvig too; Ludvig and the duckling come into the house when they run after the car, and then the sofa is always for jumping; the words are for all of them: OK
+Friends: parked at Ludvig's (or by his place in free driving) «Spise hos Ludvig» opens his house, always jumping there, and «Gå ut» goes back to the car: OK
+Every one of the 86 lines said in these tests has clips in the new voice: OK

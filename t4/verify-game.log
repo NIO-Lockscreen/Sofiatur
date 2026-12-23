@@ -1,0 +1,24 @@
+Start button drives out without an arrow, first junction asks, invalid choice: OK
+The arrows turn with the camera: OK
+The settings menu opens only from its button and closes with a tap outside; drawn, centred icons: OK
+Viewport and multi-touch protections, single-finger input and scroll: OK
+The game keeps running without focus: OK
+Full route arrival: OK {
+  state: 'finished',
+  mode: 'route',
+  speedKmh: 0,
+  drifting: false,
+  position: [ 1856.0000000000005, 259.99999999999994 ],
+  street: 'Barnehagens innkjøring',
+  currentNode: 'sofia-kindergarten-gate',
+  remainingMetres: 0,
+  travelledMetres: 3175,
+  choices: [],
+  upcomingMetres: null,
+  upcoming: [],
+  queued: []
+} { choices: 16 }
+Replay via the start screen after the first reward: OK
+Detour retains route guidance: OK
+Mode switch, Space drift, key release, focus loss and P/Esc keep driving, recovery and return to route: OK
+Starting over leads to the start screen, with the car to choose, in both ways of driving: OK

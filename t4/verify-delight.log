@@ -1,0 +1,13 @@
+Flat normals: 4000 triangles as three.js computes them: OK
+Joined meshes: the same triangles, facing out, in fewer draw calls: OK
+Rides with their still parts joined move like the ones that are not: cat 53→33, dog 41→29, duck 53→25, rocket 44→24, unicorn 73→59, firetruck 281→58, balloon 72→20, trex 101→39, pig 42→23, spider 230→78: OK
+Cat: brown tabby, takes any paint, 19 furry parts, 37465 triangles (22665 small), 33 meshes: OK
+Sofia rides along: at the wheel or in the saddle, one size, cheering: OK
+Stars on the road: 9 on 300 m, clear of junctions, swept up once, back for the next trip: OK
+The body on its springs: OK
+The camera settles behind the car after a swipe: OK
+Dust, grass and flowers, gulls, the waving children: OK
+The big duck flies up and lands: OK
+In the game: places on the arrows, a nudge, taps on the car and the duck, guarded buttons, the star count, the brown cat: OK
+Wind in the trees, off with reduced motion; one shader for each material at load: OK
+The page fetches its 65 modules and the map at once: OK

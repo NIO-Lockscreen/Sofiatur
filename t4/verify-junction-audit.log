@@ -1,0 +1,2 @@
+Road widths: 192 roads have one, all 41 ways of the trips included; roadWidth() uses it: OK
+Roundabout islands: 8 rings, drawn island within 0.3 m of the measured grass island, nodes on one circle to 1.2 cm, radius to 0.1 cm, island centred to 0.5 cm: OK
