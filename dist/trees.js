@@ -17,13 +17,14 @@ export function createTreeGeometries(T){
   const v=(x,y,z,hex)=>{col.set(hex);p.push(x,y,z);c.push(col.r,col.g,col.b);};
   fn({tri:(a,b,d,ca,cb=ca,cd=ca)=>{v(...a,ca);v(...b,cb);v(...d,cd);}});
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;};
+ // Faces turn their front outwards (23 December 2026: the cones and lenses had it inwards, so of every spruce, birch and shrub one saw the inside of the far side, lit from below).
  // A cone (or cylinder, r1 > 0) of `sides` faces from y0 up by h.
  const ring=(cx,y,cz,r,sides,rot)=>Array.from({length:sides},(_,i)=>{const a=rot+i/sides*Math.PI*2;return [cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];});
  const cone=(m,cx,y0,cz,r0,r1,h,sides,rot,c0,c1)=>{const a=ring(cx,y0,cz,r0,sides,rot),b=ring(cx,y0+h,cz,r1,sides,rot);
-  for(let i=0;i<sides;i++){const j=(i+1)%sides;if(r1<=0)m.tri(a[i],a[j],[cx,y0+h,cz],c0,c0,c1);else{m.tri(a[i],a[j],b[j],c0,c0,c1);m.tri(a[i],b[j],b[i],c0,c1,c1);}}};
+  for(let i=0;i<sides;i++){const j=(i+1)%sides;if(r1<=0)m.tri(a[j],a[i],[cx,y0+h,cz],c0,c0,c1);else{m.tri(a[j],a[i],b[j],c0,c0,c1);m.tri(b[j],a[i],b[i],c1,c0,c1);}}};
  // A lens: a ring of `sides` points with a point above and below (a rounded crown in 12 triangles).
  const lens=(m,cx,cy,cz,r,h,sides,rot,cLow,cMid,cTop)=>{const a=ring(cx,cy,cz,r,sides,rot);
-  for(let i=0;i<sides;i++){const j=(i+1)%sides;m.tri(a[j],a[i],[cx,cy-h*.42,cz],cMid,cMid,cLow);m.tri(a[i],a[j],[cx,cy+h*.58,cz],cMid,cMid,cTop);}};
+  for(let i=0;i<sides;i++){const j=(i+1)%sides;m.tri(a[i],a[j],[cx,cy-h*.42,cz],cMid,cMid,cLow);m.tri(a[j],a[i],[cx,cy+h*.58,cz],cMid,cMid,cTop);}};
  const ico0=new T.IcosahedronGeometry(1,0),ico=(ico0.index?ico0.toNonIndexed():ico0).attributes.position;
  const blob=(m,cx,cy,cz,rx,ry,rz,cLow,cTop)=>{for(let i=0;i<ico.count;i+=3){const P=[0,1,2].map(k=>[cx+ico.getX(i+k)*rx,cy+ico.getY(i+k)*ry,cz+ico.getZ(i+k)*rz]);
   const cs=P.map(q=>{const t=Math.max(0,Math.min(1,(q[1]-(cy-ry))/(2*ry)));return t<.5?cLow:cTop;});m.tri(P[0],P[1],P[2],cs[0],cs[1],cs[2]);}};
@@ -52,10 +53,14 @@ const GARDEN=[['b',.3],['r',.25],['l',.2],['s',.2],['p',.05]];
 const VERGE=[['b',.35],['s',.3],['r',.2],['l',.1],['p',.05]];
 const pick=(pool,u)=>{let a=0;for(const [k,w] of pool){a+=w;if(u<a)return k;}return pool[pool.length-1][0];};
 const CROWN={s:.25,p:.23,b:.2,r:.3,l:.43,x:.5}; // widest crown radius as a fraction of the height (before the width factor)
+const WIDEST={b:1.15,s:1.25,l:1.1}; // how far a model may be widened to the crown that was measured: a birch wider than this looks like an umbrella
 const FOREST_AREA=[[35,80],[80,190],[160,520],[1e9,1400]]; // m² per tree by distance from the nearest road or building
 const CHUNK=320;
+// Round the start (23 December 2026) the laser survey has three times as many trees and shrubs as there were. One instanced mesh per species and 320 m drew most of them for the sake of a few, twice
+// a frame (picture and shadow). Within JOINED m they are joined instead, all species together, into one mesh per BLOCK m: a third of the triangles and fewer draw calls, for 9 MB of memory.
+const JOINED=470,BLOCK=100,GIVE=32; // GIVE: the tallest and widest tree, the scale of the byte that says how far a corner sways
 
-export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1}){
+export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1,view=null}){
  const S=data.roadside||{},out={list:[],counts:{},chunks:[],forestCells:0};
  const geo=createTreeGeometries(T),material=new T.MeshLambertMaterial({vertexColors:true});
  // The crowns sway a little in the wind (22 December 2026): the top moves most, the foot not at all, each tree in its own time. Done in the vertex shader; wind(time) sets the time.
@@ -64,6 +69,10 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
   #ifdef USE_INSTANCING
   {vec2 at=instanceMatrix[3].xz;float t=breeze*.9+at.x*.13+at.y*.17,k=transformed.y*transformed.y;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+at.x));transformed.z+=k*.009*sin(t*.8+1.3);}
   #endif`);};
+ // The same for the trees that are joined into one mesh (below): how far each corner gives way is stored with it.
+ const joined=new T.MeshLambertMaterial({vertexColors:true});
+ joined.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;\nattribute float sway;').replace('#include <begin_vertex>',`#include <begin_vertex>
+  {float t=breeze*.9+transformed.x*.13+transformed.z*.17,k=sway*${GIVE}.;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+transformed.x));transformed.z+=k*.009*sin(t*.8+1.3);}`);};joined.customProgramCacheKey=()=>'joined trees';
  const timing=out.timing={};let lapAt=performance.now();const lap=k=>{const n=performance.now();timing[k]=Math.round(n-lapAt);lapAt=n;};
  const inst=[],spacing=new Map(),cellKey=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
  // Distance from (x,z) to the nearest road edge (along a road segment of the smoothed centre lines).
@@ -72,9 +81,12 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  // A crown must not reach further over the road than `slack` m beyond its edge: narrower first, then lower; false if the tree cannot stand there.
  function fitCrown(x,z,sp,h,wf,slack){const g=edgeDist(x,z,14);if(g>=14)return [h,wf];const allowed=Math.max(0,g+slack),r=CROWN[sp]*h*wf;if(r<=allowed)return [h,wf];
   const f=allowed/r;if(f>=.7)return [h,wf*f];if(f<.55)return null;return [h*f/.7,wf*.7];}
+ // A view kept open (world.js duckView): a wedge from one point to another, half as wide as half[0] there and half[1] here. A tree in it may not reach above the line of sight.
+ const hides=(x,z,h,r)=>{if(!view)return false;const {from:a,to:b,half}=view,dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),t=((x-a[0])*dx+(z-a[2])*dz)/(l*l);if(t<0||t>1)return false;
+  return Math.abs((x-a[0])*dz-(z-a[2])*dx)/l<half[0]+(half[1]-half[0])*t+r&&ground(x,z)+h>a[1]+(b[1]-a[1])*t;};
  function plant(x,z,sp,h,wf,src,slack){
   if(slack!==undefined){const c=fitCrown(x,z,sp,h,wf,slack);if(!c)return false;[h,wf]=c;}
-  const r=CROWN[sp]*h*wf,k=cellKey(x,z);if(!spacing.has(k))spacing.set(k,[]);spacing.get(k).push([x,z,r]);
+  const r=CROWN[sp]*h*wf,k=cellKey(x,z);if(hides(x,z,h,r)){out.opened=(out.opened||0)+1;return false;}if(!spacing.has(k))spacing.set(k,[]);spacing.get(k).push([x,z,r]);
   inst.push({x,z,sp,h,wf,rot:hash(x,z,7)*6.283,tint:hash(x,z,9),y:ground(x,z)-.15});out.list.push({x,z,sp,h,r,src});out.counts[src]=(out.counts[src]||0)+1;return true;}
  const heightFor=(sp,u,boost=1)=>SPECIES[sp].h*boost*(.72+.62*u);
 
@@ -86,6 +98,14 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  }
 
  lap('mapped trees');
+ // 1b. Round the start every tree and shrub stands where the laser survey has one, as tall and as wide (add-start-details.py, docs/start-area.md, 23 December 2026): "x,z,kind,height,crown radius".
+ // The kind is an estimate from the shape of the crown. Nothing is made up inside that circle, so the fill below keeps out of it.
+ const known=data.surveyed,made=(x,z)=>!known||x*x+z*z>398*398,inside=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[j],[bx,bz]=ring[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
+ // What stands two metres high on a pitch, a playground or a car park is a goal, a swing or a car, not a shrub.
+ const open=known?[...data.areas.filter(a=>['pitch','track','playground','meadow','recreation_ground','parking'].includes(a.type)),...(S.parking||[])].map(a=>a.p).filter(p=>p.some(v=>Math.hypot(...v)<460)):[],onLawn=(x,z)=>open.some(p=>inside(p,x,z));
+ if(known){for(const row of known.trees.split(' ')){const q=row.split(','),x=+q[0],z=+q[1],sp=q[2],h=+q[3];if(lakeAt(x,z)||onSurface(x,z)||inBuilding(x,z)||!offWays(x,z,.7)||edgeDist(x,z)<1.3)continue;plant(x,z,sp,h,Math.min(WIDEST[sp]||1.4,Math.max(.65,+q[4]/(CROWN[sp]*h))),'surveyed',.4);}
+  for(const row of known.shrubs.split(' ')){const [x,z,h,r]=row.split(',').map(Number);if(onLawn(x,z)||lakeAt(x,z)||onSurface(x,z)||inBuilding(x,z)||!offWays(x,z,.7)||edgeDist(x,z)<1.3)continue;plant(x,z,'x',h,Math.min(1.7,Math.max(.7,r/(CROWN.x*h))),'surveyed shrub',.4);}}
+ lap('surveyed trees');
  // 2. Forest and scrub: a raster of classes (AR5, then OSM wood and scrub polygons where AR5 has none), sampled where a road or a house is near.
  const A=S.ar5,cell=A?A.cell:5,x0=A?A.x0:-450,z0=A?A.z0:-1200,nx=A?A.nx:650,nz=A?A.nz:620,cls=new Uint8Array(nx*nz);
  if(A)A.rows.forEach((row,j)=>{let i=0;for(const run of row.split(' ')){const c=run.indexOf(':'),k=+run.slice(0,c),n=+run.slice(c+1);if(k)cls.fill(k,j*nx+i,j*nx+i+n);i+=n;}});
@@ -112,7 +132,7 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
   const area=k===4?(d<60?45:d<140?140:1e9):FOREST_AREA.find(f=>d<f[0])[1],lambda=cell*cell/area*density;if(lambda<=0)continue;
   let n=Math.floor(lambda);if(hash(cx,cz,1)<lambda-n)n++;if(!n)continue;cells++;
   for(let t=0;t<n;t++){const x=cx+(hash(cx,cz,10+t)-.5)*cell,z=cz+(hash(cx,cz,20+t)-.5)*cell;
-   if(lakeAt(x,z)||blocked(x,z)||!offWays(x,z,1.5)||d<70&&(!clear(x,z)||onSurface(x,z)))continue;const sp=pick(POOL[k],hash(x,z,2));if(crowded(x,z,CROWN[sp]*SPECIES[sp].h*.8))continue;
+   if(!made(x,z)||lakeAt(x,z)||blocked(x,z)||!offWays(x,z,1.5)||d<70&&(!clear(x,z)||onSurface(x,z)))continue;const sp=pick(POOL[k],hash(x,z,2));if(crowded(x,z,CROWN[sp]*SPECIES[sp].h*.8))continue;
    plant(x,z,sp,k===4?1.2+1.6*hash(x,z,4):heightFor(sp,hash(x,z,4),k===1?1.12:1),.85+.4*hash(x,z,5),k===4?'scrub':'forest',d<70?.4:undefined);}}
  out.forestCells=cells;lap('forest');
  // NVDB shrub fields: a shrub every 2.2 m along a strip, every 9 m² on a polygon
@@ -129,14 +149,14 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
   const u=hash(cx,cz,30),n=Math.round(gardenDensity*(area>350?4+5*u:u<.15?0:u<.4?1:u<.65?2:u<.85?3:4));
   const reach=Math.sqrt(area)/2;
   for(let t=0,got=0;t<n*4&&got<n;t++){const a=hash(cx,cz,40+t)*6.283,r=reach+4+hash(cx,cz,50+t)*20,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r; // up to four tries per tree
-   if(!clear(x,z)||blocked(x,z)||onSurface(x,z)||edgeDist(x,z)<4.2)continue;const sp=pick(GARDEN,hash(x,z,2)),h=heightFor(sp,hash(x,z,4),.92);if(crowded(x,z,CROWN[sp]*h*.8))continue;
+   if(!made(x,z)||!clear(x,z)||blocked(x,z)||onSurface(x,z)||edgeDist(x,z)<4.2)continue;const sp=pick(GARDEN,hash(x,z,2)),h=heightFor(sp,hash(x,z,4),.92);if(crowded(x,z,CROWN[sp]*h*.8))continue;
    if(plant(x,z,sp,h,.85+.4*hash(x,z,5),'garden',.4))got++;}}
 
  // 3b. Trees on the unbuilt strips beside the roads (banks, verges, the ends of plots): a seeded one in about eighteen 12 m cells of a hundred, within 45 m of a road
  // and outside AR5 forest (which has its own). Not from data: fill, as the garden trees are.
  for(let gz=z0;gz<z0+nz*cell;gz+=12)for(let gx=x0;gx<x0+nx*cell;gx+=12){if(hash(gx,gz,80)>.18)continue;const x=gx+12*hash(gx,gz,81),z=gz+12*hash(gx,gz,82);if(seen(x,z)>45)continue;
   const i=Math.floor((x-x0)/cell),j=Math.floor((z-z0)/cell);if(i<0||j<0||i>=nx||j>=nz||cls[j*nx+i]||blocked(x,z))continue;
-  if(!clear(x,z)||onSurface(x,z)||!offWays(x,z,1.5)||lakeAt(x,z)||edgeDist(x,z)<4.2)continue;const sp=pick(VERGE,hash(x,z,2)),h=heightFor(sp,hash(x,z,4),.85);if(crowded(x,z,CROWN[sp]*h*.8))continue;
+  if(!made(x,z)||!clear(x,z)||onSurface(x,z)||!offWays(x,z,1.5)||lakeAt(x,z)||edgeDist(x,z)<4.2)continue;const sp=pick(VERGE,hash(x,z,2)),h=heightFor(sp,hash(x,z,4),.85);if(crowded(x,z,CROWN[sp]*h*.8))continue;
   plant(x,z,sp,h,.85+.4*hash(x,z,5),'verge',.4);}
  // 4. Garden shrubs by the walls of houses within 45 m of a road: one to three, a metre and a half out from a wall.
  for(const b of data.buildings){const p=b.p,n0=p.length-1;if(n0<3)continue;let cx=0,cz=0,area=0;for(let i=0;i<n0;i++){cx+=p[i][0];cz+=p[i][1];area+=p[i][0]*p[i+1][1]-p[i+1][0]*p[i][1];}cx/=n0;cz/=n0;area=Math.abs(area/2);
@@ -145,18 +165,28 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
   for(let t=0;t<n;t++){const e=Math.floor(hash(cx,cz,61+t)*n0),a=p[e],c=p[e+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]);if(len<2.5)continue;
    const f=.15+.7*hash(cx,cz,70+t),ux=(c[0]-a[0])/len,uz=(c[1]-a[1])/len;let nx=-uz,nz=ux;const mx=a[0]+(c[0]-a[0])*f,mz=a[1]+(c[1]-a[1])*f;
    if(inBuilding(mx+nx*.5,mz+nz*.5)){nx=-nx;nz=-nz;}const x=mx+nx*1.5,z=mz+nz*1.5;
-   if(inBuilding(x,z)||blocked(x,z)||onSurface(x,z)||!offWays(x,z,.8)||edgeDist(x,z)<1.6||lakeAt(x,z))continue;plant(x,z,'x',.75+.7*hash(x,z,4),.9+.35*hash(x,z,5),'garden shrub');}}
+   if(!made(x,z)||inBuilding(x,z)||blocked(x,z)||onSurface(x,z)||!offWays(x,z,.8)||edgeDist(x,z)<1.6||lakeAt(x,z))continue;plant(x,z,'x',.75+.7*hash(x,z,4),.9+.35*hash(x,z,5),'garden shrub');}}
  lap('gardens');
  // ---- Instances: one mesh per species and chunk ---------------------------------------------------------------------------------------------
- const groups=new Map(),dummy=new T.Color();
- for(const t of inst){const k=Math.floor(t.x/CHUNK)*4096+Math.floor(t.z/CHUNK)+'|'+t.sp;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}
+ const groups=new Map(),blocks=new Map(),dummy=new T.Color(),put=(map,k,t)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(t);};
+ for(const t of inst)if(Math.hypot(t.x,t.z)<JOINED)put(blocks,Math.floor(t.x/BLOCK)*4096+Math.floor(t.z/BLOCK),t);else put(groups,Math.floor(t.x/CHUNK)*4096+Math.floor(t.z/CHUNK)+'|'+t.sp,t);
+ const tint=t=>{const v=.97+.22*t.tint;return dummy.setRGB(v*(1+.05*(hash(t.x,t.z,11)-.5)),v,v*(1+.06*(hash(t.x,t.z,12)-.5)));};
  let triangles=0;
  for(const [k,list] of groups){const sp=list[0].sp,g=geo[sp],mesh=new T.InstancedMesh(g,material,list.length),m=mesh.instanceMatrix.array,perTree=g.attributes.position.count/3;
   list.forEach((t,i)=>{const c=Math.cos(t.rot),s=Math.sin(t.rot),sxz=t.h*t.wf,sy=t.h,o=i*16;
    m[o]=c*sxz;m[o+1]=0;m[o+2]=-s*sxz;m[o+3]=0;m[o+4]=0;m[o+5]=sy;m[o+6]=0;m[o+7]=0;m[o+8]=s*sxz;m[o+9]=0;m[o+10]=c*sxz;m[o+11]=0;m[o+12]=t.x;m[o+13]=t.y;m[o+14]=t.z;m[o+15]=1;
-   const v=.97+.22*t.tint;mesh.setColorAt(i,dummy.setRGB(v*(1+.05*(hash(t.x,t.z,11)-.5)),v,v*(1+.06*(hash(t.x,t.z,12)-.5))));});
+   mesh.setColorAt(i,tint(t));});
   mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
-  out.chunks.push({mesh,x:Math.floor(list[0].x/CHUNK)*CHUNK+CHUNK/2,z:Math.floor(list[0].z/CHUNK)*CHUNK+CHUNK/2,trees:true});triangles+=perTree*list.length;}
+  out.chunks.push({mesh,x:Math.floor(list[0].x/CHUNK)*CHUNK+CHUNK/2,z:Math.floor(list[0].z/CHUNK)*CHUNK+CHUNK/2,half:CHUNK/2,trees:list.length});triangles+=perTree*list.length;}
+ for(const list of blocks.values()){let n=0;for(const t of list)n+=geo[t.sp].attributes.position.count;
+  const P=new Float32Array(3*n),N=new Int8Array(3*n),C=new Uint8Array(3*n),S=new Uint8Array(n);let o=0;
+  for(const t of list){const g=geo[t.sp].attributes,p=g.position.array,q=g.normal.array,k=g.color.array,co=Math.cos(t.rot),si=Math.sin(t.rot),w=t.h*t.wf,c=tint(t);
+   for(let i=0;i<p.length;i+=3,o++){const a=3*o,x=p[i]*w,z=p[i+2]*w,u=q[i],v=q[i+1]*t.wf,f=q[i+2],l=127/(Math.hypot(u,v,f)||1);P[a]=t.x+co*x+si*z;P[a+1]=t.y+p[i+1]*t.h;P[a+2]=t.z-si*x+co*z;
+    N[a]=Math.round((co*u+si*f)*l);N[a+1]=Math.round(v*l);N[a+2]=Math.round((co*f-si*u)*l);C[a]=Math.min(255,Math.round(k[i]*c.r*255));C[a+1]=Math.min(255,Math.round(k[i+1]*c.g*255));C[a+2]=Math.min(255,Math.round(k[i+2]*c.b*255));
+    S[o]=Math.min(255,Math.round(p[i+1]*p[i+1]*w/GIVE*255));}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));g.setAttribute('sway',new T.BufferAttribute(S,1,true));g.computeBoundingSphere();
+  const mesh=new T.Mesh(g,joined);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+  out.chunks.push({mesh,x:Math.floor(list[0].x/BLOCK)*BLOCK+BLOCK/2,z:Math.floor(list[0].z/BLOCK)*BLOCK+BLOCK/2,half:BLOCK/2+5,trees:list.length});triangles+=n/3;}
  lap('instances');out.triangles=triangles;out.instances=inst.length;
  return out;
 }

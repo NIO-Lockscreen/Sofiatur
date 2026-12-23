@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {createRoadSurface} from './dist/road-surface.js';
 import {streetSegments,segmentIndex} from './dist/transit-geometry.js';
 import {planFootbridges,addFootbridges,trenchHoles,CLEARANCE,DECK_T,LIFT,MAX_SLOPE,TUNNEL_H,ROOF_T,COLOURS} from './dist/footbridges.js';
+import {createLakes} from './dist/lakes.js';
 
 // Footbridges and pedestrian underpasses (add-footbridges.py -> data.footbridges, drawn by dist/footbridges.js). The heights are not in the
 // data: they come from the road surface and the ground as the game draws them, which this test builds in the same way as world.js.
 const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),FB=data.footbridges,terrain=data.terrain;
 assert.ok(FB,'dist/map.json has footbridges (run add-footbridges.py)');
-function rawHeight(x,z){const a=Math.max(0,Math.min(terrain.nx-1.001,(x-terrain.x0)/terrain.step)),b=Math.max(0,Math.min(terrain.nz-1.001,(z-terrain.z0)/terrain.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=terrain.heights;return h[j*terrain.nx+i]*(1-u)*(1-v)+h[j*terrain.nx+i+1]*u*(1-v)+h[(j+1)*terrain.nx+i]*(1-u)*v+h[(j+1)*terrain.nx+i+1]*u*v;}
+const {rawHeight}=createLakes(data); // the ground as the game has it, with the fine ground round the start and the lakes
 const height=(x,z)=>160+(rawHeight(x,z)-160)*1.45,surface=createRoadSurface(data.roads,height,data);
 const roads=new Map(data.roads.map(r=>[String(r.id),r])),segments=streetSegments(data.roads),index=segmentIndex(segments);
 

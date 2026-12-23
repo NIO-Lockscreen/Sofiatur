@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRailProfiles,placeBusStop,streetSegments,projectPoint} from './dist/transit-geometry.js';
+import {createLakes} from './dist/lakes.js';
 const data=JSON.parse(fs.readFileSync('dist/map.json')),roads=streetSegments(data.roads);
 const t=data.terrain;
-function height(x,z){const a=Math.max(0,Math.min(t.nx-1.001,(x-t.x0)/t.step)),b=Math.max(0,Math.min(t.nz-1.001,(z-t.z0)/t.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=t.heights;return 160+(((h[j*t.nx+i]*(1-u)+h[j*t.nx+i+1]*u)*(1-v)+(h[(j+1)*t.nx+i]*(1-u)+h[(j+1)*t.nx+i+1]*u)*v)-160)*1.45;}
+const {rawHeight}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45; // the ground as the game has it
 const {bridges,railHeight}=createRailProfiles(data.rails,height,roads);
 assert.ok(bridges.some(b=>b.rail.id==='14012126'),'Munkvoll bridge retained from OSM');
 for(const {rail,level} of bridges){let crossed=0;for(let i=1;i<rail.p.length;i++){const a=rail.p[i-1],b=rail.p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=0;d<l;d+=.5){const p=[a[0]+(b[0]-a[0])*d/l,a[1]+(b[1]-a[1])*d/l];if(roads.some(([c,e,w])=>projectPoint(p,c,e).distance<w/2)){assert.ok(level-.86-height(...p)>5.5,'Road is clear underneath deck');crossed++;}}}assert.ok(crossed);

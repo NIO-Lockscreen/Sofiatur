@@ -2,6 +2,16 @@
 // width, with a grass bank down to the hillside where that falls away (22 December 2026). Before, both edges followed the ground every four metres, and between
 // those points the ground mesh stuck up through the asphalt in jagged teeth on every slope (most of the cycleway along General Bangs veg and Byåsveien).
 const unit=(x,z)=>{const l=Math.hypot(x,z)||1;return [x/l,z/l];};
+// Where a point lies on the pieces laid (cells of 12 m): the piece it is on or beside, within m of its edge: how far from the middle (o, + to the left), the half width there (s),
+// the way along it (tx,tz), and the height of the edge on that side. Things that stand along a sidewalk stand on its edge, not on the hillside below its bank (23 December 2026).
+export function createBeds(){
+ const cells=new Map(),pieces=[];
+ function note(a,d){const s=[a,d];pieces.push(s);const r=Math.max(a.s,d.s)+.6;for(let i=Math.floor((Math.min(a.x,d.x)-r)/12);i<=Math.floor((Math.max(a.x,d.x)+r)/12);i++)for(let j=Math.floor((Math.min(a.z,d.z)-r)/12);j<=Math.floor((Math.max(a.z,d.z)+r)/12);j++){const k=i*65536+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s);}}
+ function at(x,z,m=.4){let best=null;for(const [a,d] of cells.get(Math.floor(x/12)*65536+Math.floor(z/12))||[]){const dx=d.x-a.x,dz=d.z-a.z,l2=dx*dx+dz*dz;if(l2<1e-6)continue;const t=((x-a.x)*dx+(z-a.z)*dz)/l2;if(t<-.02||t>1.02)continue;
+   const l=Math.sqrt(l2),tx=dx/l,tz=dz/l,o=(z-a.z)*tx-(x-a.x)*tz,s=Math.min(a.s+(d.s-a.s)*t,Math.max(a.s,d.s)),over=Math.abs(o)-s;if(over>m||best&&over>=best.over)continue;
+   best={o,s,over,tx,tz,y:o>0?a.l+(d.l-a.l)*t:a.r+(d.r-a.r)*t};}return best;}
+ return {note,at,pieces};
+}
 export const STEP=2,TILT=.1,FILL=.4,REACH=5,BANK_EASE=.35; // metres between cross-sections, the most it leans sideways, how much a dip along it is filled beyond the ground, how far it goes on to a kerb
 // Cross-sections along the line: {x,z,mx,mz,s,l,r}: the point, the mitred sideways direction and half width, and the height of the left (+m) and right edge.
 export function pathBed(p,width,lift,ground){
@@ -24,8 +34,9 @@ export function pathBed(p,width,lift,ground){
 // just short of a road (paths are cut before the kerb) goes on to the kerb, each side as far as it needs, so it does not end square in the lawn. aim(x,z) is the
 // middle of a crossing close by, or null: an end that misses the road straight ahead (it was pushed out of the kerb) turns towards it. Any other end that stands
 // over the ground gets a grass bank too, so that it is no loose slab in the air (22 December 2026).
-export function layPath({p,width,colour,lift,ground,bucket,quad,bank=null,road=()=>null,aim=()=>null,edge='#a9aba6'}){
- if(p.length<2)return 0;const c=pathBed(p,width,lift,ground);let banks=0;
+// note(a,d): called with the two cross-sections of each piece that is laid.
+export function layPath({p,width,colour,lift,ground,bucket,quad,bank=null,road=()=>null,aim=()=>null,edge='#a9aba6',note=null}){
+ if(p.length<2)return 0;const c=pathBed(p,width,lift,ground);let banks=0;if(note)for(let i=0;i<c.length-1;i++)note(c[i],c[i+1]);
  // foot: how far out the bank ends beside a cross-section, as far as the room to the next road allows. Its width changes by no more than BANK_EASE per metre along the path:
  // a wide foot beside a narrow one made a crumpled bank with dark creases where a path comes up to a road (22 December 2026).
  const P=(a,o,y)=>[a.x+a.mx*a.s*o,y,a.z+a.mz*a.s*o],wide=(a,o)=>{const y=o>0?a.l:a.r,e=P(a,o,y),drop=y-ground(e[0],e[2]);if(drop<lift+.12)return null;

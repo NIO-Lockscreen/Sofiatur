@@ -16,7 +16,7 @@ const LEAN=new Set(['1312240278','89233555','89233524','89233532','191198632']);
 const DUG=1.6; // metres over the ground uphill: no part higher than this = a garage dug into the slope
 const GLASS_DAY=['#b8cdd3','#a9c0c8','#c7d4d6','#8fb0ba'];
 
-export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour=null,onRoad=()=>false}){
+export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour=null,onRoad=()=>false,surveyed=()=>0}){
  // ---- colour buffers: a triangle with a colour per corner (window glass fades from sky reflection to dark) ----
  const colours=new Map();const C=h=>{let c=colours.get(h);if(!c){c=new T.Color(h);colours.set(h,c);}return c;};
  function vtri(b,p,q,r,cp,cq,cr){let n=b.n;if(n+9>b.p.length){const a=new Float32Array(b.p.length*2),c=new Float32Array(b.p.length*2);a.set(b.p);c.set(b.c);b.p=a;b.c=c;}
@@ -51,16 +51,21 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   const near=(x,z,r)=>{const out=[];for(let i=Math.floor((x-r)/30);i<=Math.floor((x+r)/30);i++)for(let j=Math.floor((z-r)/30);j<=Math.floor((z+r)/30);j++)for(const o of grid.get(cellKey(i,j))||[])out.push(o);return out;};
   return others={near};
  }
+ // Where the ground is surveyed (fine-ground.js, 23 December 2026) the floor lies as the survey reckons it: at the ground a metre outside the walls, 88 hundredths up from the lowest
+ // (add-measured-roofs.py). The highest corner put it up to three metres too high where a bank or a garden wall touches one corner. null elsewhere.
+ function settledAt(p,cx,cz){if(surveyed(cx,cz)<=.5)return null;const ring=[],turn=p.reduce((s,a,i)=>{const c=p[(i+1)%p.length];return s+a[0]*c[1]-c[0]*a[1];},0)>0?1:-1;
+  for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1])||1,n=Math.max(1,Math.round(L));for(let k=0;k<n;k++){const u=(k+.5)/n;ring.push(height(a[0]+(c[0]-a[0])*u+turn*(c[1]-a[1])/L,a[1]+(c[1]-a[1])*u-turn*(c[0]-a[0])/L));}}
+  ring.sort((a,b)=>a-b);return ring[Math.round(.88*(ring.length-1))];}
  const lookCache=new Map();
  // What Kartverket's laser survey says of the building (measured.js): its parts, their roofs and heights. It goes before the shapes and heights judged from photos; the photos'
  // colours, cladding and details stay. Where the terrain, 1.45 times steeper here, would reach the eaves, the whole roof is lifted a little.
  const measuredCache=new Map(),recordOf=building=>({...buildingStyles[building.id],...junctionBuildings.style(building)});
  function measuredOf(building){const id=String(building.id);if(measuredCache.has(id))return measuredCache.get(id);let m=null;const rec=data.measured?.[id];
-  if(rec&&!recordOf(building).penthouse){const p=building.p.slice(0,-1),y=Math.max(...p.map(v=>height(...v)));
+  if(rec&&!recordOf(building).penthouse){const p=building.p.slice(0,-1),mid=k=>p.reduce((t,v)=>t+v[k],0)/p.length,settled=settledAt(p,mid(0),mid(1)),y=settled??Math.max(...p.map(v=>height(...v))),clear=settled===null?[1.7,2]:[1.1,1.3]; // on the real ground an eave may come lower on the uphill side, as it does
    m=measuredBuilding(rec,p,walls=>{let need=0;
     // A garage dug into the hill (22 December 2026): its roof lies near the ground behind it and its door is on the low side. The roof clears the hill, and the low side has room for the door.
     if(walls.every(w=>w.part.R<DUG)){let low=Infinity;for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f],g=height(...v),t=y+w.part.top(v);need=Math.max(need,g+.35-t);low=Math.min(low,g-t);}return Math.min(2.4,Math.max(need,2.45+low));}
-    for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f];need=Math.max(need,height(...v)+(w.part.area<20?1.7:2)-y-w.part.top(v));}return Math.min(2.4,need);});}
+    for(const w of walls)for(const f of [0,.5,1]){const v=[w.a[0]+(w.c[0]-w.a[0])*f,w.a[1]+(w.c[1]-w.a[1])*f];need=Math.max(need,height(...v)+clear[w.part.area<20?0:1]-y-w.part.top(v));}return Math.min(2.4,need);});}
   measuredCache.set(id,m);return m;}
  const styleOf=building=>{const s=recordOf(building),m=measuredOf(building);if(!m)return s;const {flat,gabled,roofShape,roofRise,roofDirection,height:_,...rest}=s;return {...rest,flat:m.main.shape==='flat',roofShape:m.main.shape,...(m.main.shape==='flat'&&!s.flat?{parapet:undefined}:{})};};
  function lookOfBuilding(o){let l=lookCache.get(o.b.id);if(!l){l=lookFor({id:o.b.id,t:o.b.t,style:styleOf(o.b),kind:o.kind,area:o.area});lookCache.set(o.b.id,l);}return l;}
@@ -86,7 +91,8 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   // Measured: as many storeys under the eaves as there is room for, unless the photo or the map says how many (and that fits); the floors share the height.
   if(measured){if(!(h/levels>2.35&&h/levels<4.2))levels=Math.max(1,Math.floor((h+.15)/2.5));floor=Math.max(2.3,Math.min(big0(kind)?3.6:3.05,(h-.3)/levels));sill=Math.min(1.35,h-1.6-(levels-1)*floor);}
   const heights=p.map(v=>height(...v)).sort((a,b)=>a-b);
-  const y=!measured&&style.base==='low'?heights[Math.floor(heights.length*.25)]:Math.max(...heights),base=Math.min(...p.map(v=>height(...v)))-.4;
+  const settled=settledAt(p,cx,cz);
+  const y=settled!==null&&(measured||style.base!=='low')?settled:!measured&&style.base==='low'?heights[Math.floor(heights.length*.25)]:Math.max(...heights),base=Math.min(...p.map(v=>height(...v)))-.4;
   // Sokkel (2 October 2026). The floor lies at the ground on the uphill side, so on a slope the wall below it showed as one tall grey
   // concrete face (median 1.6 m, a tenth over 4 m, up to 13 m: the terrain is exaggerated 1.45 times). As built on Byåsen's slopes: a
   // concrete plinth only PLINTH high along the ground, above it a basement storey (sokkeletasje) clad like the house or in rendered
@@ -94,7 +100,7 @@ export function createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly
   // house: a flat shelf by the wall, then a grass bank down to the natural ground, or a retaining wall where a road is in the way.
   // Steep sites (12 November 2026): where the ground falls more than about four metres across the footprint, as on the slope down to
   // Lianvannet, the basement is two storeys (a garage gets a store room under it), as such houses are built, so the terrace needs less fill.
-  const fall=y-heights[0],dug=garage&&!!measured&&measured.parts.every(q=>q.R-measured.lift<DUG);
+  const fall=Math.max(0,y-heights[0]),dug=garage&&!!measured&&measured.parts.every(q=>q.R-measured.lift<DUG);
   const SOKKEL=dug?Math.max(.3,3.05-measured.main.h):garage?Math.min(2.6,Math.max(1.25,fall-1)):kind==='block'?5.6:Math.min(5.6,Math.max(3,fall-1.2)),PLINTH=.45,SHELF=.7,BATTER=1.6,FILL_MAX=7,padY=y+.5-SOKKEL;
   const visGround=(x,z,o)=>Math.max(height(x,z),padY-Math.max(0,o-SHELF)/BATTER); // the ground as drawn, o metres out from a wall
   wallBase.set(id,{y,h,...(measured?{topAt:(x,z)=>(measured.parts.find(q=>insidePoly(q.p,x,z))||measured.main).top([x,z])}:{})});

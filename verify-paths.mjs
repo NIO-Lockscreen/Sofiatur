@@ -4,6 +4,7 @@ import {pathBed,layPath,TILT} from './dist/path-bed.js';
 import {createRoadSurface} from './dist/road-surface.js';
 import {PATH_WIDTH,fitPath} from './dist/street-details.js';
 import {streetSegments,segmentIndex} from './dist/transit-geometry.js';
+import {createLakes} from './dist/lakes.js';
 
 // Paths lie on a level bed (dist/path-bed.js, 22 December 2026): no grass sticks up through the asphalt, nothing leans more than a little, nothing hangs in the air
 // without a bank under it, and a path that ends just short of a road goes on to the kerb. Checked on every sidewalk, cycleway and mapped way of the real map.
@@ -30,7 +31,7 @@ import {streetSegments,segmentIndex} from './dist/transit-geometry.js';
 
 // 2. On the real map.
 {const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),t=data.terrain,segments=streetSegments(data.roads),index=segmentIndex(segments);
- const height=(x,z)=>{const a=Math.max(0,Math.min(t.nx-1.001,(x-t.x0)/t.step)),b=Math.max(0,Math.min(t.nz-1.001,(z-t.z0)/t.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=t.heights;return 160+(((h[j*t.nx+i]*(1-u)+h[j*t.nx+i+1]*u)*(1-v)+(h[(j+1)*t.nx+i]*(1-u)+h[(j+1)*t.nx+i+1]*u)*v)-160)*1.45;};
+ const {rawHeight}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45; // the ground as the game has it
  const surface=createRoadSurface(data.roads,height,data),ground=surface.groundTop;
  let metres=0,samples=0,hidden=0,worst=0,leans=0,sections=0;const lines=[];for(const p of data.street.paths)for(const line of fitPath(p.p,(PATH_WIDTH[p.t]||2.2)/2,index))lines.push([line,PATH_WIDTH[p.t]||2.2,.12]);
  for(const [line,width,lift] of lines){const c=pathBed(line,width,lift,ground);sections+=c.length;

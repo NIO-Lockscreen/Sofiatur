@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {createRoadSurface} from './dist/road-surface.js';
 import {createDrivingLines} from './dist/driving-line.js';
+import {createLakes} from './dist/lakes.js';
 // The seams between the roads and what lies beside them (22 December 2026): the ground never shows through a road, there is no gap between two junctions, the ground between
 // two lanes is level, no kerb lies across another road's asphalt, car parks lie on the ground as it is drawn, lay-bys are asphalt, and the lanes at Munkvoll are the real ones.
 const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),t=data.terrain;
-const height=(x,z)=>{const a=Math.max(0,Math.min(t.nx-1.001,(x-t.x0)/t.step)),b=Math.max(0,Math.min(t.nz-1.001,(z-t.z0)/t.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=t.heights;return 160+(((h[j*t.nx+i]*(1-u)+h[j*t.nx+i+1]*u)*(1-v)+(h[(j+1)*t.nx+i]*(1-u)+h[(j+1)*t.nx+i+1]*u)*v)-160)*1.45;};
+const {rawHeight}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45; // the ground as the game has it
 const surface=createRoadSurface(data.roads,height,data),geo=surface.geometry;
 
 // 1. Along every road that can be driven: its asphalt and kerbs lie over the ground everywhere, and the carriageway has no holes.
@@ -17,7 +18,8 @@ const surface=createRoadSurface(data.roads,height,data),geo=surface.geometry;
    for(let d=0;d<L;d+=.7)for(let o=-r.hw-.6;o<=r.hw+.61;o+=.4){const x=ax+(bx-ax)*d/L+nx*o,z=az+(bz-az)*d/L+nz*o;if(!onMap(x,z))continue;const h=surface.heightAt(x,z);points++;
     if(h===null){if(Math.abs(o)<r.hw-.1){holes++;hole||=`${r.road.name||r.road.id} (${x.toFixed(1)},${z.toFixed(1)})`;}continue;}
     if(surface.meshAt(x,z)>h+.01){over++;worst+=`${r.road.name||r.road.id} (${x.toFixed(1)},${z.toFixed(1)}): ${(surface.meshAt(x,z)-h).toFixed(2)} m, ${o.toFixed(1)} from the middle; `;}}}}
- assert.ok(over<=5,`the ground shows through at ${over} of ${points} points: ${worst.slice(0,400)}`); // three single points at kerbs, under 10 cm; there were 187 beforeassert.ok(holes<=15,`${holes} points without asphalt, first ${hole}`); // the few left are notches of a hand's breadth where a narrow side road meets a kerb at a sharp angle
+ assert.ok(over<=5,`the ground shows through at ${over} of ${points} points: ${worst.slice(0,400)}`); // three single points at kerbs, under 10 cm; there were 187 before
+ assert.ok(holes<=15,`${holes} points without asphalt, first ${hole}`); // the few left are notches of a hand's breadth where a narrow side road meets a kerb at a sharp angle
  console.log(`${points} points on the drivable roads: ${over} under the ground, ${holes} in a notch at the edge: OK`);}
 
 // 2. Between the two halves of a main road at a roundabout the ground is a level splitter island, not a hollow (0.49 m deep on average before). Measured in the middle, every 5 m, where they are 2.5 to 8 m apart.

@@ -22,9 +22,13 @@ export function createFarShadows({T,renderer,direction:d}){
  // The point looked up lies .75 m out from the surface, on the side the sun is on (the pieces of the roads are laid either way up).
  // Teach a material's shader to look in the far map where the near one ends. Called from its onBeforeCompile.
  const near=chunk.replace(HEAD,HEAD.replace('getShadow','nearShadow')),cut=near.lastIndexOf('#endif'),fragment=PARS+near.slice(0,near.indexOf('vec2 cubeToUV'))+BOTH+near.slice(near.indexOf('vec2 cubeToUV'),cut)+near.slice(cut);
+ // The near shadows too look their point up a little way out from the surface, along its normal; but five in six of the level pieces of the ground and the roads are laid upside down
+ // (both sides are drawn, so it does not show), and there the point went into the ground, which then lay in its own shadow: fine stripes on every slope. Now the way out is always
+ // towards the sun (23 December 2026).
+ const OUT='vec3 shadowWorldNormal = inverseTransformDirection( transformedNormal, viewMatrix );',corner=T.ShaderChunk.shadowmap_vertex,sunward=corner.replace(OUT,OUT+`if(dot(shadowWorldNormal,vec3(${d.map(v=>v.toFixed(5)).join(',')}))<0.)shadowWorldNormal=-shadowWorldNormal;`);
  function teach(shader){Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader.replace('#include <shadowmap_pars_vertex>','#include <shadowmap_pars_vertex>\n#ifdef USE_SHADOWMAP\nuniform mat4 farMatrix;varying vec3 vFar;\n#endif')
-   .replace('#include <shadowmap_vertex>','#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\n{vec3 away=vec3(farMatrix[0].z,farMatrix[1].z,farMatrix[2].z);vFar=(farMatrix*vec4(worldPosition.xyz+shadowWorldNormal*(dot(shadowWorldNormal,away)>0.?-.75:.75),1.)).xyz;}\n#endif');
+   .replace('#include <shadowmap_vertex>',sunward+'\n#ifdef USE_SHADOWMAP\n{vec3 away=vec3(farMatrix[0].z,farMatrix[1].z,farMatrix[2].z);vFar=(farMatrix*vec4(worldPosition.xyz+shadowWorldNormal*(dot(shadowWorldNormal,away)>0.?-.75:.75),1.)).xyz;}\n#endif');
   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',fragment);}
  const target=()=>{const map=new T.DepthTexture(FAR.size,FAR.size,T.UnsignedShortType);map.compareFunction=T.LessEqualCompare;map.minFilter=map.magFilter=T.LinearFilter;
   return {rt:new T.WebGLRenderTarget(FAR.size,FAR.size,{format:T.RedFormat,depthTexture:map,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false}),map,matrix:new T.Matrix4()};};

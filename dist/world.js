@@ -30,6 +30,7 @@ import {addFootbridges} from './footbridges.js';
 import {addLudvig} from './ludvig.js';
 import {createSeeThrough} from './see-through.js';
 import {addRoadside} from './roadside.js';
+import {drawTerraces} from './terraces.js';
 import {createSchoolyard} from './schoolyard.js';
 import {createCameraControls} from './camera-controls.js';
 import {SoftwareRenderer} from './software-renderer.js';
@@ -103,10 +104,19 @@ export function createWorld(canvas, data) {
  // The lie of the land at the grid's corners, before the roads were cut into it: the ground takes most of its light from this, so a hillside is one soft slope and not a heap of facets.
  const slopes=new Float32Array(2*gh.length);{const h=new Float32Array(gh.length);for(let j=0;j<=gzn;j++)for(let i=0;i<=gxn;i++)h[j*(gxn+1)+i]=terrainHeight(terrain.x0+i*groundStep,terrain.z0+j*groundStep);
   for(let j=0;j<=gzn;j++)for(let i=0;i<=gxn;i++){const a=Math.max(0,i-1),b=Math.min(gxn,i+1),c=Math.max(0,j-1),d=Math.min(gzn,j+1),k=j*(gxn+1);slopes[2*(k+i)]=(h[k+b]-h[k+a])/((b-a)*groundStep);slopes[2*(k+i)+1]=(h[d*(gxn+1)+i]-h[c*(gxn+1)+i])/((d-c)*groundStep);}}
- function lean(x,z,out){const u=Math.min(gxn-.001,Math.max(0,(x-terrain.x0)/groundStep)),v=Math.min(gzn-.001,Math.max(0,(z-terrain.z0)/groundStep)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=2*(j*(gxn+1)+i),q=k+2*(gxn+1);
+ // Round the start the mesh is finer (fine-ground.js): its own slopes, one per point, the mean of the triangles round it.
+ const fine=roadSurface.fine,fineSlopes=fine?new Float32Array(2*fine.count):null;
+ if(fine){const w=new Float32Array(fine.count),y=Float32Array.from({length:fine.count},(_,k)=>roadSurface.finePoint(k)),X=fine.px,Z=fine.pz;
+  for(let j=0;j<fine.n;j++)for(let i=0;i<fine.n;i++)fine.cell(i,j,(a,b,c)=>{const ux=X[b]-X[a],uz=Z[b]-Z[a],vx=X[c]-X[a],vz=Z[c]-Z[a],A=ux*vz-uz*vx,p=y[b]-y[a],q=y[c]-y[a],gx=p*vz-q*uz,gz=q*ux-p*vx;for(const k of [a,b,c]){fineSlopes[2*k]+=gx;fineSlopes[2*k+1]+=gz;w[k]+=A;}});
+  for(let k=0;k<fine.count;k++){fineSlopes[2*k]/=w[k]||1;fineSlopes[2*k+1]/=w[k]||1;}}
+ const under=new Float64Array(6);
+ function lean(x,z,out){if(fine&&fine.locate(x,z,under)){for(let n=0;n<2;n++)out[n]=fineSlopes[2*under[0]+n]*under[3]+fineSlopes[2*under[1]+n]*under[4]+fineSlopes[2*under[2]+n]*under[5];return;}
+  const u=Math.min(gxn-.001,Math.max(0,(x-terrain.x0)/groundStep)),v=Math.min(gzn-.001,Math.max(0,(z-terrain.z0)/groundStep)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=2*(j*(gxn+1)+i),q=k+2*(gxn+1);
   for(let n=0;n<2;n++)out[n]=(slopes[k+n]*(1-a)+slopes[k+2+n]*a)*(1-b)+(slopes[q+n]*(1-a)+slopes[q+2+n]*a)*b;}
  soft=2;
- for(let j=0;j<gzn;j++)for(let i=0;i<gxn;i++){const x=terrain.x0+i*groundStep,z=terrain.z0+j*groundStep,s=groundStep,k=j*(gxn+1)+i,b=bucket(x,z),A=[x,gh[k],z],B=[x+s,gh[k+1],z],C=[x+s,gh[k+gxn+2],z+s],D=[x,gh[k+gxn+1],z+s];triV(b,A,B,C,gv,k,k+1,k+gxn+2);triV(b,A,C,D,gv,k,k+gxn+2,k+gxn+1);}
+ const tints=fine?new Float32Array(3*fine.count).fill(-1):null,tint=([x,z,,k])=>{if(tints[3*k]<0){const c=ground.between(x,z,Math.hypot(fineSlopes[2*k],fineSlopes[2*k+1]),[0,0,0]);tints[3*k]=c[0];tints[3*k+1]=c[1];tints[3*k+2]=c[2];}return k;};
+ for(let j=0;j<gzn;j++)for(let i=0;i<gxn;i++){const x=terrain.x0+i*groundStep,z=terrain.z0+j*groundStep,s=groundStep,k=j*(gxn+1)+i,b=bucket(x,z);if(roadSurface.fineCell(i,j,(p,q,r)=>triV(b,[p[0],p[2],p[1]],[q[0],q[2],q[1]],[r[0],r[2],r[1]],tints,tint(p),tint(q),tint(r))))continue;
+  const A=[x,gh[k],z],B=[x+s,gh[k+1],z],C=[x+s,gh[k+gxn+2],z+s],D=[x,gh[k+gxn+1],z+s];triV(b,A,B,C,gv,k,k+1,k+gxn+2);triV(b,A,C,D,gv,k,k+gxn+2,k+gxn+1);}
  soft=0;
 
  for(const a of data.areas)if(a.type==='water'&&a.level==null)groundPoly(a.p,WATER.pond,.09);
@@ -144,6 +154,8 @@ export function createWorld(canvas, data) {
  for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);for(const d of roadSurface.edgeLines||[])quad(bucket(d[0][0],d[0][2]),...d,'#f1f1e8');
  // The car rides 8 cm above the drawn road (wheel bottoms on the asphalt), on terrain elsewhere.
  const roadTop=(x,z)=>roadSurface.heightAt(x,z)??height(x,z)+.39,carHeight=(x,z)=>roadTop(x,z)+.08;
+ // The way the camera looks at the duck from behind the car on the turning circle: no tree is planted in it that would hide her (trees.js; 23 December 2026: the real spruces do).
+ const duckView=duck&&(()=>{const [x,z]=data.nodes[data.lakeside],dx=duck.centre[0]-x,dz=duck.centre[1]-z,l=Math.hypot(dx,dz);return {from:[x-dx/l*17,roadTop(x,z)+7.5,z-dz/l*17],to:[duck.centre[0],duck.y,duck.centre[1]],half:[4,duck.R+2]};})();
  // Trees, bus stops and the like keep clear of the smoothed centre lines.
  const roadSegments=roadSurface.geometry.roadSegments();
  addTransit({T,scene,data,height,bucket,quad,box,groundPoly:pavedPoly,ribbon,roadSegments});
@@ -152,7 +164,7 @@ export function createWorld(canvas, data) {
   [-22,-16,16,16],[1798,226,1861,268],[1790,270,1850,337],[1450,169,1648,285]];
  // Pitches, the running track and car parks at Dalgård: drawn on the ground and kept free of trees.
  houseBounds.push(...addSportsGrounds({T,data,height,bucket,tri,box,ribbon,pave:pavedPoly}));
- const houses=createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour:ground.sample,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
+ const houses=createHouses({T,scene,data,height,bucket,tri,quad,box,groundPoly,junctionBuildings,buildingStyles,groundColour:ground.sample,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null,surveyed:(x,z)=>roadSurface.fine?.weight(x,z)??0});
 const wallBase=new Map(); // Wall base and height per footprint, for details added after the loop.
  for(const building of data.buildings){let p=building.p.slice(0,-1);if(p.length<3)continue;let cx=p.reduce((a,b)=>a+b[0],0)/p.length,cz=p.reduce((a,b)=>a+b[1],0)/p.length;
  let area=0;for(let i=0;i<p.length;i++)area+=p[i][0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*p[i][1];area=Math.abs(area/2);if(area<4)continue;
@@ -183,15 +195,17 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // Bøckmans veg 102 (ludvig.js): the gravel yard in front of the houses, the earth bed and the dark timber terrace of 102C-D, from the photos.
  addLudvig({data,wallBase,ground:roadSurface.groundTop,bucket,quad,box,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
  // Street details (gangfelt, haitenner, islands, sidewalks, lamps...): the paths and roundabout islands keep the trees off them.
- indexStreetDetails(addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),lakeAt,groundColour:ground.sample,turning:roadSurface.turning}),index);
+ const street=addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),lakeAt,groundColour:ground.sample,turning:roadSurface.turning});indexStreetDetails(street,index);
  // Footbridges and underpasses (footbridges.js): decks over the roads, dips under them cut out of the ground mesh drawn above.
  addFootbridges({data,surface:roadSurface,bucket,quad,box,index,segments:roadSegments});
- const homeShrubs=[[-15,1],[-12,4],[-9,6],[-6,8],[-3,9],[0,12],[3,10],[6,9],[9,8],[11,7],[-8,10],[-11,7]];for(const [x,z] of homeShrubs){const b=bucket(x,z),y=height(x,z);const g=new T.IcosahedronGeometry(1,1);g.scale(1.65,.85,1.45);g.translate(x,y+.7,z);const p=g.attributes.position;for(let i=0;i<p.count;i+=3)tri(b,...[0,1,2].map(j=>[p.getX(i+j),p.getY(i+j),p.getZ(i+j)]),'#688845');g.dispose();}
+ // Low plants on the bed by the yard at home. The taller ones round the house stand where the laser survey has them (trees.js).
+ const homeShrubs=[[-18.2,-7.4,.9],[-16,-7.6,1.1],[-13.9,-6.9,.9],[-12,-5.4,1.1],[-10.4,-3.4,1],[-9.4,-.9,.9],[-8.6,1.6,1],[-15.6,-5,1],[-13.4,-3.6,1.1],[-11.8,-1.2,1],[-14.9,-2,1],[-10.6,1.8,1.1],[-12.6,1.6,.9],[-9.7,4.4,1]];for(const [x,z,r] of homeShrubs){const b=bucket(x,z),y=height(x,z);const g=new T.IcosahedronGeometry(1,1);g.scale(r,.62*r,.92*r);g.translate(x,y+.3*r,z);const p=g.attributes.position;for(let i=0;i<p.count;i+=3)tri(b,...[0,1,2].map(j=>[p.getX(i+j),p.getY(i+j),p.getZ(i+j)]),['#688845','#5d7f3f','#759650'][Math.floor(Math.abs(x*7+z*3))%3]);g.dispose();}
  // Roadside (roadside.js, data.roadside): fences, hedges, walls, noise barriers, guard rails, driveways, paths, benches, playground equipment, parked cars,
  // pylons, and all the trees (trees.js: five instanced species from OSM, NVDB and AR5 forest types). It keeps the trees off everything it draws.
  // The school grounds (schoolyard.js, data.schoolyard): asphalt yard, playgrounds, court, statue, road signs; roadside.js leaves out what it draws instead (skip).
  const schoolyard=createSchoolyard({T,scene,data,ground:roadSurface.groundTop,roadTop,pave:pavedPoly,bucket,tri,quad,box,ribbon,segments:roadSegments,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null});
- const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z)});
+ const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z),beds:street.beds,view:duckView});
+ if(roadSurface.terraces?.any)drawTerraces({T,walls:roadSurface.terraces.walls,bucket,quad}); // the walls that hold up the terraces round the start (terraces.js)
  const chunks=[],buildingMeshes=[];
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
  // 8-bit too (normalised integers), which halves the memory and the upload: about 105 MB. Positions stay 32-bit floats.
@@ -332,9 +346,9 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  gulls?.update(dt,pos,orbitDirection.x,orbitDirection.z,time,height);
  mood.update(time,camera.position,pos,orbitDirection.x,orbitDirection.z); // the sun's shadow box follows the car, the sky follows the camera
  // Shadow casters: every chunk whose square reaches into the sun's shadow box (look.js), widened by how far a tall building's shadow falls, so a shadow
- // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m.
+ // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m (100 m round the start).
  const st=mood.lights.sun.target.position,reach=RENDER.shadowHalf+30;
- for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.trees?160:80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
+ for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.half??80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
  far?.update(pos.x,pos.y,pos.z,orbitDirection.x,orbitDirection.z);
  for(const l of labels)l.visible=l.position.distanceTo(pos)<165&&l.position.distanceTo(pos)>27;
  goalRing.visible=Math.hypot(pos.x-goalPos[0],pos.z-goalPos[1])<150;goalRing.scale.setScalar(1+.08*Math.sin(time*2));

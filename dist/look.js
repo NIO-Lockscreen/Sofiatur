@@ -229,7 +229,10 @@ export function createGround({data,gh,nx,nz,step,x0,z0,lakes=[],shoreDistance=()
  // Bilinear colour at (x,z), for the road surface's verges.
  function sample(x,z,out){const a=clamp((x-x0)/step,0,nx-1.001),b=clamp((z-z0)/step,0,nz-1.001),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,q=at(i,j);
   for(let k=0;k<3;k++)out[k]=(colours[3*q+k]*(1-u)+colours[3*(q+1)+k]*u)*(1-v)+(colours[3*(q+nx)+k]*(1-u)+colours[3*(q+nx+1)+k]*u)*v;return out;}
- return {colours,sample,nx,nz,step,x0,z0};
+ // A point between the grid's vertices, where the ground is finer (fine-ground.js): the colour round it, and earth and rock where the slope there is steeper than the grid knows.
+ function between(x,z,slope,out){sample(x,z,out);const i=clamp(Math.floor((x-x0)/step),0,nx-2),j=clamp(Math.floor((z-z0)/step),0,nz-2),q=at(i,j),known=Math.hypot(gh[q+1]+gh[q+nx+1]-gh[q]-gh[q+nx],gh[q+nx]+gh[q+nx+1]-gh[q]-gh[q+1])/(2*step),k=clamp((smooth(.62,1.25,slope)-smooth(.5,1.05,known))*.72,0,1);
+  if(k>0){const n=vnoise(x/9.5+5.2,z/9.5+17.1);for(let c=0;c<3;c++)out[c]=mix(out[c],mix(earth[c],rock[c],n),k);}return out;}
+ return {colours,sample,between,nx,nz,step,x0,z0};
 }
 
 // ---------------------------------------------------------------- the road surface

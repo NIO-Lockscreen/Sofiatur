@@ -317,4 +317,12 @@ ROAD_WIDTHS = {
     # Øvre Stavsetvegen (KV8495)
     '23525143': 5.3,
     '1365577817': 5.3,
+    # Side lanes near the start that NVDB gives no width for (23 December 2026). From Kartverket's laser survey (0.5 m): the median width of the level shelf the lane
+    # lies on, less the 1.5 m by which that shelf is wider than the NVDB width on the 14 streets round the start that have one. Good to about 0.7 m. The class value
+    # (5.2 m) made them wider than the shelf itself.
+    '19799303': 3.5,  # shelf 4.2 m
+    '191320655': 4.0,  # shelf 5.2 m
+    '1192087522': 4.0,  # shelf 5.0 m; the street itself has 4.0 in NVDB
+    '1270686643': 4.0,  # shelf 5.0 m; the street itself has 4.5 in NVDB
+    '172159363': 4.5,  # shelf 5.8 m
 }

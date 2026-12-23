@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import * as T from './dist/vendor/three.js';
 import {addDalgardSchool,addSportsGrounds,addDalgardDetails,schoolWings,schoolExtras,schoolFrame} from './dist/dalgard.js';
 import {streetSegments,projectPoint} from './dist/transit-geometry.js';
+import {createLakes} from './dist/lakes.js';
 
 // Canvas-backed signs only need a 2D context that accepts drawing calls.
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}}),width:0,height:0})};
 const data=JSON.parse(fs.readFileSync('dist/map.json')),t=data.terrain;
-function height(x,z){const a=Math.max(0,Math.min(t.nx-1.001,(x-t.x0)/t.step)),b=Math.max(0,Math.min(t.nz-1.001,(z-t.z0)/t.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=t.heights;return 160+(((h[j*t.nx+i]*(1-u)+h[j*t.nx+i+1]*u)*(1-v)+(h[(j+1)*t.nx+i]*(1-u)+h[(j+1)*t.nx+i+1]*u)*v)-160)*1.45;}
+const {rawHeight}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45; // the ground as the game has it
 let points=[],ribbons=[],boxes=0;const scene=new T.Scene(),bucket=()=>({}),tri=(b,...v)=>points.push(...v.slice(0,3)),quad=(b,...v)=>points.push(...v.slice(0,4));
 const box=(b,x,y,z)=>{boxes++;points.push([x,y,z]);},groundPoly=()=>{},ribbon=(p,w)=>ribbons.push({p,w});
 const named=name=>{const found=[];scene.traverse(o=>{if(o.name===name)found.push(o);});return found;};

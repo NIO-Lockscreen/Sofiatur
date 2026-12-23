@@ -1,5 +1,5 @@
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './transit-geometry.js';
-import {layPath} from './path-bed.js';
+import {layPath,createBeds} from './path-bed.js';
 import {ROAD as ROAD_LOOK,PATH as PATH_LOOK} from './look.js'; // the colours of the road, kerbs and paths are decided in look.js
 // Street details drawn the Norwegian way, from data.street (add-street-details.py reads them from OpenStreetMap; tags and
 // what is approximate: docs/street-details.md): gangfelt with signs, haitenner at give-way points, stop lines, raised and
@@ -58,7 +58,7 @@ export function fitPath(points,halfWidth,index){
 export function indexStreetDetails({paths,central},index){for(const [a,b,w] of [...paths,...central.map(c=>[c.p,c.p,2*c.rad])]){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),seg=[a,b,w-5];for(let d=0;d<=len;d+=15){const t=len?d/len:0;index(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,{road:seg});}index(b[0],b[1],{road:seg});}}
 
 export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments,ground=height,surfaceAt=()=>null,lakeAt=()=>null,groundColour=null,turning=[]}){
- const S=data.street,out={paths:[],lamps:[],bars:[],islands:[],turning:[],central:[],signs:0};if(!S)return out;
+ const S=data.street,out={paths:[],lamps:[],bars:[],islands:[],turning:[],central:[],signs:0,beds:createBeds()};if(!S)return out;
  const roads=new Map(data.roads.map(r=>[String(r.id),r])),widthOf=id=>roadWidth(roads.get(id)||{type:'residential'});
  const segs=segments||streetSegments(data.roads),index=segmentIndex(segs); // the drawn (smoothed) centre lines when world.js passes them
  // Speed tables and humps raise everything painted on them: raise(x,z) is the height of the band at that point, and level(x,z) the road under it. A table keeps to its own
@@ -227,7 +227,7 @@ export function addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,bo
  // ---- Sidewalks and gang- og sykkelvei ------------------------------------------------------------------------------------------
  // On a level bed of their own with a grass bank on the downhill side (path-bed.js).
  const tint=new T.Color(),bank=(x,z)=>{const c=grassAt(x,z,.95);return '#'+tint.setRGB(...c.map(v=>Math.round(v*48)/48)).getHexString();};
- const aim=crossingNear(S),strip=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad,bank,road:surfaceAt,aim});
+ const aim=crossingNear(S),strip=(p,width,colour,lift)=>layPath({p,width,colour,lift,ground,bucket,quad,bank,road:surfaceAt,aim,note:out.beds.note});
  // A short piece of cycleway between a pavement and a crossing is paved like the pavement: one even surface, as the photos show at Munkvoll.
  const pavements=S.paths.filter(p=>p.t==='sidewalk'),joins=v=>pavements.some(q=>q.p.slice(1).some((b,i)=>projectPoint(v,q.p[i],b).distance<1)),lengthOf=p=>p.reduce((l,v,i)=>i?l+Math.hypot(v[0]-p[i-1][0],v[1]-p[i-1][1]):0,0);
  for(const p of S.paths){const width=PATH_WIDTH[p.t]||2.2;
