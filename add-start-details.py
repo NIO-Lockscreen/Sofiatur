@@ -3,6 +3,7 @@
 #   python3 add-start-details.py [cache folder]
 # The survey is a map of the ground (DTM) and one of the top of everything (DOM), half a metre to the point. The difference is the height of what stands there. Measured:
 #   trees   place, height and width of the crown, one for each top the survey shows (within 400 m of the start; in the depth of the wood only the tallest of each group),
+#   dug     the ids of garages dug into the hill, whose flat roofs go into D['measured'],
 #   lines   hedges and fences: things 0.6 to 2.6 m tall that run on for 5 m or more,
 #   shrubs  the rest between 0.8 and 2.8 m,
 #   walls   where the ground itself steps up 0.7 m or more along a line, and is far less steep on both sides of it.
@@ -116,6 +117,19 @@ def along(p):return [(a[0]+(b[0]-a[0])*t/8,a[1]+(b[1]-a[1])*t/8) for a,b in zip(
 close=lambda q:min((float(segdist(*q,a,b)) for w in walls for a,b in zip(w['p'],w['p'][1:])),default=99)
 lines=[f for f in lines if np.median([close(q) for q in along(f['p'])])>1.4] # the edge of a wall seen again as something that stands on it
 out={'source':'Derived from Kartverket, Nasjonal hoydemodell (DTM and DOM 0.5 m, NDH Trondheim 30pkt 2022), CC BY 4.0','trees':' '.join(','.join(map(str,q)) for q in trees),'shrubs':' '.join(','.join(map(str,q)) for q in sorted(shrubs)),'lines':sorted(lines+walls,key=lambda l:(l['k'],l['p']))}
+# ---- garages (and one small house) dug into the hill: the ground model goes smoothly over them, so add-measured-roofs.py took them for no building at all. Their flat roof lies near the ground
+# uphill (a metre outside the walls, the 88th percentile) and the door is on the low side, two metres or more down. Only the roof's height goes into D['measured'].
+from shapely.geometry import Polygon
+from shapely import contains_xy
+top=region(472,.5,'dom','DOM');dtm=region(472,.5,'dtm','DTM');dug=[]
+for b in D['buildings']:
+    P=Polygon(b['p']);c=P.centroid
+    if math.hypot(c.x,c.y)>FAR or b['t'].get('building') not in ('garage','garages','shed','yes','house') or not 10<P.area<100 or (str(b['id']) in D['measured'] and str(b['id']) not in D['surveyed'].get('dug',[]) if 'surveyed' in D else str(b['id']) in D['measured']):continue
+    x0,z0,x1,z1=P.bounds;xx,zz=np.meshgrid(np.arange(x0,x1,.4),np.arange(z0,z1,.4));k=contains_xy(P.buffer(-.4),xx,zz);ring=np.array([P.buffer(1).exterior.interpolate(d).coords[0] for d in np.arange(0,P.length+6,1)]);q=dtm.at(ring[:,0],ring[:,1])
+    hill,foot=np.percentile(q,[88,8]);lo,mid,hi=np.percentile(top.at(xx[k],zz[k])-hill,[25,50,75])
+    if hill-foot<1.85 or hi-lo>.9 or not -1<=mid<=1.55:continue
+    e=max(zip(b['p'],b['p'][1:]),key=lambda e:math.dist(*e));D['measured'][str(b['id'])]=[round(math.degrees(math.atan2(e[1][1]-e[0][1],e[1][0]-e[0][0])),2),[0,max(2,round(float(mid)*10))]];dug.append(str(b['id']))
+out['dug']=sorted(dug);print(len(dug),'garages dug into the hill',[(i,D['measured'][i][1][1]/10) for i in dug])
 D['surveyed']=out;json.dump(D,open(MAP,'w'),ensure_ascii=False,separators=(',',':'))
 from collections import Counter
 print(len(trees),'trees',Counter(q[2] for q in trees),len(shrubs),'shrubs',{k:(sum(l['k']==k for l in out['lines']),round(sum(long(l['p']) for l in out['lines'] if l['k']==k)),'m') for k in ('hedge','fence','terrace')},len(json.dumps(out)),'bytes')

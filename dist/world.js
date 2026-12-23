@@ -154,6 +154,8 @@ export function createWorld(canvas, data) {
  for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);for(const d of roadSurface.edgeLines||[])quad(bucket(d[0][0],d[0][2]),...d,'#f1f1e8');
  // The car rides 8 cm above the drawn road (wheel bottoms on the asphalt), on terrain elsewhere.
  const roadTop=(x,z)=>roadSurface.heightAt(x,z)??height(x,z)+.39,carHeight=(x,z)=>roadTop(x,z)+.08;
+ // The way the camera looks at the duck from behind the car on the turning circle: no tree is planted in it that would hide her (trees.js; 23 December 2026: the real spruces do).
+ const duckView=duck&&(()=>{const [x,z]=data.nodes[data.lakeside],dx=duck.centre[0]-x,dz=duck.centre[1]-z,l=Math.hypot(dx,dz);return {from:[x-dx/l*17,roadTop(x,z)+7.5,z-dz/l*17],to:[duck.centre[0],duck.y,duck.centre[1]],half:[4,duck.R+2]};})();
  // Trees, bus stops and the like keep clear of the smoothed centre lines.
  const roadSegments=roadSurface.geometry.roadSegments();
  addTransit({T,scene,data,height,bucket,quad,box,groundPoly:pavedPoly,ribbon,roadSegments});
@@ -193,7 +195,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // Bøckmans veg 102 (ludvig.js): the gravel yard in front of the houses, the earth bed and the dark timber terrace of 102C-D, from the photos.
  addLudvig({data,wallBase,ground:roadSurface.groundTop,bucket,quad,box,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
  // Street details (gangfelt, haitenner, islands, sidewalks, lamps...): the paths and roundabout islands keep the trees off them.
- indexStreetDetails(addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),lakeAt,groundColour:ground.sample,turning:roadSurface.turning}),index);
+ const street=addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),lakeAt,groundColour:ground.sample,turning:roadSurface.turning});indexStreetDetails(street,index);
  // Footbridges and underpasses (footbridges.js): decks over the roads, dips under them cut out of the ground mesh drawn above.
  addFootbridges({data,surface:roadSurface,bucket,quad,box,index,segments:roadSegments});
  // Low plants on the bed by the yard at home. The taller ones round the house stand where the laser survey has them (trees.js).
@@ -202,7 +204,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // pylons, and all the trees (trees.js: five instanced species from OSM, NVDB and AR5 forest types). It keeps the trees off everything it draws.
  // The school grounds (schoolyard.js, data.schoolyard): asphalt yard, playgrounds, court, statue, road signs; roadside.js leaves out what it draws instead (skip).
  const schoolyard=createSchoolyard({T,scene,data,ground:roadSurface.groundTop,roadTop,pave:pavedPoly,bucket,tri,quad,box,ribbon,segments:roadSegments,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null});
- const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z)});
+ const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z),beds:street.beds,view:duckView});
  if(roadSurface.terraces?.any)drawTerraces({T,walls:roadSurface.terraces.walls,bucket,quad}); // the walls that hold up the terraces round the start (terraces.js)
  const chunks=[],buildingMeshes=[];
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as

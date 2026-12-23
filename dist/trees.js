@@ -57,7 +57,7 @@ const WIDEST={b:1.15,s:1.25,l:1.1}; // how far a model may be widened to the cro
 const FOREST_AREA=[[35,80],[80,190],[160,520],[1e9,1400]]; // m² per tree by distance from the nearest road or building
 const CHUNK=320;
 
-export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1}){
+export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,density=1,gardenDensity=1,view=null}){
  const S=data.roadside||{},out={list:[],counts:{},chunks:[],forestCells:0};
  const geo=createTreeGeometries(T),material=new T.MeshLambertMaterial({vertexColors:true});
  // The crowns sway a little in the wind (22 December 2026): the top moves most, the foot not at all, each tree in its own time. Done in the vertex shader; wind(time) sets the time.
@@ -74,9 +74,12 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  // A crown must not reach further over the road than `slack` m beyond its edge: narrower first, then lower; false if the tree cannot stand there.
  function fitCrown(x,z,sp,h,wf,slack){const g=edgeDist(x,z,14);if(g>=14)return [h,wf];const allowed=Math.max(0,g+slack),r=CROWN[sp]*h*wf;if(r<=allowed)return [h,wf];
   const f=allowed/r;if(f>=.7)return [h,wf*f];if(f<.55)return null;return [h*f/.7,wf*.7];}
+ // A view kept open (world.js duckView): a wedge from one point to another, half as wide as half[0] there and half[1] here. A tree in it may not reach above the line of sight.
+ const hides=(x,z,h,r)=>{if(!view)return false;const {from:a,to:b,half}=view,dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),t=((x-a[0])*dx+(z-a[2])*dz)/(l*l);if(t<0||t>1)return false;
+  return Math.abs((x-a[0])*dz-(z-a[2])*dx)/l<half[0]+(half[1]-half[0])*t+r&&ground(x,z)+h>a[1]+(b[1]-a[1])*t;};
  function plant(x,z,sp,h,wf,src,slack){
   if(slack!==undefined){const c=fitCrown(x,z,sp,h,wf,slack);if(!c)return false;[h,wf]=c;}
-  const r=CROWN[sp]*h*wf,k=cellKey(x,z);if(!spacing.has(k))spacing.set(k,[]);spacing.get(k).push([x,z,r]);
+  const r=CROWN[sp]*h*wf,k=cellKey(x,z);if(hides(x,z,h,r)){out.opened=(out.opened||0)+1;return false;}if(!spacing.has(k))spacing.set(k,[]);spacing.get(k).push([x,z,r]);
   inst.push({x,z,sp,h,wf,rot:hash(x,z,7)*6.283,tint:hash(x,z,9),y:ground(x,z)-.15});out.list.push({x,z,sp,h,r,src});out.counts[src]=(out.counts[src]||0)+1;return true;}
  const heightFor=(sp,u,boost=1)=>SPECIES[sp].h*boost*(.72+.62*u);
 

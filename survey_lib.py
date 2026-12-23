@@ -11,7 +11,7 @@ def fetch(name,service,x0,y0,x1,y1,st):
     if not os.path.exists(f):
         q=urllib.parse.urlencode(dict(bbox=f'{x0},{y0},{x1},{y1}',bboxSR=25832,imageSR=25832,size=f'{round((x1-x0)/st)},{round((y1-y0)/st)}',format='tiff',pixelType='F32',interpolation='RSP_BilinearInterpolation',f='image'))
         d=urllib.request.urlopen(f'https://hoydedata.no/arcgis/rest/services/{service}/ImageServer/exportImage?{q}',timeout=90).read();assert d[:2] in (b'II',b'MM'),d[:200];open(f,'wb').write(d)
-    A=np.array(Image.open(f),dtype=np.float64);assert np.isfinite(A).all() and A.min()>-50;return A
+    A=np.array(Image.open(f),dtype=np.float64);assert np.isfinite(A).all() and A.min()>-50 and A.shape==(round((y1-y0)/st),round((x1-x0)/st)),f'{f} is of another extract';return A
 class Raster:
     def __init__(s,A,x0,y1,st):s.A,s.x0,s.y1,s.st=A,x0,y1,st
     def at(s,x,z):
