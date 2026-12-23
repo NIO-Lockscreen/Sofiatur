@@ -1,4 +1,6 @@
 import {createRoadGeometry,KERB,KERB_DROP} from './road-geometry.js';
+import {fineGround} from './fine-ground.js';
+import {createTerraces} from './terraces.js';
 // The drawn road, built from the shared road geometry (road-geometry.js): continuous level ribbons along every road, a paved
 // patch with curb returns at every junction, a kerb band along the outer edges. The world renders exactly these primitives and
 // the car rides on them, so it cannot sink below the road where the terrain bends between two map nodes.
@@ -9,6 +11,7 @@ import {createRoadGeometry,KERB,KERB_DROP} from './road-geometry.js';
 const QS=[[.5,.6],[.5,1],[.2,1],[.8,1]],GRID=8,SLOPE=.6,CLEAR=.16; // ground grid, verge batter (rise per metre out), how far below the kerb top the ground must lie
 const WARP=4,STEEP=1,WEDGE=24,CUT_AT=[1.2,3.6];
 const FILL_FLAT=4,FILL_SLOPE=.18,FILL_REACH=12,FILL_MAX=3.5,FILL_LAKE=20; // raising the ground beside a road: flat shoulder, then the fall per metre, its reach, the most it is raised, and how far it stays off a lake
+const FINE_FLAT=.7,FINE_FILL=.9,FINE_CUT=2.2; // the same beside a road where the ground is surveyed
 const CUT_FLAT=1.5,CUT_LIP=.3,CUT_SLOPE=.9,CUT_REACH=10; // a cutting beside a road: the shoulder beyond the half width, how far over the road it may stand, the rise per metre, its reach
 const inPoly=(p,x,z)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [ax,az]=p[j],[bx,bz]=p[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
 const edgeDist=(p,x,z)=>{let m=Infinity;for(let i=0;i<p.length-1;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));m=Math.min(m,Math.hypot(x-ax-t*dx,z-az-t*dz));}return m;}; // ribbon tilt length at a steep corner, its slope limit, wedge reach from the node, and the lateral offsets checked beside an arm
@@ -80,11 +83,29 @@ export function createRoadSurface(roads,height,data,tune={}){
   // Per cell: the first road with a drawn triangle in it, and whether there are several: a verge asks heightAt only where a road other than its own could be.
   const {GW,GH,start,ids}=grid;grid.multi=new Uint8Array(GW*GH);grid.first=new Int32Array(GW*GH).fill(-1);for(let c=0;c<GW*GH;c++){let r=-1;for(let k=start[c];k<start[c+1];k++){const v=TR[ids[k]];if(r<0){r=v;grid.first[c]=v;}else if(v!==r){grid.multi[c]=1;break;}}}}
  // The ground grid: terrain heights at its vertices (cached) and how far each is lowered.
- const tr=data?.terrain,LX=tr?Math.round((tr.nx-1)*tr.step/GRID)+1:0,LZ=tr?Math.round((tr.nz-1)*tr.step/GRID)+1:0,delta=tr?new Float32Array(LX*LZ):null,tv=tr?new Float32Array(LX*LZ).fill(NaN):null;
- const vT=idx=>{if(Number.isNaN(tv[idx]))tv[idx]=height(tr.x0+(idx%LX)*GRID,tr.z0+Math.floor(idx/LX)*GRID);return tv[idx];};
+ const tr=data?.terrain,LX=tr?Math.round((tr.nx-1)*tr.step/GRID)+1:0,LZ=tr?Math.round((tr.nz-1)*tr.step/GRID)+1:0;
+ // Round the start the ground has a finer mesh (fine-ground.js, 23 December 2026). Its points on the 8 m grid are the grid's own; the others are numbered on after them (from N0): ids[k] is the
+ // number of the mesh's point k, ex/ez are the places of the added ones, spots lists those by 8 m cell.
+ const fine=tr?fineGround(tr):null,N0=LX*LZ,ids=fine?new Int32Array(fine.count):null,ex=[],ez=[],spots=new Map();
+ if(fine)for(let k=0;k<fine.count;k++){const x=fine.px[k],z=fine.pz[k],u=(x-tr.x0)/GRID,v=(z-tr.z0)/GRID;if(Number.isInteger(u)&&Number.isInteger(v)){ids[k]=v*LX+u;continue;}
+  ids[k]=N0+ex.length;const c=Math.floor(v)*LX+Math.floor(u);if(!spots.has(c))spots.set(c,[]);spots.get(c).push(ids[k]);ex.push(x);ez.push(z);}
+ const N1=N0+ex.length,delta=tr?new Float32Array(N1):null,tv=tr?new Float32Array(N1).fill(NaN):null,xOf=a=>a<N0?tr.x0+(a%LX)*GRID:ex[a-N0],zOf=a=>a<N0?tr.z0+Math.floor(a/LX)*GRID:ez[a-N0];
+ const vT=idx=>{if(Number.isNaN(tv[idx]))tv[idx]=height(xOf(idx),zOf(idx));return tv[idx];};
+ // The drawn triangle of the ground under (x,z): L = its three points and their weights. False beyond the map.
+ const L=new Float64Array(6);
+ function locate(x,z){if(fine&&fine.locate(x,z,L)){L[0]=ids[L[0]];L[1]=ids[L[1]];L[2]=ids[L[2]];return true;}
+  const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return false;
+  const u=fx-i,v=fz-j,a=j*LX+i;L[0]=a;if(u>=v){L[1]=a+1;L[2]=a+LX+1;L[3]=1-u;L[4]=u-v;L[5]=v;}else{L[1]=a+LX+1;L[2]=a+LX;L[3]=1-v;L[4]=u;L[5]=v-u;}return true;}
+ // Every point of the ground mesh within `reach` of (x,z): fn(point, distance squared).
+ function around(x,z,reach,fn){const R2=reach*reach,i0=Math.max(0,Math.ceil((x-reach-tr.x0)/GRID)),i1=Math.min(LX-1,Math.floor((x+reach-tr.x0)/GRID)),j0=Math.max(0,Math.ceil((z-reach-tr.z0)/GRID)),j1=Math.min(LZ-1,Math.floor((z+reach-tr.z0)/GRID));
+  for(let j=j0;j<=j1;j++){const dz=tr.z0+j*GRID-z;for(let i=i0;i<=i1;i++){const dx=tr.x0+i*GRID-x,d2=dx*dx+dz*dz;if(d2<=R2)fn(j*LX+i,d2);}}
+  if(!fine||x<fine.x0-reach||z<fine.z0-reach||x>fine.x0+fine.end+reach||z>fine.z0+fine.end+reach)return;
+  for(let j=Math.floor((z-reach-tr.z0)/GRID);j<=(z+reach-tr.z0)/GRID;j++)for(let i=Math.floor((x-reach-tr.x0)/GRID);i<=(x+reach-tr.x0)/GRID;i++){const l=spots.get(j*LX+i);if(l)for(const a of l){const dx=ex[a-N0]-x,dz=ez[a-N0]-z,d2=dx*dx+dz*dz;if(d2<=R2)fn(a,d2);}}}
+ // surveyed: 1 where the ground is measured (fine-ground.js), 0 where there is only the 40 m terrain. mixed(far,near,w): between a rule for the one and for the other.
+ const surveyed=fine?Float32Array.from({length:N1},(_,a)=>a<N0?-1:fine.weight(ex[a-N0],ez[a-N0])):null,wOf=a=>{if(!fine)return 0;if(surveyed[a]<0)surveyed[a]=fine.weight(xOf(a),zOf(a));return surveyed[a];},mixed=(a,b,w)=>a+(b-a)*w;
+ const terraces=fine&&createTerraces((data.surveyed?.lines||[]).filter(l=>l.k==='terrace'),height),between=(x,z,a,d2)=>terraces?.any&&surveyed&&wOf(a)>0&&d2<144&&terraces.crossing(x,z,xOf(a),zOf(a))!==null; // a wall keeps a road's bank or cutting on its own side
  const ci=[],cw=[],cl=[]; // constraints: the ground under (x,z) must lie below a limit; three vertices and their weights
- function need(x,z,limit){if(!tr)return;const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return;
-  const u=fx-i,v=fz-j,a=j*LX+i;let b,d,wa,wb,wc;if(u>=v){b=a+1;d=a+LX+1;wa=1-u;wb=u-v;wc=v;}else{b=a+LX+1;d=a+LX;wa=1-v;wb=u;wc=v-u;}
+ function need(x,z,limit){if(!tr||!locate(x,z))return;const a=L[0],b=L[1],d=L[2],wa=L[3],wb=L[4],wc=L[5];
   if(wa*(vT(a)+delta[a])+wb*(vT(b)+delta[b])+wc*(vT(d)+delta[d])>limit+1e-4){ci.push(a,b,d);cw.push(wa,wb,wc);cl.push(limit);}}
  // Ground beside a road (2 October 2026). The 40 m terrain is too coarse for the streets: the road's own smoothed profile ran more than a metre above
  // the ground 5 m beyond the kerb along a quarter of all road metres, a bank and a ditch where the street really lies level with its gardens (the ditch
@@ -93,22 +114,21 @@ export function createRoadSurface(roads,height,data,tune={}){
  // delta starts with the raise; the lowering below still keeps the ground under every road surface.
  if(tr){const lakes=(data.areas||[]).filter(a=>a.type==='water'&&a.level!=null&&a.p?.length>2).map(a=>{const xs=a.p.map(v=>v[0]),zs=a.p.map(v=>v[1]);return {p:a.p,x0:Math.min(...xs)-FILL_LAKE,x1:Math.max(...xs)+FILL_LAKE,z0:Math.min(...zs)-FILL_LAKE,z1:Math.max(...zs)+FILL_LAKE};});
   const nearLake=(x,z)=>lakes.some(l=>x>l.x0&&x<l.x1&&z>l.z0&&z<l.z1&&(inPoly(l.p,x,z)||edgeDist(l.p,x,z)<FILL_LAKE));
-  const raise=new Float32Array(LX*LZ),under=new Uint8Array(LX*LZ); // under: beneath or beside a bridge deck, where the valley stays as it is
-  for(const r of R){if(!r.bridge||!r.pts)continue;const reach=r.hw+8;for(const [x,z] of r.pts){const i0=Math.max(0,Math.ceil((x-reach-tr.x0)/GRID)),i1=Math.min(LX-1,Math.floor((x+reach-tr.x0)/GRID)),j0=Math.max(0,Math.ceil((z-reach-tr.z0)/GRID)),j1=Math.min(LZ-1,Math.floor((z+reach-tr.z0)/GRID));
-   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(Math.hypot(tr.x0+i*GRID-x,tr.z0+j*GRID-z)<=reach)under[j*LX+i]=1;}}
+  const raise=new Float32Array(N1),under=new Uint8Array(N1); // under: beneath or beside a bridge deck, where the valley stays as it is
+  for(const r of R){if(!r.bridge||!r.pts)continue;for(const [x,z] of r.pts)around(x,z,r.hw+8,a=>{under[a]=1;});}
+  // Where the ground is surveyed it already lies beside the road as it does: only the last step to the kerb is made up (FINE_FLAT, FINE_FILL), and a bank by the road keeps its slope.
   for(const r of R){if(r.bridge||!r.pts)continue;const reach=r.hw+FILL_FLAT+FILL_REACH;
-   for(let k=0;k<r.pts.length;k+=2){const [x,z]=r.pts[k],y=r.y[k],i0=Math.max(0,Math.ceil((x-reach-tr.x0)/GRID)),i1=Math.min(LX-1,Math.floor((x+reach-tr.x0)/GRID)),j0=Math.max(0,Math.ceil((z-reach-tr.z0)/GRID)),j1=Math.min(LZ-1,Math.floor((z+reach-tr.z0)/GRID));
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=Math.hypot(tr.x0+i*GRID-x,tr.z0+j*GRID-z);if(d>reach)continue;const a=j*LX+i,up=y-CLEAR-Math.max(0,d-r.hw-FILL_FLAT)*FILL_SLOPE-vT(a);if(up>raise[a])raise[a]=up;}}}
-  for(let a=0;a<LX*LZ;a++)if(raise[a]>0&&!under[a]&&!nearLake(tr.x0+(a%LX)*GRID,tr.z0+Math.floor(a/LX)*GRID))delta[a]=Math.min(raise[a],FILL_MAX);
+   for(let k=0;k<r.pts.length;k+=2){const [x,z]=r.pts[k],y=r.y[k];around(x,z,reach,(a,d2)=>{const w=wOf(a),up=y-CLEAR-Math.max(0,Math.sqrt(d2)-r.hw-mixed(FILL_FLAT,FINE_FLAT,w))*mixed(FILL_SLOPE,FINE_FILL,w)-vT(a);if(up>raise[a]&&!(up>0&&between(x,z,a,d2)))raise[a]=up;});}}
+  for(let a=0;a<N1;a++)if(raise[a]>0&&!under[a]&&!nearLake(xOf(a),zOf(a)))delta[a]=Math.min(raise[a],FILL_MAX);
   // Cuttings (12 November 2026). Where a road lies below the ground, only the vertices under it were lowered, so the next one out, 8 m on,
   // kept its full height: a cut face of up to 5 m in one mesh step, near vertical, beside the roads climbing from Lianvannet (Per Sivles veg,
   // the lane beside it, Vetle Vislies veg), and a ridge between two roads cut on both sides. Now the ground beside a road rises at most
   // CUT_SLOPE per metre beyond a CUT_FLAT shoulder: a cut slope, as a road is dug into a hillside. Not under or beside a bridge deck.
-  const cut=new Float32Array(LX*LZ);
+  // Surveyed ground may stand steeper: FINE_CUT per metre, from FINE_FLAT beyond the carriageway.
+  const cut=new Float32Array(N1);
   for(const r of R){if(r.bridge||!r.pts)continue;const reach=r.hw+CUT_FLAT+CUT_REACH;
-   for(let k=0;k<r.pts.length;k+=2){const [x,z]=r.pts[k],y=r.y[k],i0=Math.max(0,Math.ceil((x-reach-tr.x0)/GRID)),i1=Math.min(LX-1,Math.floor((x+reach-tr.x0)/GRID)),j0=Math.max(0,Math.ceil((z-reach-tr.z0)/GRID)),j1=Math.min(LZ-1,Math.floor((z+reach-tr.z0)/GRID));
-    for(let j=j0;j<=j1;j++){const dz=tr.z0+j*GRID-z;for(let i=i0;i<=i1;i++){const dx=tr.x0+i*GRID-x,d2=dx*dx+dz*dz;if(d2>reach*reach)continue;const a=j*LX+i,over=vT(a)+delta[a]-(y+CUT_LIP+Math.max(0,Math.sqrt(d2)-r.hw-CUT_FLAT)*CUT_SLOPE);if(over>cut[a])cut[a]=over;}}}}
-  for(let a=0;a<LX*LZ;a++)if(cut[a]>0&&!under[a])delta[a]-=cut[a];}
+   for(let k=0;k<r.pts.length;k+=2){const [x,z]=r.pts[k],y=r.y[k];around(x,z,reach,(a,d2)=>{const w=wOf(a),over=vT(a)+delta[a]-(y+CUT_LIP+Math.max(0,Math.sqrt(d2)-r.hw-mixed(CUT_FLAT,FINE_FLAT,w))*mixed(CUT_SLOPE,FINE_CUT,w));if(over>cut[a]&&!between(x,z,a,d2))cut[a]=over;});}}
+  for(let a=0;a<N1;a++)if(cut[a]>0&&!under[a])delta[a]-=cut[a];}
  // A carriageway quad between two sections is a little twisted on a steep bend; it is split along the diagonal that leaves the two halves closer to one plane (flip: the other diagonal).
  const nrm=new Float64Array(12);
  function tilt(k,ax,ay,az,bx,by,bz,cx,cy,cz){const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;nrm[k]=nx/l;nrm[k+1]=ny/l;nrm[k+2]=nz/l;}
@@ -272,15 +292,28 @@ export function createRoadSurface(roads,height,data,tune={}){
   const det=sxx*szz-sxz*sxz,fit=n>=12&&det>1e-6,B=fit?(sxh*szz-szh*sxz)/det:0,C=fit?(szh*sxx-sxh*sxz)/det:0;
   turning.push({o:c.o,cx:px,cz:pz,rad,y0,B,C});
   for(let r=0;r<=rad+KERB+.6;r+=1.2)for(let i=0;i<(r?32:1);i++){const a=i/32*Math.PI*2,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;need(x,z,y0+B*(x-px)+C*(z-pz)-CLEAR);}}
+ // The fine mesh has points between the places checked above: each of its triangles near a road is held below the road at its corners, the middles of its sides and its own middle.
+ if(fine)for(const c of new Set(spots.keys())){const i=c%LX-Math.round((fine.x0-tr.x0)/GRID),j=Math.floor(c/LX)-Math.round((fine.z0-tr.z0)/GRID);if(i<0||j<0||i>=fine.n||j>=fine.n)continue;
+  const gi=Math.floor((fine.x0+8*i)/8)-(grid||(buildGrid(),grid)).GX,gj=Math.floor((fine.z0+8*j)/8)-grid.GZ;if(gi<0||gj<0||gi>=grid.GW||gj>=grid.GH||grid.first[gj*grid.GW+gi]<0||R[grid.first[gj*grid.GW+gi]].bridge)continue;
+  fine.cell(i,j,(a,b,d)=>{const X=fine.px,Z=fine.pz;for(const [x,z] of [[X[a],Z[a]],[(X[a]+X[b])/2,(Z[a]+Z[b])/2],[(X[b]+X[d])/2,(Z[b]+Z[d])/2],[(X[a]+X[d])/2,(Z[a]+Z[d])/2],[(X[a]+X[b]+X[d])/3,(Z[a]+Z[b]+Z[d])/3]]){const y=heightAt(x,z);if(y!==null)need(x,z,y-CLEAR);}});}
  // Lower the ground grid: every violated constraint pulls its three vertices down by its excess (one pass is enough, lowering never undoes an earlier constraint).
  if(tr)for(let k=0;k<cl.length;k++){const a=ci[3*k],b=ci[3*k+1],d=ci[3*k+2],wa=cw[3*k],wb=cw[3*k+1],wc=cw[3*k+2],e=wa*(tv[a]+delta[a])+wb*(tv[b]+delta[b])+wc*(tv[d]+delta[d])-cl[k];
   if(e>0){const s=wa*wa+wb*wb+wc*wc;delta[a]-=e*wa/s;delta[b]-=e*wb/s;delta[d]-=e*wc/s;}}
+ // Terrace walls (terraces.js): a road close above or below one gives its height there; then the ground behind the wall goes down to its foot.
+ if(terraces?.any){for(const w of terraces.walls){for(const p of w.pts){for(let t=.5;t<=2.6;t+=.3){const y=heightAt(p.x+p.nx*t,p.z+p.nz*t);if(y!==null){if(Math.abs(y-p.top)<2.5)p.top=y-.03;break;}}
+    for(let t=.4;t<=1.6;t+=.3){const y=heightAt(p.x-p.nx*t,p.z-p.nz*t);if(y!==null){if(Math.abs(y-p.foot)<2)p.foot=y-CLEAR;break;}}if(heightAt(p.x,p.z)!==null)p.foot=p.top;}} // no wall stands on a road
+  // At its ends a wall is no higher than the ground close behind it, so that it turns into the slope there.
+  for(const w of terraces.walls)for(const p of [w.pts[0],w.pts[w.pts.length-1]])p.top=Math.max(p.foot,Math.min(p.top,(p.foot+meshAt(p.x+p.nx*1.6,p.z+p.nz*1.6))/2+.15));
+  const bound=new Set();for(const w of terraces.walls)for(const p of w.pts)around(p.x,p.z,4,a=>bound.add(a));
+  for(const a of bound){const low=terraces.hollow(xOf(a),zOf(a));if(low!==null)delta[a]=Math.min(delta[a],low-.05-vT(a));}}
  // Ground height as the mesh draws it (triangles of the 8 m grid), and as a smooth field: terrain plus the bilinear lowering.
- function meshAt(x,z){if(!tr)return height(x,z);const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return height(x,z);
-  const u=fx-i,v=fz-j,a=j*LX+i;let b,d,wa,wb,wc;if(u>=v){b=a+1;d=a+LX+1;wa=1-u;wb=u-v;wc=v;}else{b=a+LX+1;d=a+LX;wa=1-v;wb=u;wc=v-u;}
-  return wa*(vT(a)+delta[a])+wb*(vT(b)+delta[b])+wc*(vT(d)+delta[d]);}
- function lowerAt(x,z){if(!tr)return 0;const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return 0;const u=fx-i,v=fz-j,a=j*LX+i;
+ function meshAt(x,z){if(!tr||!locate(x,z))return height(x,z);const a=L[0],b=L[1],d=L[2];return L[3]*(vT(a)+delta[a])+L[4]*(vT(b)+delta[b])+L[5]*(vT(d)+delta[d]);}
+ function lowerAt(x,z){if(!tr)return 0;if(fine&&fine.inside(x,z)){locate(x,z);return L[3]*delta[L[0]]+L[4]*delta[L[1]]+L[5]*delta[L[2]];}
+  const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return 0;const u=fx-i,v=fz-j,a=j*LX+i;
   return (delta[a]*(1-u)+delta[a+1]*u)*(1-v)+(delta[a+LX]*(1-u)+delta[a+LX+1]*u)*v;}
+ // The ground's triangles in cell (i,j) of the 8 m grid where they are finer than the grid's own two: fn(a,b,c), corners [x,z,height,number in the fine mesh]. False where they are not.
+ const fi=fine?Math.round((fine.x0-tr.x0)/GRID):0,fj=fine?Math.round((fine.z0-tr.z0)/GRID):0;
+ function fineCell(i,j,fn){if(!fine||i<fi||j<fj||i>=fi+fine.n||j>=fj+fine.n||fine.plain(i-fi,j-fj))return false;const P=k=>{const a=ids[k];return [fine.px[k],fine.pz[k],vT(a)+delta[a],k];};fine.cell(i-fi,j-fj,(a,b,c)=>fn(P(a),P(b),P(c)));return true;}
 if(tr)buildGrid();
  const onRoad=(x,z,y)=>{const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;if(i<0||i>=grid.GW||j<0||j>=grid.GH)return false;const c=j*grid.GW+i,f=grid.first[c];if(f<0||!grid.multi[c]&&own[f]===1)return false;
   const top=heightAt(x,z);return top!==null&&top<y+2;}; // a road surface well above the verge is a bridge deck over it: no hit
@@ -302,12 +335,14 @@ if(tr)buildGrid();
   return null;}
  const rims=[]; // the outer edges of the level verges and the ends of their runs, with the direction away from them
  function verge(ex,ey,ez,enx,enz){ // outer kerb edge points with outward normals
-  const n=ex.length,px=[],py=[],pz=[],pd=[],ps=[]; // ps: the slope of a verge that ends level with another road, or undefined
+  const n=ex.length,px=[],py=[],pz=[],pd=[],ps=[],held=[]; // ps: the slope of a verge that ends level with another road, or undefined; held: it ends at the top of a wall
   for(let k=0;k<n;k++){const x=ex[k],z=ez[k],g0=footing(x,z);if(ey[k]-g0<.1||inner(x,z,enx[k],enz[k])){px.push(x);py.push(ey[k]);pz.push(z);pd.push(0);continue;}
    let reach=8;if(k>0&&k<n-1){const ax=x-ex[k-1],az=z-ez[k-1],bx=ex[k+1]-x,bz=ez[k+1]-z,cr=ax*bz-az*bx,la=Math.hypot(ax,az),lb=Math.hypot(bx,bz),lc=Math.hypot(ex[k+1]-ex[k-1],ez[k+1]-ez[k-1]);
     // Bending towards the outward normal (a loop's inside): the batter would cross itself, so stay within 60 % of the bend radius.
     if(la>.01&&lb>.01&&Math.abs(cr)>1e-6&&((ex[k-1]+ex[k+1])/2-x)*enx[k]+((ez[k-1]+ez[k+1])/2-z)*enz[k]>0)reach=Math.max(.5,Math.min(8,.6*la*lb*lc/(2*Math.abs(cr))));}
    let d=.5;for(;d<=reach;d+=d<1?.5:1){if(onRoad(x+enx[k]*d,z+enz[k]*d,ey[k])){d=Math.max(0,d-(d<1.5?.5:1));break;}if(ey[k]-SLOPE*d<=footing(x+enx[k]*d,z+enz[k]*d)+.03)break;}d=Math.min(d,reach);
+   const edge=terraces?.any&&d>0?terraces.crossing(x-enx[k]*.3,z-enz[k]*.3,x+enx[k]*Math.max(d,2.6),z+enz[k]*Math.max(d,2.6),1):null; // a wall holds this road up: level ground out to its edge
+   if(edge){const D=Math.max(0,edge.t*(Math.max(d,2.6)+.3)-.3),y=Math.min(ey[k],edge.top+.02);px.push(x+enx[k]*D);py.push(y);pz.push(z+enz[k]*D);pd.push(D);held[k]=true;if(D>0)ps[k]=(y-ey[k])/D;continue;}
    if(d<=0){px.push(x);py.push(ey[k]);pz.push(z);pd.push(0);continue;}
    const over=(reach===8||mine<0)&&lid(x,z,enx[k],enz[k],ey[k]);if(over){const gx=footing(x+enx[k]*d,z+enz[k]*d)-.02,D=d+(over.d-d)*over.k,y=gx+(over.y-gx)*over.k;ps[k]=(y-ey[k])/D;px.push(x+enx[k]*D);py.push(y);pz.push(z+enz[k]*D);pd.push(D);continue;}
    const qx=x+enx[k]*d,qz=z+enz[k]*d;px.push(qx);py.push(footing(qx,qz)-.02);pz.push(qz);pd.push(d);}
@@ -316,7 +351,7 @@ if(tr)buildGrid();
   for(let k=0;k+1<n;k++)for(let it=0;it<4&&(pd[k]>0||pd[k+1]>0);it++){let hit=false;
    for(const [u,v] of QS){const ax=ex[k]+(ex[k+1]-ex[k])*u,az=ez[k]+(ez[k+1]-ez[k])*u,bx=px[k]+(px[k+1]-px[k])*u,bz=pz[k]+(pz[k+1]-pz[k])*u;if(onRoad(ax+(bx-ax)*v,az+(bz-az)*v,ey[k])){hit=true;break;}}
    if(!hit)break;if(it===3){put(k,0);put(k+1,0);}else{put(k,pd[k]/2);put(k+1,pd[k+1]/2);}}
-  for(let k=0;k+1<n;k++)if(pd[k]>0||pd[k+1]>0){const c=[ex[k],ey[k],ez[k],px[k],py[k],pz[k],px[k+1],py[k+1],pz[k+1],ex[k+1],ey[k+1],ez[k+1]];quad(stores.verge,3,0,...c);if(ps[k]===undefined&&ps[k+1]===undefined)continue;keepLid(...c);const tx=ex[k+1]-ex[k],tz=ez[k+1]-ez[k],tl=Math.hypot(tx,tz)||1;
+  for(let k=0;k+1<n;k++)if(pd[k]>0||pd[k+1]>0){const c=[ex[k],ey[k],ez[k],px[k],py[k],pz[k],px[k+1],py[k+1],pz[k+1],ex[k+1],ey[k+1],ez[k+1]];quad(stores.verge,3,0,...c);if(ps[k]===undefined&&ps[k+1]===undefined)continue;keepLid(...c);if(held[k]||held[k+1])continue;const tx=ex[k+1]-ex[k],tz=ez[k+1]-ez[k],tl=Math.hypot(tx,tz)||1;
    rims.push([c[3],c[4],c[5],c[6],c[7],c[8],enx[k],enz[k],enx[k+1],enz[k+1]]);if(k===0)rims.push([c[0],c[1],c[2],c[3],c[4],c[5],-tx/tl,-tz/tl,-tx/tl,-tz/tl]);if(k+2===n)rims.push([c[9],c[10],c[11],c[6],c[7],c[8],tx/tl,tz/tl,tx/tl,tz/tl]);}
  }
  // A kerb band that lies across another road's carriageway (a side road whose ribbon runs on beside the main road, two junctions close together), or along an aisle
@@ -344,6 +379,11 @@ if(tr)buildGrid();
   // Where nothing meets a level verge from the other side it would end in the air: a bank from its edge down to what lies there.
   for(const [ax,ay,az,bx,by,bz,nax,naz,nbx,nbz] of rims){const foot=(x,y,z,nx,nz)=>{if(y-footing(x+nx*.3,z+nz*.3)<.12||onRoad(x+nx*.3,z+nz*.3,y))return null;let d=.3;for(;d<4;d+=.3){if(onRoad(x+nx*(d+.3),z+nz*(d+.3),y))break;if(y-.8*d<=footing(x+nx*d,z+nz*d)+.03)break;}return [x+nx*d,footing(x+nx*d,z+nz*d)-.02,z+nz*d];};
    const f=foot(ax,ay,az,nax,naz),g=foot(bx,by,bz,nbx,nbz);if(f||g)quad(stores.verge,3,0,ax,ay,az,...(f||[ax,ay-.02,az]),...(g||[bx,by-.02,bz]),bx,by,bz);}
+  // The strip of ground behind each terrace wall, from its edge back to where the ground is that high, to a road or to the next wall.
+  if(terraces?.any){overLids=true;for(const w of terraces.walls){for(const p of w.pts){p.strip=p.top-p.foot>=terraces.LEAST&&!onRoad(p.x,p.z,p.top);if(!p.strip)continue;p.low=Math.min(p.foot,meshAt(p.x,p.z),meshAt(p.x-p.nx*.5,p.z-p.nz*.5))-.25;
+     const X=t=>p.x+p.nx*t,Z=t=>p.z+p.nz*t;let t=.4;p.backY=null;for(;t<6.5;t+=.3){if(onRoad(X(t),Z(t),p.top)){p.backY=Math.min(p.top,heightAt(X(t),Z(t))-.02);break;}const c=terraces.crossing(X(t-.3),Z(t-.3),X(t),Z(t),-1);if(c&&t>.7){p.backY=Math.min(p.top,c.foot+.05);break;}const g=meshAt(X(t),Z(t));if(g>=p.top-.04&&t>1){p.backY=g+.02;break;}}
+     if(p.backY===null){t=6.5;p.backY=meshAt(X(t),Z(t))+.02;}p.back=t;}
+    for(let k=0;k+1<w.pts.length;k++){const a=w.pts[k],b=w.pts[k+1];if(!a.strip||!b.strip)continue;const c=(p,o,y)=>[p.x+p.nx*o,y,p.z+p.nz*o];quad(stores.verge,3,0,...c(a,.1,a.top),...c(a,a.back,a.backY),...c(b,b.back,b.backY),...c(b,.1,b.top));}}}
   for(const [ri,...c] of mended)quad(stores.patch,0,ri,...c);buildGrid();}
  // Lane lines on marked roads (LINES, from road photos), in pieces of 1.5 m wherever a ribbon (not a patch) lies, just above the asphalt, and never over a zebra crossing.
  const dashes=[],edgeLines=[],byChain=new Map(),zebras=(data.street?.crossings||[]).filter(c=>c.z||c.m);for(const rb of geo.ribbons){if(!byChain.has(rb.c))byChain.set(rb.c,[]);byChain.get(rb.c).push(rb);}
@@ -382,7 +422,7 @@ if(tr)buildGrid();
    const lay=face=>{const w=ccw(face),[A,B,C]=w,d=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);if(Math.abs(d)<1e-9)return;let c=q;for(let k=0;k<3&&c.length>2;k++)c=cut(c,w[k],w[(k+1)%3]);if(c.length<3)return;
     const v=c.map(o=>{const u=((B[1]-C[1])*(o[0]-C[0])+(C[0]-B[0])*(o[1]-C[1]))/d,t=((C[1]-A[1])*(o[0]-C[0])+(A[0]-C[0])*(o[1]-C[1]))/d;return [o[0],u*A[2]+t*B[2]+(1-u-t)*C[2],o[1]];});for(let k=1;k<v.length-1;k++)fn(v[0],v[k],v[k+1],part);};
    const G=(i,j)=>{const x=tr.x0+i*GRID,z=tr.z0+j*GRID;return [x,z,meshAt(x,z)];};
-   for(let j=Math.floor((z0-tr.z0)/GRID);j<=(z1-tr.z0)/GRID;j++)for(let i=Math.floor((x0-tr.x0)/GRID);i<=(x1-tr.x0)/GRID;i++){lay([G(i,j),G(i+1,j),G(i+1,j+1)]);lay([G(i,j),G(i+1,j+1),G(i,j+1)]);}
+   for(let j=Math.floor((z0-tr.z0)/GRID);j<=(z1-tr.z0)/GRID;j++)for(let i=Math.floor((x0-tr.x0)/GRID);i<=(x1-tr.x0)/GRID;i++){if(fineCell(i,j,(A,B,C)=>lay([A,B,C])))continue;lay([G(i,j),G(i+1,j),G(i+1,j+1)]);lay([G(i,j),G(i+1,j+1),G(i,j+1)]);}
    const seen=new Set();for(let j=Math.floor(z0/8)-vgrid.GZ;j<=Math.floor(z1/8)-vgrid.GZ;j++)for(let i=Math.floor(x0/8)-vgrid.GX;i<=Math.floor(x1/8)-vgrid.GX;i++){if(i<0||i>=vgrid.GW||j<0||j>=vgrid.GH)continue;const c=j*vgrid.GW+i;
     for(let k=vgrid.start[c];k<vgrid.start[c+1];k++){const id=vgrid.ids[k];if(seen.has(id))continue;seen.add(id);const o=id*15+3,p=n=>[a[o+3*n],a[o+3*n+2],a[o+3*n+1]];lay([p(0),p(1),p(2)]);lay([p(0),p(2),p(3)]);}}});}
  // A car park's asphalt: `lift` over the ground, but where a road crosses it or runs along it, it meets the road's edge and goes on under it. It lay up to 5 cm over the road
@@ -406,7 +446,7 @@ if(tr)buildGrid();
  const lazy=(w)=>{let v=null;return {get:()=>v||(v=view(w))};};
  // where two roads run together the higher one is what is seen: no line under it
  const seen=d=>d.every(([x,y,z])=>{const h=heightAt(x,z,y);return h!==null&&y-h>.01&&y-h<.09;}),lines=dashes.length+edgeLines.length;for(const list of [dashes,edgeLines]){const keep=list.filter(seen);list.length=0;for(const d of keep)list.push(d);}
- const surface={dashes,edgeLines,linesHidden:lines-dashes.length-edgeLines.length,heightAt,meshAt,lowerAt,groundTop,onGround,carPark,mended:mended.length,edgeLine,paint,geometry:geo,turning};
+ const surface={dashes,edgeLines,linesHidden:lines-dashes.length-edgeLines.length,heightAt,meshAt,lowerAt,terraces,fineCell,fine,finePoint:k=>vT(ids[k]),groundTop,onGround,carPark,mended:mended.length,edgeLine,paint,geometry:geo,turning};
  Object.defineProperties(surface,{quads:lazy('ribbon'),extra:lazy('patch'),verges:lazy('verge')});
  return surface;
 }

@@ -145,7 +145,8 @@ export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop
   }
  }
  const GAPS=new Set(['fence','hedge','wall','retaining']);
- for(const b of S.barriers||[]){
+ // and round the start the hedges and fences that the laser survey shows (which of the two a line is, is an estimate); the terrace walls are terraces.js'
+ for(const b of [...S.barriers||[],...(data.surveyed?.lines||[]).filter(l=>l.k!=='terrace').map(l=>({t:l.k==='fence'?'board':l.k,o:'survey',...l}))]){
   const th=THICK[b.k]||.2;
   let lines=fitPath(b.p,th/2+.3-PATH_GAP,idx);
   if(!lines.length)continue;

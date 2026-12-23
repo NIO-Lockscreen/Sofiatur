@@ -28,10 +28,10 @@ export function addLandmark({T,scene,building,height,bucket,tri,quad,box}){
   const e=edge(p[4],p[5]);sign('SKJERMVEGEN BARNEHAGE',e.v(e.len/2,y+6.22,.11),[e.nx,e.nz],8,.52);
   return {bounds};
  }
- const garage=id==='1037053935';const y=garage?height(-3.71,-12.21)+.15:height(-7,-3)+.12,h=garage?2.65:2.95;
+ const garage=id==='1037053935';const y=garage?height(-3.71,-12.21)+.15:height(-7,-3)+.12,h=garage?2.6:2.95; // eaves, ridges and chimney as in the laser survey (23 December 2026): the garage's ridge stood 0.65 m too high, the house's 0.6 m
  walls(y,h);
  // Both street-facing gables face west; the old generic garage ridge was rotated 90 degrees.
- const origin=garage?[-3.71,-12.21]:[-5.79,2.62],u=[.942,-.336],v=[.336,.942],width=garage?10.12:9.2,length=garage?7:15.84,rise=garage?2.15:3.25;
+ const origin=garage?[-3.71,-12.21]:[-5.79,2.62],u=[.942,-.336],v=[.336,.942],width=garage?10.12:9.2,length=garage?7:15.84,rise=garage?1.5:2.6;
  const pt=(x,z,yy)=>[origin[0]+u[0]*x+v[0]*z,yy,origin[1]+u[1]*x+v[1]*z];
  for(const z of [0,width]){quad(b,pt(-.35,z===0?-.35:width+.35,y+h-.10),pt(length+.35,z===0?-.35:width+.35,y+h-.10),pt(length+.35,width/2,y+h+rise),pt(-.35,width/2,y+h+rise),'#303537');}
  for(const x of [0,length]){tri(b,pt(x,0,y+h),pt(x,width,y+h),pt(x,width/2,y+h+rise),timber);for(const z of [0,width])beam(pt(x-.05,z,y+h),pt(x-.05,width/2,y+h+rise),.16,'#f0eee4');}
@@ -41,8 +41,6 @@ export function addLandmark({T,scene,building,height,bucket,tri,quad,box}){
  if(garage){
   panel(front,4,y+.04,5.8,2.35,'#e9e6db',.09);panel(front,4,y+.08,5.4,2.13,'#93683e',.11);for(let yy=.35;yy<2.1;yy+=.25)panel(front,4,y+yy,5.38,.027,'#b68a55',.13);
   panel(front,8.4,y+.04,1.45,2.32,'#efede3',.09);panel(front,8.4,y+.10,1.18,2.12,'#28251e',.11);
-  // Apron slopes towards the existing driveway; no window above the garage door.
-  const a=front.v(0,y+.015),c=front.v(width,y+.015),d=front.v(width,y+.015,6),e=front.v(0,y+.015,6);d[1]=height(d[0],d[2])+.16;e[1]=height(e[0],e[2])+.16;quad(b,a,c,d,e,'#737771');
  }else{
   window(front,width*.54,y+.12,4.2,2.38);window(front,width*.54,y+3.22,1.3,1.4,'#eeeade',false);
   // Timber balcony across the exposed west gable and its corner support posts.
@@ -55,7 +53,7 @@ export function addLandmark({T,scene,building,height,bucket,tri,quad,box}){
   // Entrance porch faces the driveway between the house and the detached garage.
   const north=edge(p[0],p[1]);panel(north,north.len*.55,y+.1,1.05,2.12,'#e6e3d8',.12);panel(north,north.len*.55,y+.18,.84,1.94,'#513829',.14);
   for(let i=0;i<p.length;i++){const e=edge(p[i],p[(i+1)%p.length]);if(e.len>6&&e.nx>-.7)for(let d=2;d<e.len-1;d+=4)window(e,d,y+1.1,1.5,1.1);}
-  const chimney=pt(10,width*.43,y+h+rise+.2);box(b,chimney[0],chimney[1],chimney[2],.65,1.75,.7,'#44464b');
+  const chimney=pt(5.1,3.6,y+h+rise-.25);box(b,chimney[0],chimney[1],chimney[2],.65,1.75,.7,'#44464b');
  }
  return {bounds};
 }
@@ -63,13 +61,13 @@ export function addLandmark({T,scene,building,height,bucket,tri,quad,box}){
 
 export function addLandmarkGround({height,bucket,quad,box,groundPoly,ribbon}){
  const b=bucket(0,0);
- // Connected asphalt apron, fitted to the real driveway and detached garage front.
- const yard=[[-21,-11],[-14,-13],[-3.8,-12.2],[-.25,-2.7],[-5.8,2.6],[-11,2],[-15,-2]];
- const ys=yard.map(([x,z],i)=>i===2?height(-3.71,-12.21)+.17:i===3?height(-3.71,-12.21)+.17:i===4?height(-7,-3)+.10:height(x,z)+.20);
- for(let i=1;i<yard.length-1;i++)quad(b,[yard[0][0],ys[0],yard[0][1]],[yard[i][0],ys[i],yard[i][1]],[yard[i+1][0],ys[i+1],yard[i+1][1]],[yard[0][0],ys[0],yard[0][1]],'#757972');
- // The curved dry-stone edge is on the planted, downhill side of the driveway.
- const wall=[[-20,-6],[-17,-3],[-14,-.2],[-11,2.3],[-8,4.3],[-5,5.5]];
- for(let i=0;i<wall.length-1;i++){const a=wall[i],c=wall[i+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]),angle=Math.atan2(a[1]-c[1],c[0]-a[0]);for(let d=0;d<len;d+=1.25){const t=Math.min(1,(d+.6)/len),x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t,y=height(x,z);for(let row=0;row<2;row++)box(b,x,y+.2+row*.32,z,1.3,.30,.6,row?'#a4a59a':'#72776f',angle);}}
+ // The asphalt between the drive, the garage and the house, and the planted bed that stands a metre above it on the road side: outlines read off the laser survey's half-metre
+ // terrain (23 December 2026; they were estimates, and once the ground had its real shape the bed grew up through the asphalt). Laid on the ground as it is drawn.
+ const yard=[[-21,-13.2],[-13,-13.6],[-4.2,-13.8],[-3.71,-12.21],[-.3,-2.7],[-1.7,-.64],[-1.13,.96],[-5.79,2.62],[-6.5,1],[-7.4,-2.2],[-9.4,-5.6],[-12.2,-8.5],[-15.8,-9.8],[-20.4,-9.5]];
+ groundPoly(yard,'#757972',.07,[],true);
+ // The curved dry-stone edge holds the bed up along the yard.
+ const wall=[[-20.2,-9.1],[-15.9,-9.3],[-12.5,-8],[-9.8,-5.3],[-7.9,-2],[-7,1.2],[-6.5,2.4]];
+ for(let i=0;i<wall.length-1;i++){const a=wall[i],c=wall[i+1],len=Math.hypot(c[0]-a[0],c[1]-a[1]),angle=Math.atan2(a[1]-c[1],c[0]-a[0]),n=Math.max(1,Math.round(len/1.15));for(let k=0;k<n;k++){const t=(k+.5)/n,x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t,y=height(x,z);for(let row=0;row<2;row++)box(b,x,y+.12+row*.3,z,len/n+.06,.32,.55,['#72776f','#7d8279','#a4a59a','#979a8f'][row*2+(k+i+row)%2],angle);}}
  // Mapped parking 1323632156 beside the access route; positions copied from OSM.
  groundPoly([[1811.7,307],[1814.5,329.6],[1829.8,327.4],[1826.8,305.1]],'#6a7174',.2);
  for(let z=309;z<326;z+=2.5){const x=1812+(z-307)*.124;ribbon([[x,z],[x+4.8,z-.65]],.10,'#efeee2',.23);}
