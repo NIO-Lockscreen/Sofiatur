@@ -71,7 +71,7 @@ export function layBanks(options){const banks=createBanks(options),chunks=[];let
  return {chunks,metres:Math.round(metres),triangles};}
 // The banks round the car. mesh(chunk) makes what is drawn of one laid chunk and drop(mesh) takes it away. update(x,z) once a frame: a chunk is laid when the car comes within MAKE metres of its
 // middle, over as many frames as it takes at PACE ms each, is seen within SEEN, and is taken away past LEAVE. After a jump to another place, and while loading, those round the car come at once.
-export const SEEN=370,MAKE=430,LEAVE=480,PACE=1.5;
+export const SEEN=270,MAKE=330,LEAVE=380,PACE=1.5;
 export function createPlough({banks,mesh,drop,now=()=>performance.now()}){
  const made=new Map(),far=(q,x,z)=>Math.hypot(q.x-x,q.z-z);let job=null;
  const place=q=>made.set(q.key,{q,m:null}),done=(q,r)=>{const h=made.get(q.key);if(h&&r.n)h.m=mesh(r);};

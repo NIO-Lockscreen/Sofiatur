@@ -25,7 +25,7 @@ const smooth=(a,b,v)=>{const t=v<=a?0:v>=b?1:(v-a)/(b-a);return t*t*(3-2*t);};
 // roads (kinds[i], world.js soft) are lit as one soft slope, so there the side one sees cannot be told from the normal; they are never seen from below, and snow stays on them on far steeper
 // slopes than on a roof: only a wall of earth is bare (.4 as on the roofs until later on 23 December 2026: every bank had bright olive triangles). So it does on every other green slope,
 // such as the bank of a path; C: the colours, one byte a channel. 128 alone: no snow, but out of doors,
-// where a green slope too steep for snow, or the side of a hedge, is withered (grass; not for buildings, which may be green all year).
+// where a green slope too steep for snow, or the side of a hedge, is withered, with some rime on it (grass; not for buildings, which may be green all year).
 export function snowCover(N,bare=null,kinds=null,grass=true,C=null){const S=new Uint8Array(N.length/3);
  for(let i=0,t=0;i<N.length;i+=9,t++){const w=DEEP-(bare?.[t]||0);if(!w)continue;const flat=!(kinds&&kinds[t]),earth=!flat||grass&&C&&C[i+1]>Math.max(C[i],C[i+2]),lo=earth?.1:.4,hi=earth?.34:.64;
   for(let c=0;c<3;c++){const y=Math.abs(N[i+3*c+1])/127,k=Math.round(w*smooth(lo,hi,y));S[i/3+c]=k?k+(flat?128:0):grass?128:0;}}
@@ -36,11 +36,12 @@ export function woven(N,S=null){const n=N.length/3,W=new Int8Array(4*n);for(let 
 
 // ---- How it is drawn --------------------------------------------------------------------------------------------------------------------
 // The snow is a little lighter or darker as the ground under it is, so a white field still has its hollows and the foot of a wall its shade.
-const DECLARE='attribute vec4 snow;\n',LAY=`#include <color_vertex>
+const SNOW=lin(WINTER.snow).map(v=>v.toFixed(4)).join(','),DECLARE='attribute vec4 snow;\n',LAY=`#include <color_vertex>
  {float b=floor(snow.w*127.+.5),k=b>-126.5?abs(b):0.,g=vColor.g-max(vColor.r,vColor.b);
   if(b!=0.&&g>0.)vColor.rgb=mix(vColor.rgb,dot(vColor.rgb,vec3(.3,.6,.1))*vec3(1.07,.95,.76),min(.85,1.8*g/vColor.g));
+  if(b<-126.5&&g>0.)vColor.rgb=mix(vColor.rgb,vec3(${SNOW}),.38);
   if(k>0.){vec3 up=normal.y<0.?-normal:normal;if(b>0.||dot(up,cameraPosition-position)>0.)
-  vColor.rgb=mix(vColor.rgb,vec3(${lin(WINTER.snow).map(v=>v.toFixed(4)).join(',')})*(.88+.3*min(.55,dot(vColor.rgb,vec3(.3,.5,.2)))),k/127.);}}`;
+  vColor.rgb=mix(vColor.rgb,vec3(${SNOW})*(.88+.3*min(.55,dot(vColor.rgb,vec3(.3,.5,.2)))),k/127.);}}`;
 // The trees have a snow of their own (trees.js): it rises from the rim of a crown to its top, and where it passes a half the crown is white, so the snow has an edge without a corner there.
 const WHITE=`vec3(${lin('#eef3f9').map(v=>v.toFixed(4)).join(',')})`;
 export function teachTrees(shader){shader.vertexShader='attribute float snow;varying float vSnow;\n'+shader.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vSnow=snow;');

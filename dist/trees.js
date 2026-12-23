@@ -31,9 +31,10 @@ export function createTreeGeometries(T,winter=false){
  const trunk=(m,x,z,y0,h,r0,r1,sides,c)=>cone(m,x,y0,z,r0,r1,h,sides,.4,c,c);
  // In December (winter.js, 23 December 2026) the spruces and pines carry snow and what sheds its leaves stands bare. The snow of a corner is from 0 to 1: where it passes a half on its way
  // over a face, the face turns white (winter.js teachTrees). So the snow on a spruce ends in a ragged edge over its green rim, with no more triangles than in summer.
- // A bough: a thin three-sided spike from a towards b (3 triangles), white along its upper side, with rime at the tip.
+ // A bough: a thin three-sided spike from a towards b, white along its upper side, with rime at the tip. The side it has underneath is left out (2 triangles): the other two lean so far over
+ // that they are seen from everywhere but straight below. So a bare tree is 48 to 56 triangles, not 69 to 80 (later on 23 December 2026), and casts its shadow with both sides of them (shadowSide).
  const bough=(m,a,b,r,c0,c1)=>{const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d)||1,u=d.map(v=>v/l),h=Math.hypot(u[0],u[2])||1,s=[-u[2]/h,0,u[0]/h],w=[s[1]*u[2]-s[2]*u[1],s[2]*u[0]-s[0]*u[2],s[0]*u[1]-s[1]*u[0]],up=w[1]<0?-1:1,
-   P=[[0,1.1],[.95,-.55],[-.95,-.55]].map(([x,y])=>a.map((v,i)=>v+(s[i]*x+w[i]*up*y)*r));for(let i=0;i<3;i++){const j=(i+1)%3,p=P[i],q=P[j],n=[(p[1]-b[1])*(q[2]-b[2])-(p[2]-b[2])*(q[1]-b[1]),(p[2]-b[2])*(q[0]-b[0])-(p[0]-b[0])*(q[2]-b[2]),(p[0]-b[0])*(q[1]-b[1])-(p[1]-b[1])*(q[0]-b[0])],o=p.map((v,k)=>(v+q[k])/2-a[k]),S=k=>k?0:1;
+   P=[[0,1.1],[.95,-.55],[-.95,-.55]].map(([x,y])=>a.map((v,i)=>v+(s[i]*x+w[i]*up*y)*r));for(let i=0;i<3;i+=2){const j=(i+1)%3,p=P[i],q=P[j],n=[(p[1]-b[1])*(q[2]-b[2])-(p[2]-b[2])*(q[1]-b[1]),(p[2]-b[2])*(q[0]-b[0])-(p[0]-b[0])*(q[2]-b[2]),(p[0]-b[0])*(q[1]-b[1])-(p[1]-b[1])*(q[0]-b[0])],o=p.map((v,k)=>(v+q[k])/2-a[k]),S=k=>k?0:1;
     if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]>0)m.tri(p,q,b,c0,c0,c1,[S(i),S(j),.45]);else m.tri(q,p,b,c0,c0,c1,[S(j),S(i),.45]);}};
  // A bare crown: boughs all round the trunk between two heights, longest in the middle, each with twigs that fork off it and point up and out.
  const crown=(m,{from,to,n,reach,rise,r,twigs,bark,rime,seed=0})=>{for(let i=0;i<n;i++){const t=i/(n-1),y=from+(to-from)*t,a=seed+i*2.4,q=reach*(.62+.38*Math.sin(Math.PI*Math.min(1,t*1.15+.12)))*(1-.45*t*t),tip=[Math.cos(a)*q,y+rise*(1-.35*t),Math.sin(a)*q];bough(m,[0,y,0],tip,r*(1-.45*t),bark,rime);
@@ -81,7 +82,7 @@ const JOINED=470,BLOCK=100,GIVE=32; // GIVE: the tallest and widest tree, the sc
 
 export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>false,onSurface=()=>false,offWays=()=>true,inBuilding=()=>false,winter=false,density=1,gardenDensity=1,view=null}){
  const S=data.roadside||{},out={list:[],counts:{},chunks:[],forestCells:0};
- const geo=createTreeGeometries(T,winter),material=new T.MeshLambertMaterial({vertexColors:true});
+ const geo=createTreeGeometries(T,winter),material=new T.MeshLambertMaterial({vertexColors:true}),bothSides=on=>{for(const m of [material,joined])m.shadowSide=on?T.DoubleSide:null;};
  // The crowns sway a little in the wind (22 December 2026): the top moves most, the foot not at all, each tree in its own time. Done in the vertex shader; wind(time) sets the time.
  const breeze={value:0};out.wind=time=>{breeze.value=time;};
  material.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;').replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -91,7 +92,7 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  // The same for the trees that are joined into one mesh (below): how far each corner gives way is stored with it.
  const joined=new T.MeshLambertMaterial({vertexColors:true});
  joined.onBeforeCompile=s=>{s.uniforms.breeze=breeze;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;\nattribute float sway;').replace('#include <begin_vertex>',`#include <begin_vertex>
-  {float t=breeze*.9+transformed.x*.13+transformed.z*.17,k=sway*${GIVE}.;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+transformed.x));transformed.z+=k*.009*sin(t*.8+1.3);}`);};joined.customProgramCacheKey=()=>'joined trees';
+  {float t=breeze*.9+transformed.x*.13+transformed.z*.17,k=sway*${GIVE}.;transformed.x+=k*(.011*sin(t)+.004*sin(t*2.7+transformed.x));transformed.z+=k*.009*sin(t*.8+1.3);}`);};joined.customProgramCacheKey=()=>'joined trees';bothSides(winter);
  const timing=out.timing={};let lapAt=performance.now();const lap=k=>{const n=performance.now();timing[k]=Math.round(n-lapAt);lapAt=n;};
  const inst=[],spacing=new Map(),cellKey=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
  // Distance from (x,z) to the nearest road edge (along a road segment of the smoothed centre lines).
@@ -208,7 +209,7 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
   const mesh=new T.Mesh(g,joined);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
   out.chunks.push({mesh,x:Math.floor(list[0].x/BLOCK)*BLOCK+BLOCK/2,z:Math.floor(list[0].z/BLOCK)*BLOCK+BLOCK/2,half:BLOCK/2+5,trees:list.length,list});triangles+=n/3;}
  // The trees of the season, when it changes while the game is open: other corners in the same geometries, so that the meshes, and their shadows far off (far-shadows.js), go on as they were.
- out.dress=on=>{if(on===winter)return;winter=on;const next=createTreeGeometries(T,on);for(const sp in geo){geo[sp].dispose();for(const k of ['position','normal','color','snow'])if(next[sp].attributes[k])geo[sp].setAttribute(k,next[sp].attributes[k]);else geo[sp].deleteAttribute(k);geo[sp].computeBoundingSphere();}
+ out.dress=on=>{if(on===winter)return;winter=on;bothSides(on);const next=createTreeGeometries(T,on);for(const sp in geo){geo[sp].dispose();for(const k of ['position','normal','color','snow'])if(next[sp].attributes[k])geo[sp].setAttribute(k,next[sp].attributes[k]);else geo[sp].deleteAttribute(k);geo[sp].computeBoundingSphere();}
   for(const c of out.chunks){if(c.mesh.isInstancedMesh)c.mesh.computeBoundingSphere();else{c.mesh.geometry.dispose();join(c.mesh.geometry,c.list);}}};
  lap('instances');out.triangles=triangles;out.instances=inst.length;
  return out;
