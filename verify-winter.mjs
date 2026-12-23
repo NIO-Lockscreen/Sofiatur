@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {setSantaSeason,santaSeason} from './dist/santa-hat.js';
 import {createLook,SKY,WINTER,ROAD,lin} from './dist/look.js';
-import {DEEP,BARE,PLOUGHED,TRODDEN,FLAKES,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './dist/winter.js';
-import {layBanks,FOOT,BACK} from './dist/snow-banks.js';
+import {DEEP,BARE,PLOUGHED,TRODDEN,FLAKES,bareOf,snowCover,woven,teachSnow,teachTrees,teachNear,createSnowfall} from './dist/winter.js';
+import {layBanks,createBanks,createPlough,groundTaken,FOOT,BACK,SEEN,MAKE,LEAVE} from './dist/snow-banks.js';
 import {createTreeGeometries} from './dist/trees.js';
 import {createPuffs} from './dist/puffs.js';
 import {createLakes} from './dist/lakes.js';
@@ -35,9 +35,18 @@ const read=f=>fs.readFileSync('dist/'+f,'utf8'),world=read('world.js');
  assert.deepEqual(lies(0),[127,127,127]);assert.deepEqual(lies(1),[0,0,0],'none on a wall');assert.ok(lies(2)[0]>100,'deep on a roof');assert.equal(lies(3)[0],0,'none where it is too steep');assert.ok(flat(4)&&lies(4)[0]===127,'the underside of a flat face is told from its top by the shader');
  assert.ok(lies(5)[0]<=6,'a ploughed road');assert.equal(lies(6)[0],0,'a painted line');assert.ok(!flat(7)&&lies(7)[0]===127,'the ground is lit as one slope and is never seen from below');
  const garden=snowCover(Int8Array.from([steep,wall].flatMap(tri)));assert.ok(garden.every(v=>v===128),'a steep bank or a hedge without snow is withered');
+ // The earth, and any green slope out of doors, keeps its snow on far steeper ground than a roof; a hedge's side and a wall of earth do not.
+ const bank=n(0,1,2.5),green=Uint8Array.from([[80,120,60],[80,120,60],[150,140,130]].flatMap(tri)),slopes=snowCover(Int8Array.from([bank,wall,bank].flatMap(tri)),null,null,true,green);assert.ok((slopes[0]&127)>120&&slopes[0]>127,'a green bank is white, from above');assert.equal(slopes[3],128,'the side of a hedge');assert.equal(slopes[6],128,'a grey slope as a roof');
+ assert.ok(snowCover(Int8Array.from(tri(bank)),null,Uint8Array.of(2))[0]>120);
+ // Beside the normal, in the fourth byte: how much, below nothing on a flat face, -127 withered; nothing outside December.
+ const N=Int8Array.from([up,roof,wall].flatMap(tri)),W=woven(N,Uint8Array.of(127,57,0,255,133,128,128,0,6)),bare=woven(N);assert.equal(W.length,4*9);for(let i=0;i<9;i++)for(let k=0;k<3;k++)assert.ok(W[4*i+k]===N[3*i+k]&&bare[4*i+k]===N[3*i+k]);
+ assert.deepEqual([...W].filter((_,i)=>i%4===3),[127,57,0,-126,-5,-127,-127,0,6]);assert.ok([...bare].every((v,i)=>i%4!==3||v===0));
+ // The shader reads the same numbers back.
+ const back=w=>{const b=Math.floor(Math.max(w/127,-1)*127+.5);return [b>-126.5?Math.abs(b):0,b];};assert.deepEqual([127,57,0,-126,-5,-127].map(w=>back(w)[0]),[127,57,0,126,5,0]);
  // One byte a corner, and nothing new in the shader outside December.
  assert.ok(world.includes('if(winter)(leaves.has(m)?teachTrees:teachSnow)(shader)')&&world.includes("(winter?'+snow':'')"),'the shaders know the snow in winter only');
- for(const [teach,base] of [[teachSnow,T.ShaderLib.lambert],[teachTrees,T.ShaderLib.lambert]]){const s={vertexShader:base.vertexShader,fragmentShader:base.fragmentShader};teach(s);assert.ok(s.vertexShader.includes('attribute float snow')&&s.vertexShader!==base.vertexShader);}
+ for(const [teach,base] of [[teachSnow,T.ShaderLib.lambert],[teachTrees,T.ShaderLib.lambert]]){const s={vertexShader:base.vertexShader,fragmentShader:base.fragmentShader};teach(s);assert.ok(s.vertexShader.includes(teach===teachSnow?'attribute vec4 snow':'attribute float snow')&&s.vertexShader!==base.vertexShader);}
+ assert.ok(/if\(supported\)a\.onUpload\(function\(\)\{this\.array=null;\}\)/.test(world)&&world.includes("addEventListener?.('webglcontextrestored',reweave)"),'the copy goes when the graphics card has it, and is made again when the card has lost it');
  const s={vertexShader:T.ShaderLib.lambert.vertexShader,fragmentShader:T.ShaderLib.lambert.fragmentShader};teachTrees(s);teachNear(s);assert.ok(s.fragmentShader.includes('discard')&&s.fragmentShader.includes('vSnow'));
  console.log(`Snow: ${named.length+[...PATH_COLOURS].length} colours of roads, markings, paths and yards; walls, steep banks and undersides without: OK`);}
 
@@ -54,6 +63,18 @@ const read=f=>fs.readFileSync('dist/'+f,'utf8'),world=read('world.js');
  const near=(x,z,r)=>laid.chunks.some(c=>{for(let i=0;i<c.p.length;i+=3)if(Math.hypot(c.p[i]-x,c.p[i+2]-z)<r)return true;return false;});for(const s of data.stops.slice(0,12))assert.ok(!near(...s.p,6),'a clear way to the stop '+s.name);
  for(const c of data.street.crossings.slice(0,20))assert.ok(!near(c.p[0],c.p[1],2.4),'a clear crossing');
  console.log(`Banks: ${(laid.metres/1000).toFixed(0)} km, ${laid.triangles} triangles in ${laid.chunks.length} chunks, none on a carriageway, made in ${ms.toFixed(0)} ms: OK`);}
+
+// 3b. They are laid round the car while it drives: the same banks, a little at a time, and nothing where the world has a path, a yard or a road.
+{const data=JSON.parse(read('map.json')),{rawHeight,lakeAt}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45,surface=createRoadSurface(data.roads,height,data),segments=surface.geometry.roadSegments(),options={data,segments,top:surface.heightAt,asphalt:surface.asphaltAt,ground:surface.groundTop,lakeAt};
+ const banks=createBanks(options);let clock=0,made=0,most=0,alive=0;const plough=createPlough({banks,mesh:c=>{made++;alive++;return {c,visible:true};},drop:()=>alive--,now:()=>clock+=.4});
+ const path=data.edges.slice(0,1).length&&[];for(const e of data.edges){const p=e.path?.map(n=>data.nodes[n]);if(p)path.push(...p);if(path.length>400)break;}
+ let [x,z]=path[0],frames=0;plough.update(x,z);const there=(d)=>banks.places.filter(q=>Math.hypot(q.x-x,q.z-z)<d).every(q=>plough.made.has(q.key));assert.ok(there(SEEN-1),'all of them round the car at once when it starts');const first=made;
+ for(const [a,b] of path){let l=Math.hypot(a-x,b-z);if(l>150){x=a;z=b;plough.update(x,z);assert.ok(there(SEEN-60),'and after a jump');continue;}while(l>.4){x+=(a-x)/l*.4;z+=(b-z)/l*.4;l=Math.hypot(a-x,b-z);plough.update(x,z);frames++;if(frames%50===0)assert.ok(there(SEEN-60),'always there before it is near');}}
+ for(const h of plough.made.values()){assert.ok(Math.hypot(h.q.x-x,h.q.z-z)<=LEAVE+1,'gone behind the car');most++;}assert.ok(alive<=most&&most<60,'only those round the car are kept: '+most);assert.ok(MAKE>SEEN&&LEAVE>MAKE);plough.clear();assert.equal(alive,0);
+ // The world's own yards and paths.
+ const busy=banks.places.reduce((a,q)=>{let r;const g=banks.lay(q.key);do r=g.next();while(!r.done);return r.value.n>(a?.n||0)?{...r.value,q}:a;},null),P=busy.p,i=9*Math.floor(P.length/18),cx=P[i],cy=P[i+1],cz=P[i+2],yard={p:Float32Array.of(cx-9,cy,cz-9,cx-9,cy,cz+9,cx+9,cy,cz+9,cx-9,cy,cz-9,cx+9,cy,cz+9,cx+9,cy,cz-9),bare:Uint8Array.of(TRODDEN,TRODDEN)};
+ const kept=createBanks({...options,taken:(u,v)=>groundTaken([yard],u,v)}).lay(busy.q.key);let r;do r=kept.next();while(!r.done);const inside=p=>{let n=0;for(let k=0;k<p.length;k+=3)if(Math.abs(p[k]-cx)<8.4&&Math.abs(p[k+2]-cz)<8.4)n++;return n;};assert.ok(inside(P)>20);assert.equal(inside(r.value.p),0,'none in a yard that no list knows of');assert.ok(r.value.n>P.length*.5,'and the others as before');
+ console.log(`Ploughing: ${first} chunks round the start, ${made} on a drive of ${(frames*.4/1000).toFixed(1)} km, never more than a part per frame, ${most} kept; yards stay clear: OK`);}
 
 // 4. The trees: spruces and pines with snow, birches without leaves, as tall as in summer.
 {const summer=createTreeGeometries(T),winter=createTreeGeometries(T,true),size=g=>{g.computeBoundingBox();return g.boundingBox.max.y;},count=g=>(g.index?g.index.count:g.attributes.position.count)/3;let list=[];

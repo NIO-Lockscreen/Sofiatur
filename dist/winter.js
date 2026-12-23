@@ -1,8 +1,8 @@
 // Winter (23 December 2026): in December, by the device's own calendar, there is snow on the ground, the roofs, the trees, the walls, the parked cars and along the roads. From January to
 // November the game looks as it always has: nothing here is drawn, and no shader or colour is changed. The season is the one of the Santa hats (santa-hat.js santaSeason): it follows the
 // calendar while the game is open, and ?jul=1 or ?jul=0 in the address decides instead. world.js dresses the world with it (season).
-// The snow costs next to nothing to draw. How much of it lies on each corner of the world's triangles is worked out once, when winter comes (snowCover), kept as one byte a corner and mixed
-// into the colour in the vertex shader (teachSnow): no more triangles, no more draw calls, nothing per pixel. What is new to draw is a low bank along the roads (snow-banks.js) and a few
+// The snow costs next to nothing to draw. How much of it lies on each corner of the world's triangles is worked out once, when winter comes (snowCover), kept as one byte a corner beside the
+// normal (woven) and mixed into the colour in the vertex shader (teachSnow): no more triangles, no more draw calls, nothing per pixel. What is new to draw is a low bank along the roads (snow-banks.js) and a few
 // hundred flakes in one draw call (createSnowfall); the flowers and most of the tufts by the road go.
 import {ROAD,PATH,WINTER,lin} from './look.js';
 import {PATH_COLOURS} from './street-details.js';
@@ -22,19 +22,24 @@ export const bareOf=colour=>KEPT.get(colour)||0;
 const smooth=(a,b,v)=>{const t=v<=a?0:v>=b?1:(v-a)/(b-a);return t*t*(3-2*t);};
 // The snow on each corner of loose triangles: normals N (normalised bytes, three a corner) and bare[i], how much is kept away from triangle i. It lies on what faces up, thinner the steeper it is,
 // and not at all past about sixty degrees. 1 to 127 is how much. Added 128: a flat face that is white from above only, for the underside of an eave or a bridge is dry. The ground and the
-// roads (kinds[i], world.js soft) are lit as one soft slope, so there the side one sees cannot be told from the normal; they are never seen from below. 128 alone: no snow, but out of doors,
+// roads (kinds[i], world.js soft) are lit as one soft slope, so there the side one sees cannot be told from the normal; they are never seen from below, and snow stays on them on far steeper
+// slopes than on a roof: only a wall of earth is bare (.4 as on the roofs until later on 23 December 2026: every bank had bright olive triangles). So it does on every other green slope,
+// such as the bank of a path; C: the colours, one byte a channel. 128 alone: no snow, but out of doors,
 // where a green slope too steep for snow, or the side of a hedge, is withered (grass; not for buildings, which may be green all year).
-export function snowCover(N,bare=null,kinds=null,grass=true){const S=new Uint8Array(N.length/3);
- for(let i=0,t=0;i<N.length;i+=9,t++){const w=DEEP-(bare?.[t]||0);if(!w)continue;const flat=!(kinds&&kinds[t]);
-  for(let c=0;c<3;c++){const y=Math.abs(N[i+3*c+1])/127,k=Math.round(w*smooth(.4,.64,y));S[i/3+c]=k?k+(flat?128:0):grass?128:0;}}
+export function snowCover(N,bare=null,kinds=null,grass=true,C=null){const S=new Uint8Array(N.length/3);
+ for(let i=0,t=0;i<N.length;i+=9,t++){const w=DEEP-(bare?.[t]||0);if(!w)continue;const flat=!(kinds&&kinds[t]),earth=!flat||grass&&C&&C[i+1]>Math.max(C[i],C[i+2]),lo=earth?.1:.4,hi=earth?.34:.64;
+  for(let c=0;c<3;c++){const y=Math.abs(N[i+3*c+1])/127,k=Math.round(w*smooth(lo,hi,y));S[i/3+c]=k?k+(flat?128:0):grass?128:0;}}
  return S;}
+
+// Four bytes a corner for the graphics card: the normal, and the snow in the fourth, which is nothing outside December (S null). Below nothing is a flat face's snow, -127 no snow but withered.
+export function woven(N,S=null){const n=N.length/3,W=new Int8Array(4*n);for(let i=0,j=0,k=0;i<n;i++,j+=4,k+=3){W[j]=N[k];W[j+1]=N[k+1];W[j+2]=N[k+2];if(S){const s=S[i];W[j+3]=s<128?s:s===128?-127:Math.max(-126,128-s);}}return W;}
 
 // ---- How it is drawn --------------------------------------------------------------------------------------------------------------------
 // The snow is a little lighter or darker as the ground under it is, so a white field still has its hollows and the foot of a wall its shade.
-const DECLARE='attribute float snow;\n',LAY=`#include <color_vertex>
- {float b=floor(snow*255.+.5),k=b>127.5?b-128.:b,g=vColor.g-max(vColor.r,vColor.b);
-  if(b>0.&&g>0.)vColor.rgb=mix(vColor.rgb,dot(vColor.rgb,vec3(.3,.6,.1))*vec3(1.16,.95,.6),min(.8,1.7*g/vColor.g));
-  if(k>0.){vec3 up=normal.y<0.?-normal:normal;if(b<127.5||dot(up,cameraPosition-position)>0.)
+const DECLARE='attribute vec4 snow;\n',LAY=`#include <color_vertex>
+ {float b=floor(snow.w*127.+.5),k=b>-126.5?abs(b):0.,g=vColor.g-max(vColor.r,vColor.b);
+  if(b!=0.&&g>0.)vColor.rgb=mix(vColor.rgb,dot(vColor.rgb,vec3(.3,.6,.1))*vec3(1.07,.95,.76),min(.85,1.8*g/vColor.g));
+  if(k>0.){vec3 up=normal.y<0.?-normal:normal;if(b>0.||dot(up,cameraPosition-position)>0.)
   vColor.rgb=mix(vColor.rgb,vec3(${lin(WINTER.snow).map(v=>v.toFixed(4)).join(',')})*(.88+.3*min(.55,dot(vColor.rgb,vec3(.3,.5,.2)))),k/127.);}}`;
 // The trees have a snow of their own (trees.js): it rises from the rim of a crown to its top, and where it passes a half the crown is white, so the snow has an edge without a corner there.
 const WHITE=`vec3(${lin('#eef3f9').map(v=>v.toFixed(4)).join(',')})`;

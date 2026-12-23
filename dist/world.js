@@ -39,9 +39,9 @@ import {createPuffs} from './puffs.js';
 import {createMeadow} from './meadow.js';
 import {createGulls} from './gulls.js';
 import {santaSeason} from './santa-hat.js';
-import {BARE,PLOUGHED,TRODDEN,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './winter.js';
-import {layBanks} from './snow-banks.js';
-import {createCarHat} from './car-hat.js';
+import {BARE,PLOUGHED,TRODDEN,bareOf,snowCover,woven,teachSnow,teachTrees,teachNear,createSnowfall} from './winter.js';
+import {createBanks,createPlough,groundTaken} from './snow-banks.js';
+import {createCarHat,standsRound} from './car-hat.js';
 import {createWelcomeKids} from './welcome-kids.js';
 import {createBodyMotion} from './body-motion.js';
 import {flatNormals} from './merge.js';
@@ -155,7 +155,15 @@ export function createWorld(canvas, data) {
  const blend=(b,p,q,r,road)=>{const e=(u,v)=>(u[0]-v[0])**2+(u[2]-v[2])**2,l=[e(p,q),e(q,r),e(r,p)],m=Math.max(...l);
   if(m>1.7){const [u,v,w]=m===l[0]?[p,q,r]:m===l[1]?[q,r,p]:[r,p,q],h=[(u[0]+v[0])/2,(u[1]+v[1])/2,(u[2]+v[2])/2];blend(b,u,h,w,road);blend(b,h,v,w,road);return;}
   const c=[...p,...q,...r];paintRoad(0,gravel.has(road),3,c,roadCol,road);triV(b,p,q,r,roadCol,0,1,2);};
- roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;bare=cls?0:PLOUGHED;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
+ // A piece of kerb with nothing but road round it, where two carriageways run into each other, is ploughed with them, as is a steep piece of a junction (class 4): both were white wedges in
+ // the road. A kerb with the verge on one side, or the corner of one, keeps its snow. (A kerb's band goes in under the asphalt, so its middle says nothing; its edges do.)
+ const onTop=(x,z,y)=>{const a=roadSurface.asphaltAt(x,z,y);return a!==null&&a>(roadSurface.heightAt(x,z,y)??-1e9)-.012;}; // asphalt, and not the lane that runs on below a roundabout's island
+ const between=(n,c)=>{for(let i=0;i<n;i++){const a=3*i,b=3*((i+1)%n),dx=c[b]-c[a],dz=c[b+2]-c[a+2],l=Math.hypot(dx,dz);if(l<.05)continue;const x=(c[a]+c[b])/2,y=(c[a+1]+c[b+1])/2,z=(c[a+2]+c[b+2])/2,k=(i+2)%n,s=((c[3*k]-x)*-dz+(c[3*k+2]-z)*dx>0?-1:1)/l;
+   if(roadSurface.asphaltAt(x+dz*s*.25,z-dx*s*.25,y)===null&&roadSurface.heightAt(x-dz*s*.3,z+dx*s*.3)===null)return false;}
+  const D=n>3?9:6,far=(i,j)=>Math.max(3,Math.min(24,Math.ceil(Math.hypot(c[i]-c[j],c[i+2]-c[j+2])/.45))),U=far(0,3),V=Math.max(far(0,D),far(3,6));for(let i=0;i<U;i++)for(let j=0;j<V;j++){const u=(i+.5)/U,v=(j+.5)/V,q=i=>(1-u)*((1-v)*c[i]+v*c[D+i])+u*((1-v)*c[3+i]+v*c[6+i]),x=q(0),y=q(1),z=q(2);if(y<roadSurface.heightAt(x,z,y)-.012)continue; // what is seen of it has asphalt within a metre on both sides
+    const hit=(a,b)=>[.3,.6,.95].some(d=>onTop(x+a*d,z+b*d,y));if(![[1,0],[.71,.71],[0,1],[-.71,.71]].some(([a,b])=>hit(a,b)&&hit(-a,-b)))return false;}
+  return true;};
+ roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;bare=cls===0||cls===4||cls===1&&between(n,c)?PLOUGHED:0;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
   if(cls===0&&paintRoad.mixed(n,c,road)){if(n===3)blend(b,va,vb,vc,road);else if(flip){blend(b,vb,vc,vd,road);blend(b,vb,vd,va,road);}else{blend(b,va,vb,vc,road);blend(b,va,vc,vd,road);}return;}
   paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol,road);
   if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}});soft=0;bare=0;
@@ -204,7 +212,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // Bøckmans veg 102 (ludvig.js): the gravel yard in front of the houses, the earth bed and the dark timber terrace of 102C-D, from the photos.
  addLudvig({data,wallBase,ground:roadSurface.groundTop,bucket,quad,box,onRoad:(x,z)=>roadSurface.heightAt(x,z)!==null});
  // Street details (gangfelt, haitenner, islands, sidewalks, lamps...): the paths and roundabout islands keep the trees off them.
- const street=addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),lakeAt,groundColour:ground.sample,turning:roadSurface.turning});indexStreetDetails(street,index);
+ const street=addStreetDetails({T,scene,data,height,roadTop,bucket,quad,tri,box,ribbon,groundPoly,segments:roadSegments,ground:roadSurface.groundTop,surfaceAt:(x,z)=>roadSurface.heightAt(x,z),asphaltAt:roadSurface.asphaltAt,lakeAt,groundColour:ground.sample,turning:roadSurface.turning});indexStreetDetails(street,index);
  // Footbridges and underpasses (footbridges.js): decks over the roads, dips under them cut out of the ground mesh drawn above.
  addFootbridges({data,surface:roadSurface,bucket,quad,box,index,segments:roadSegments});
  // Low plants on the bed by the yard at home. The taller ones round the house stand where the laser survey has them (trees.js).
@@ -220,13 +228,20 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
  // 8-bit too (normalised integers), which halves the memory and the upload: about 105 MB. Positions stay 32-bit floats.
  // The normals are worked out in one tight loop (merge.js flatNormals, 22 December 2026) instead of three.js' general one: a second less of loading on an iPad, the same numbers.
- function packed(g,even=null){const c=g.attributes.color.array,N=flatNormals(g.attributes.position.array,even,lean,mood.lights.direction),C=new Uint8Array(c.length);
+ // Later on 23 December 2026 the fourth byte beside the normal became the snow's (winter.js woven), and the game no longer keeps a copy of the two once the graphics card has them: 28 MB less.
+ // They are worked out again, from the positions, when the season turns and when the card has lost its memory, as an iPad's may while another app is in front (reweave).
+ const weaves=[];
+ function packed(g,kinds=null,bare=null,grass=true,keep=true){const p=g.attributes.position.array,c=g.attributes.color.array,C=new Uint8Array(c.length);
   for(let i=0;i<c.length;i++)C[i]=Math.round(Math.min(1,Math.max(0,c[i]))*255);
-  g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));return g;}
- for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g,b.s);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z,bare:b.w?.slice(0,b.n/9)||null,kinds:b.s||null});
+  // In December the normal and the snow stand together, four bytes a corner; in the other months there is the normal alone, as before.
+  const w={on:null,again(on){const N=flatNormals(p,kinds,lean,mood.lights.direction);let a=w.on===on&&w.a;const n=on?woven(N,snowCover(N,bare,kinds,grass,C)):N;if(a){a.array=n;a.needsUpdate=true;return;}
+   a=w.a=on?new T.InterleavedBuffer(n,4):new T.BufferAttribute(n,3,true);w.on=on;if(supported)a.onUpload(function(){this.array=null;});
+   g.setAttribute('normal',on?new T.InterleavedBufferAttribute(a,3,0,true):a);if(on)g.setAttribute('snow',new T.InterleavedBufferAttribute(a,4,0,true));else g.deleteAttribute('snow');}};
+  w.again(snowy);if(keep)weaves.push(w);g.setAttribute('color',new T.BufferAttribute(C,3,true));return w;}
+ for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;const bare=b.w?.slice(0,b.n/9)||null;packed(g,b.s?.slice(0,b.n/9)||null,bare);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z,bare});
   const t=b.twin;if(!t)continue;const tg=new T.BufferGeometry(),ids=new Uint16Array(t.n/3);for(let i=0;i<ids.length;i++)ids[i]=t.d[Math.floor(i/3)];
-  tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;packed(tg);tg.computeBoundingSphere();
-  const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z,bare:null,kinds:null,building:true});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
+  tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;packed(tg,null,null,false);tg.computeBoundingSphere();
+  const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
  seeThrough?.index();
 
  chunks.push(...roadside.chunks);
@@ -280,20 +295,29 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // In December a Santa hat on the roof, until the wind takes it (car-hat.js).
  const houseAt=(x,z)=>(obstacles.get(Math.floor(x/40)+','+Math.floor(z/40))||[]).some(o=>o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3]);
  const HAT_SEATS={car:{at:[0,1.45,.02],size:.5},taxi:{at:[0,1.84,.58],size:.42},firetruck:{at:[0,2.56,2.72],size:.56}};
- const carHat=createCarHat({T,scene,still,puff:puffs.dust,house:houseAt,free:(x,z)=>clear(x,z,.4),
-  ground:(x,z)=>{const l=lakeAt(x,z);return Math.max(roadSurface.heightAt(x,z)??roadSurface.groundTop(x,z),l?waterY(l):-1e9);},
+ const hatGround=(x,z)=>{const l=lakeAt(x,z);return Math.max(roadSurface.heightAt(x,z)??roadSurface.groundTop(x,z),l?waterY(l):-1e9);};
+ // Where it can lie, round (x0,z0): off the roads, the paths and the car parks, on fairly level ground, clear of the houses and of everything that stands there.
+ function hatPlaces(x0,z0){const list=[],off=(c,r)=>Math.abs(c.x-x0)<r&&Math.abs(c.z-z0)<r;for(const c of chunks)if(off(c,(c.half??80)+40))list.push(c.mesh.isInstancedMesh?{m:c.mesh.instanceMatrix.array,n:c.mesh.count}:{p:c.mesh.geometry.attributes.position.array,bare:c.bare});
+  for(const h of plough?.made.values()||[])if(h.m&&off(h.q,120))list.push({p:h.m.geometry.attributes.position.array});
+  const stands=standsRound(list,x0,z0,26,hatGround);
+  return (x,z)=>{if(!clear(x,z,.8))return false;const g=hatGround(x,z);for(const [a,b] of [[.45,0],[-.45,0],[0,.45],[0,-.45]])if(roadSurface.heightAt(x+a,z+b)!==null||Math.abs(hatGround(x+a,z+b)-g)>.3)return false;return !stands(x,z);};}
+ const carHat=createCarHat({T,scene,still,puff:puffs.dust,house:houseAt,ground:hatGround,look:hatPlaces,
+ 
   seatOf:m=>{const s=HAT_SEATS[m];return s&&Object.assign(s,{parent:m==='firetruck'?ride(m).group:chassis});}});
  const meadow=supported?createMeadow({T,scene,free:(x,z)=>roadSurface.heightAt(x,z)===null&&clear(x,z,3),ground:roadSurface.groundTop,colour:ground.sample}):null,gulls=supported?createGulls({T,scene}):null; // the software fallback colours an instanced mesh by its material only
  const flakes=supported&&!still?createSnowfall({T,scene}):null;
- // The banks along the roads (snow-banks.js), made the first time there is snow. They are too low to be seen from far off, or to throw a shadow.
- let banks=null;function plough(){banks=[];const laid=layBanks({data,segments:roadSegments,top:roadSurface.heightAt,asphalt:roadSurface.asphaltAt,ground:roadSurface.groundTop,paths:street.paths,ways:roadside.ways,turning:street.turning,lakeAt});
-  for(const c of laid.chunks){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(c.p,3));g.setAttribute('color',new T.BufferAttribute(c.c,3));packed(g);g.computeBoundingSphere();
-   const m=new T.Mesh(g,staticMaterial);m.name='Brøytekanter';m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();m.userData.at=[c.x,c.z];scene.add(m);banks.push(m);}banks.metres=laid.metres;banks.triangles=laid.triangles;}
+ // The banks along the roads (snow-banks.js), made round the car as it drives while there is snow. They are too low to be seen from far off, or to throw a shadow.
+ const nearGround=(x,z)=>chunks.filter(c=>c.bare&&Math.abs(c.x-x)<=160&&Math.abs(c.z-z)<=160).map(c=>({p:c.mesh.geometry.attributes.position.array,bare:c.bare}));
+ let plough=null;const ploughed=()=>plough??=createPlough({banks:createBanks({data,segments:roadSegments,top:roadSurface.heightAt,asphalt:roadSurface.asphaltAt,ground:roadSurface.groundTop,paths:street.paths,ways:roadside.ways,turning:street.turning,lakeAt,taken:(x,z)=>groundTaken(nearGround(x,z),x,z)}),
+  mesh(c){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(c.p,3));g.setAttribute('color',new T.BufferAttribute(c.c,3));const w=g.userData.weave=packed(g,null,null,true,false);if(!w.on)w.again(true);g.computeBoundingSphere();
+   const m=new T.Mesh(g,staticMaterial);m.name='Brøytekanter';m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);return m;},
+  drop(m){scene.remove(m);m.geometry.dispose();}});
+ const reweave=()=>{for(const w of weaves)w.again(winter);if(plough)for(const h of plough.made.values())h.m?.geometry.userData.weave.again(winter);};
+ canvas.addEventListener?.('webglcontextrestored',reweave); // after three.js' own listener, which starts the renderer anew
  // Dresses the world for the season, when the game starts and when December begins or ends while it is open.
  function season(){const on=santaSeason();if(on===winter)return;winter=on;if(!supported)return; // the software fallback has no shader to lay the snow with: it stays green
   mood.dress(on);scene.environment?.dispose();scene.environment=mood.environment();roadside.dress?.(on);meadow?.dress(on);puffs.dress(on);flakes?.show(on);
-  if(on)for(const c of chunks)if(c.kinds!==undefined&&!c.mesh.geometry.attributes.snow)c.mesh.geometry.setAttribute('snow',new T.BufferAttribute(snowCover(c.mesh.geometry.attributes.normal.array,c.bare,c.kinds,!c.building),1,true));
-  if(on&&!banks)plough();for(const m of banks||[])m.visible=on;
+  for(const w of weaves)if(w.on!==on)w.again(on);if(!on)plough?.clear();
   for(const m of [staticMaterial,seeThrough.material,...leaves])m.needsUpdate=true;for(const c of roadside.chunks)c.mesh.material=c.own;}
  season();
  const lastRoad=data.edges.find(e=>e.to===data.goal),[ga,gb]=lastRoad.path.slice(-2).map(n=>data.nodes[n]),gl=Math.hypot(gb[0]-ga[0],gb[1]-ga[1])||1;
@@ -382,7 +406,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  const st=mood.lights.sun.target.position,reach=RENDER.shadowHalf+30;
  for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.half??80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
  if(winter)for(const c of roadside.chunks)c.mesh.material=Math.abs(c.x-camera.position.x)<c.half+12&&Math.abs(c.z-camera.position.z)<c.half+12?close.get(c.own):c.own;
- if(winter&&banks)for(const m of banks)m.visible=Math.hypot(m.userData.at[0]-pos.x,m.userData.at[1]-pos.z)<370;
+ if(winter&&supported)ploughed().update(pos.x,pos.z);
  far?.update(pos.x,pos.y,pos.z,orbitDirection.x,orbitDirection.z);
  for(const l of labels)l.visible=l.position.distanceTo(pos)<165&&l.position.distanceTo(pos)>27;
  goalRing.visible=Math.hypot(pos.x-goalPos[0],pos.z-goalPos[1])<150;goalRing.scale.setScalar(1+.08*Math.sin(time*2));
@@ -395,7 +419,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // off and every chunk casting, instead of the first time a chunk comes into view or into the shadow box while driving. Each of those was a stall of
  // tens of milliseconds on an iPad: the stutter and the pop-in after the graphics polish. Drawn in a corner of the canvas itself, which resize() clears before anyone
  // sees it (22 December 2026): for an off-screen target three.js builds every shader a second time, without the tone mapping, never to be used again.
- if(supported){const keep=chunks.map(c=>[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]);
+ if(supported){if(winter)ploughed().update(...data.nodes[data.start]);const keep=chunks.map(c=>[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]);
   for(const c of chunks){c.mesh.visible=true;c.mesh.frustumCulled=false;c.mesh.castShadow=true;}
   puffs.mesh.visible=stars.mesh.visible=true;confettiShow(true); // the confetti's instanced shader too, so there is no hitch at the moment of arrival
   renderer.setViewport(0,0,8,8);renderer.compile(scene,camera);renderer.render(scene,camera);
@@ -405,5 +429,5 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // What a tap on the picture hits: 'car', 'duck' (the big one in the lake) or null; x and y in CSS pixels. At least a finger's width (44 px) round the middle of it.
  const tapAt=new T.Vector3();function near(p,radius,x,y){tapAt.copy(p).project(camera);if(tapAt.z>1)return false;const w=canvas.clientWidth||1,h=canvas.clientHeight||1,r=Math.max(44,radius/(p.distanceTo(camera.position)*Math.tan(camera.fov*Math.PI/360))*h/2);return Math.hypot((tapAt.x+1)/2*w-x,(1-tapAt.y)/2*h-y)<r;}
  const tapPoint=new T.Vector3();function pick(x,y){if(near(tapPoint.copy(car.position).setY(car.position.y+1),2.5,x,y))return 'car';if(duck?.shown&&near(tapPoint.copy(duck.model.group.position).setY(duck.model.group.position.y+2.4),4.5,x,y))return 'duck';return null;}
- resize();window.addEventListener('resize',resize);return {pick,layStars(roads,onTake){starTaken=onTake;stars.lay(roads);},refillStars:stars.refill,duckTrick,sparkle(){puffs.glitter(car.position.x,car.position.y+1.7,car.position.z,10);},houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,prepareRide,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,carHat,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;motion.reset();carHat.skip();puffs.clear();gulls?.reset();orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
+ resize();window.addEventListener('resize',resize);return {pick,layStars(roads,onTake){starTaken=onTake;stars.lay(roads);},refillStars:stars.refill,duckTrick,sparkle(){puffs.glitter(car.position.x,car.position.y+1.7,car.position.z,10);},houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,prepareRide,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,carHat,hatPlaces,hatGround,houseAt,get plough(){return plough;},setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;motion.reset();carHat.skip();puffs.clear();gulls?.reset();orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
 }

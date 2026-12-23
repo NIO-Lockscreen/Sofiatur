@@ -9,7 +9,7 @@ import {createMusic} from './dist/music.js';
 import {createRoadSurface} from './dist/road-surface.js';
 import {createLakes} from './dist/lakes.js';
 import {setSantaSeason} from './dist/santa-hat.js';
-import {createCarHat,createHatLuck,READY,CHANCE,GUST} from './dist/car-hat.js';
+import {createCarHat,createHatLuck,aimHat,standsRound,READY,CHANCE,GUST} from './dist/car-hat.js';
 // The Santa hat on the car's roof (dist/car-hat.js, 23 December 2026): it is there when the game starts in December, sits for the first 500 metres that are really driven, is taken by the wind once,
 // in a real bend that luck picks or by a gust on a long straight road, comes to rest beside the road, and is not back before the game is started again.
 const dice=seed=>{let s=seed*7919%2147483647||1;return ()=>(s=s*16807%2147483647)/2147483647;};
@@ -65,7 +65,7 @@ const cells=new Map();for(const b of data.buildings){const xs=b.p.map(v=>v[0]),z
 const house=(x,z)=>(cells.get(Math.floor(x/40)+','+Math.floor(z/40))||[]).some(q=>x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1);
 const ground=(x,z)=>{const l=lakeAt(x,z);return Math.max(surface.heightAt(x,z)??surface.groundTop(x,z),l?waterY(l):-1e9);},free=(x,z)=>surface.heightAt(x,z)===null&&!house(x,z)&&!lakeAt(x,z);
 function garage(seed,opts={}){const scene=new T.Scene(),car=new T.Group(),roof=new T.Group(),truck=new T.Group();scene.add(car);car.add(roof,truck);let puffs=0;const calls={blow:0,land:0};
- const hat=createCarHat({T,scene,ground,free,house,rnd:dice(seed),puff:()=>puffs++,seatOf:m=>m==='car'?{parent:roof,at:[0,1.45,0],size:.5}:m==='firetruck'?{parent:truck,at:[0,2.5,2.7],size:.56}:null,...opts});hat.onBlow=()=>calls.blow++;hat.onLand=()=>calls.land++;
+ const hat=createCarHat({T,scene,ground,look:()=>free,house,rnd:dice(seed),puff:()=>puffs++,seatOf:m=>m==='car'?{parent:roof,at:[0,1.45,0],size:.5}:m==='firetruck'?{parent:truck,at:[0,2.5,2.7],size:.56}:null,...opts});hat.onBlow=()=>calls.blow++;hat.onLand=()=>calls.land++;
  const step=([x,y,z,yaw,v],dt=.045,model='car')=>{car.position.set(x,y,z);car.rotation.y=yaw;hat.update(dt,{pos:car.position,yaw,speed:v,model,time:step.t=(step.t||0)+dt});};return {hat,scene,car,roof,truck,step,calls,get puffs(){return puffs;}};}
 setSantaSeason(true);
 let flights=0,road=0,longest=0,rests=[];
@@ -78,7 +78,17 @@ for(const [name,f] of trips)for(let s=1;s<=6;s++){const g=garage(s*101+name.leng
   if(!free(at[0],at[2]))road++;rests.push(at);assert.ok(new T.Vector3(0,1,0).applyQuaternion(h.holder.quaternion).y>.85,'it lies the right way up');assert.deepEqual([g.calls.blow,g.calls.land],[1,1]);assert.ok(g.puffs>=6,'snow flies where it lands');
   // Never back: not further on, not after the trip starts again (the car is moved home and drives on), not on another car.
   for(let k=0;k<f.length;k+=3)g.step(f[k]);for(let k=0;k<200;k++)g.step(f[k],.045,'firetruck');h.skip();for(let k=0;k<200;k++)g.step(f[k]);assert.equal(h.phase,'lying');assert.deepEqual(h.at.map(v=>+v.toFixed(3)),at.map(v=>+v.toFixed(3)),'it stays where it fell');assert.equal(g.calls.blow,1,'once');}
-assert.ok(flights>=trips.length*5,flights+' flights');assert.ok(road<=flights*.1,`${road} of ${flights} ended on a road`);
+assert.ok(flights>=trips.length*5,flights+' flights');assert.equal(road,0,`${road} of ${flights} ended on a road`);
+// From everywhere on the seven trips: thrown at every 25 metres, to either side, it lands where it can lie or it is not thrown at all; where it is not, there is such a place soon after.
+{let thrown=0,kept=0,run=0,most=0;for(const [name,f] of trips){let m=0,next=READY;run=0;for(let i=1;i<f.length;i++){const d=Math.hypot(f[i][0]-f[i-1][0],f[i][2]-f[i-1][2]);if(d>5)continue;m+=d;if(m<next)continue;next=m+25;const [x,y,z,yaw,v]=f[i],fw=[-Math.sin(yaw),-Math.cos(yaw)];
+   const a=aimHat({p:[x,y+1.6,z],f:fw,r:[-fw[1],fw[0]],side:thrown%2?1:-1,speed:Math.max(3,Math.abs(v)),up:4.9,ground,free,house,rnd:dice(i)});if(!a){kept++;most=Math.max(most,++run);continue;}run=0;thrown++;assert.ok(free(a.at[0],a.at[2]),name+': on a road or in a house');assert.ok(Math.hypot(a.at[0]-x,a.at[2]-z)<16+2*Math.abs(v),'no further than the speed takes it');}}
+ assert.ok(thrown>600&&kept<thrown*.05,`${kept} kept, ${thrown} thrown`);console.log(`Landing: thrown from ${thrown} places on the seven trips, always beside the road and outside the houses; from ${kept} it would wait, ${most*25} m at most: OK`);
+ // Where there is nowhere to lie it stays on the roof, and goes as soon as there is.
+ let open=false,asked=0;const g=garage(3,{look:()=>{asked++;return ()=>open;}}),f2=trips[0][1];let i=0;for(;i<f2.length&&asked<4;i++)g.step(f2[i]);assert.equal(asked,4,'it asks again and again');assert.equal(g.calls.blow,0);assert.ok(g.hat.phase!=='flying'&&g.hat.holder.parent===g.roof,'it waits on the roof');open=true;const from=g.hat.luck.driven;for(;i<f2.length&&!g.calls.blow;i++)g.step(f2[i]);assert.ok(g.hat.luck.driven-from<40,`and goes within 40 metres (${(g.hat.luck.driven-from).toFixed(0)})`);for(;i<f2.length&&g.hat.phase!=='lying';i++)g.step(f2[i]);assert.equal(g.hat.phase,'lying');assert.equal(g.calls.blow,1);
+ // What stands there is seen from what is drawn: a fence, a post, a bank of snow, a tree and a path take a place, the lawn between them is free.
+ const tri=(...v)=>v,wall=[...tri(2,0,-3,2,1,-3,2,1,3),...tri(2,0,-3,2,1,3,2,0,3)],lawn=[...tri(-9,0,-9,-9,0,9,9,0,9),...tri(-9,0,-9,9,0,9,9,0,-9)],heap=[...tri(-4,.4,-1,-4,.4,1,-3,.4,1),...tri(-4,.4,-1,-3,.4,1,-3,.4,-1)],path=[...tri(-1,.05,4,-1,.05,6,1,.05,6),...tri(-1,.05,4,1,.05,6,1,.05,4)],tree=new Array(16).fill(0);tree[12]=0;tree[14]=-4;
+ const taken=standsRound([{p:Float32Array.from([...wall,...lawn,...heap])},{p:Float32Array.from(path),bare:Uint8Array.of(70,70)},{m:Float32Array.from(tree),n:1}],0,0,26,()=>0);
+ for(const [x,z,is] of [[0,0,false],[2.3,0,true],[1.2,0,false],[-3.5,0,true],[0,5,true],[0,3.3,false],[.3,-4,true],[0,-2.8,false]])assert.equal(taken(x,z),is,`(${x}, ${z})`);}
 {const f=trips[0][1],g=garage(9);const h=g.hat;
  // Being moved is not driving; the rides that are no cars carry no hat, and their metres do not count.
  for(let i=0;i<400;i++)g.step([f[0][0]+(i%2)*300,f[0][1],f[0][2],0,9]);assert.ok(h.luck.driven<1,'moved about: '+h.luck.driven);for(let i=0;i<3000;i++)g.step(f[i],.045,'cat');assert.ok(!h.holder.visible&&h.luck.driven<1);g.step(f[3000],.045,'firetruck');assert.ok(h.holder.visible&&h.holder.parent===g.truck,'and on the fire engine it has a place of its own');
