@@ -370,16 +370,28 @@ if(tr)buildGrid();
  function asphaltAt(x,z,y){const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;if(i<0||i>=grid.GW||j<0||j>=grid.GH)return null;const c=j*grid.GW+i,box=grid.box;let top=null;
   for(let k=grid.start[c],e=grid.start[c+1];k<e;k++){const t=grid.ids[k],b4=4*t;if(TC[t]!==0||x<box[b4]||x>box[b4+2]||z<box[b4+1]||z>box[b4+3])continue;const o=t*9,px=T9[o],pz=T9[o+2],qx=T9[o+3],qz=T9[o+5],rx=T9[o+6],rz=T9[o+8],d=(qz-rz)*(px-rx)+(rx-qx)*(pz-rz);if(Math.abs(d)<1e-9)continue;
    const u=((qz-rz)*(x-rx)+(rx-qx)*(z-rz))/d,v=((rz-pz)*(x-rx)+(px-rx)*(z-rz))/d,w=1-u-v;if(u<0||v<0||w<0)continue;const h=u*T9[o+1]+v*T9[o+4]+w*T9[o+7];if(Math.abs(h-y)<.5&&(top===null||h>top)){top=h;topRoad=TR[t];}}return top;}
- const mended=[],shared=(x,z)=>{const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;return i>=0&&i<grid.GW&&j>=0&&j<grid.GH&&grid.multi[j*grid.GW+i]>0;}; // shared: more than one road is drawn in this cell
- function mend(ri,ex,ey,ez,enx,enz,under=.06){const service=R[ri].road.type==='service';
+ const RAMP=6,ramps=[],ringRoads=new Set(ribs.filter(r=>r.plane).flatMap(r=>r.roads)),mended=[],shared=(x,z)=>{const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;return i>=0&&i<grid.GW&&j>=0&&j<grid.GH&&grid.multi[j*grid.GW+i]>0;}; // shared: more than one road is drawn in this cell
+ function mend(ri,ex,ey,ez,enx,enz,under=.06){const service=R[ri].road.type==='service',pieces=[];let last=null; // last: the piece just before, if the next one goes on where it ends
   for(let k=0;k+1<ex.length;k++){const L=Math.hypot(ex[k+1]-ex[k],ez[k+1]-ez[k]);if(L<.05)continue;
-   const others=shared(ex[k],ez[k])||shared(ex[k+1],ez[k+1])||shared((ex[k]+ex[k+1])/2,(ez[k]+ez[k+1])/2),lot=service&&(inLot(ex[k],ez[k])||inLot(ex[k+1],ez[k+1]));if(!others&&!lot)continue;
-   const m=Math.max(1,Math.ceil(L/.8)),q=(t,o)=>[ex[k]+(ex[k+1]-ex[k])*t-(enx[k]+(enx[k+1]-enx[k])*t)*o,ey[k]+(ey[k+1]-ey[k])*t,ez[k]+(ez[k+1]-ez[k])*t-(enz[k]+(enz[k+1]-enz[k])*t)*o];
+   const others=shared(ex[k],ez[k])||shared(ex[k+1],ez[k+1])||shared((ex[k]+ex[k+1])/2,(ez[k]+ez[k+1])/2),lot=service&&(inLot(ex[k],ez[k])||inLot(ex[k+1],ez[k+1]));if(!others&&!lot){last=null;continue;}
+   const m=Math.max(1,Math.ceil(L/.8)),most=enx[k]*enx[k+1]+enz[k]*enz[k+1]<.9?1:4,N=t=>[enx[k]+(enx[k+1]-enx[k])*t,enz[k]+(enz[k+1]-enz[k])*t],q=(t,o)=>{const [u,w]=N(t);return [ex[k]+(ex[k+1]-ex[k])*t-u*o,ey[k]+(ey[k+1]-ey[k])*t,ez[k]+(ez[k+1]-ez[k])*t-w*o];};
    // For every 0.8 m: the road whose asphalt the kerb lies on (what is on top there shows its colour), or one that begins less than half a metre beyond it; -1: a real kerb.
    const on=[];for(let i=0;i<m;i++){let of=-1,out=.02;for(const o of [.35,.05]){const c=q((i+.5)/m,KERB*o);if(others&&asphaltAt(c[0],c[2],c[1])!==null){of=topRoad;break;}if(lot&&inLot(c[0],c[2])){of=ri;break;}}
     if(of<0&&others){const c=q((i+.5)/m,-.45);if(asphaltAt(c[0],c[2],c[1])!==null){of=topRoad;out=.5;}}on.push(of*2+(out>.1?1:0));}
-   for(let i=0;i<m;){let e=i+1;while(e<m&&on[e]===on[i]&&e-i<4)e++;if(on[i]>=0){const a=i/m,b=e/m,o=on[i]%2?-.5:-.02,I0=q(a,KERB+under),I1=q(b,KERB+under),O0=q(a,o),O1=q(b,o),y=p=>Math.max(p[1]+.02,(asphaltAt(p[0],p[2],p[1])??-1e9)+.008); // pieces of 3.2 m at most, so that they follow both surfaces
-     mended.push([on[i]>>1,I0[0],I0[1]+KERB_DROP-.004,I0[2],O0[0],y(O0),O0[2],O1[0],y(O1),O1[2],I1[0],I1[1]+KERB_DROP-.004,I1[2]]);}i=e;}}}
+   for(let i=0;i<m;){let e=i+1;while(e<m&&on[e]===on[i]&&e-i<most)e++;if(on[i]<0)last=null;else{const a=i/m,b=e/m,o=on[i]%2?-.5:-.02,I0=q(a,KERB+under),I1=q(b,KERB+under),O0=q(a,o),O1=q(b,o),y=p=>Math.max(p[1]+.02,(asphaltAt(p[0],p[2],p[1])??-1e9)+.008); // pieces of 3.2 m at most (0.8 m round a corner), so that they follow both surfaces
+     const piece={ri:on[i]>>1,o,p:[[I0[0],I0[1]+KERB_DROP-.004,I0[2]],[O0[0],y(O0),O0[2]],[O1[0],y(O1),O1[2]],[I1[0],I1[1]+KERB_DROP-.004,I1[2]]],n:[N(a),N(b)],t:[(ex[k+1]-ex[k])/L,(ez[k+1]-ez[k])/L],from:null,to:null};
+     if(last&&last.o===o){last.to=piece;piece.from=last;}pieces.push(piece);last=piece;}i=e;}}
+  // Where the other road lies lower the cover ended up to 30 cm over it, and from the car's height the kerb showed under its edge as a white line across the junction. A ramp of 1:RAMP leads
+  // its outer edge and its open ends down to the other road; pieces that go on into each other share its corners (23 December 2026).
+  // foot: where the ramp from p meets the other asphalt; p itself where that is as high already; null where there is none, or it is a roundabout's (all of one plane).
+  const foot=(p,[x,z])=>{const l=Math.hypot(x,z)||1;let at=null;for(let d=.06;d<=RAMP*.75;d+=.12){const u=p[0]+x/l*d,w=p[2]+z/l*d,line=p[1]-d/RAMP,h=asphaltAt(u,w,line);if(h===null||ringRoads.has(topRoad))break;if(!at&&h>p[1]-.006)return p;at=[u,Math.max(h+.004,line),w];if(h>=line-.004)break;}return at;};
+  // One triangle of a ramp, unless it is a sliver or folds up steeply (where the corner of a kerb turns in on itself).
+  const lay=(ri,a,b,c)=>{if(!a||!b||!c)return;const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2],n=Math.abs(uz*vx-ux*vz);if(n<.004||Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx)>n*.3)return;ramps.push([ri,...a,...b,...c]);};
+  const round=(ri,p,u,a,v,b)=>{let last=a;for(let k=1;k<=4;k++){const next=k<4?foot(p,[u[0]*(4-k)+v[0]*k,u[1]*(4-k)+v[1]*k]):b;lay(ri,p,last,next);last=next;}}; // round an open corner, from direction u to v
+  for(const c of pieces){const [i0,o0,o1,i1]=c.p,[tx,tz]=c.t;mended.push([c.ri,...i0,...o0,...o1,...i1]);
+   const f=c.from?c.from.g:foot(o0,c.n[0]),g=c.g=foot(o1,c.n[1]);lay(c.ri,o0,f,g);lay(c.ri,o0,g,o1);
+   if(!c.from){const a=foot(i0,[-tx,-tz]),b=foot(o0,[-tx,-tz]);lay(c.ri,i0,a,b);lay(c.ri,i0,b,o0);round(c.ri,o0,[-tx,-tz],b,c.n[0],f);}
+   if(!c.to){const a=foot(i1,[tx,tz]),b=foot(o1,[tx,tz]);lay(c.ri,i1,b,a);lay(c.ri,i1,o1,b);round(c.ri,o1,c.n[1],g,[tx,tz],b);}}}
  if(tr){for(const rib of [...ribs.filter(r=>!r.plane),...ribs.filter(r=>r.plane)]){if(rib.bridge)continue;overLids=!!rib.plane;const {st,sc,hw,wp,wm}=rib,n=st.X.length;mine=rib.roads[0];for(const ri of rib.roads)own[ri]=1;
    for(const side of [1,-1]){const ex=[],ey=[],ez=[],nx=[],nz=[];for(let k=0;k<n;k++){const o=(hw+KERB)*side*sc.MF[k];ex.push(st.X[k]+sc.NX[k]*o);ez.push(st.Z[k]+sc.NZ[k]*o);ey.push(rib.plane?rib.plane(ex[k],ez[k])-KERB_DROP:st.Y[k]-KERB_DROP+(side>0?wp[k]:wm[k]));nx.push(sc.NX[k]*side);nz.push(sc.NZ[k]*side);}verge(ex,ey,ez,nx,nz);if(!rib.plane)mend(rib.roads[0],ex,ey,ez,nx,nz);}for(const ri of rib.roads)own[ri]=0;}
   overLids=true;mine=-1;for(const e of edges){const a=[e.map(p=>p.x),e.map(p=>p.y),e.map(p=>p.z),e.map(p=>p.nx),e.map(p=>p.nz)];verge(...a);mend(e.ri??0,...a,.32);}
@@ -391,7 +403,7 @@ if(tr)buildGrid();
      const X=t=>p.x+p.nx*t,Z=t=>p.z+p.nz*t;let t=.4;p.backY=null;for(;t<6.5;t+=.3){if(onRoad(X(t),Z(t),p.top)){p.backY=Math.min(p.top,heightAt(X(t),Z(t))-.02);break;}const c=terraces.crossing(X(t-.3),Z(t-.3),X(t),Z(t),-1);if(c&&t>.7){p.backY=Math.min(p.top,c.foot+.05);break;}const g=meshAt(X(t),Z(t));if(g>=p.top-.04&&t>1){p.backY=g+.02;break;}}
      if(p.backY===null){t=6.5;p.backY=meshAt(X(t),Z(t))+.02;}p.back=t;}
     for(let k=0;k+1<w.pts.length;k++){const a=w.pts[k],b=w.pts[k+1];if(!a.strip||!b.strip)continue;const c=(p,o,y)=>[p.x+p.nx*o,y,p.z+p.nz*o];quad(stores.verge,3,0,...c(a,.1,a.top),...c(a,a.back,a.backY),...c(b,b.back,b.backY),...c(b,.1,b.top));}}}
-  for(const [ri,...c] of mended)quad(stores.patch,0,ri,...c);buildGrid();}
+  for(const [ri,...c] of mended)quad(stores.patch,0,ri,...c);for(const [ri,...c] of ramps)tri(stores.patch,0,ri,...c);buildGrid();}
  // Lane lines on marked roads (LINES, from road photos), in pieces of 1.5 m wherever a ribbon (not a patch) lies, just above the asphalt, and never over a zebra crossing.
  const dashes=[],edgeLines=[],byChain=new Map(),zebras=(data.street?.crossings||[]).filter(c=>c.z||c.m);for(const rb of geo.ribbons){if(!byChain.has(rb.c))byChain.set(rb.c,[]);byChain.get(rb.c).push(rb);}
  for(const [c,list] of byChain){if(!c.ri.some(ri=>R[ri].road.mark)||c.plane)continue;let i=0; // a roundabout ring has no centre line

@@ -62,4 +62,9 @@ function near(a,b,e,m){assert.ok(Math.abs(a-b)<=e,`${m}: ${a} (${b})`);}
 
 // --- 8. Garages (and a small house) dug into the hill have the height the survey saw above the ground -----------------------------------------------------------------
 {const dug=data.surveyed.dug;assert.equal(dug.length,12);for(const id of dug){assert.ok(data.buildings.some(b=>String(b.id)===id),id);const m=data.measured[id];assert.ok(m&&m.length===2,id);}console.log(`Dug into the hill: ${dug.length} buildings: OK`);}
+// --- 9. The junction at the start: the roads that meet there lie at different heights, and the asphalt goes from one to the other without a step -----------------------------------
+{const near=c=>Math.hypot(c[0]+24,c[2]+11)<18,tri=[];for(const q of [...surface.quads,...surface.extra])if(q.corners.some(near))for(let k=1;k+1<q.corners.length;k++)tri.push([q.corners[0],q.corners[k],q.corners[k+1],!q.kerb&&!q.grass]);
+ const top=(x,z)=>{let y=-1e9,asphalt=false;for(const [p,q,r,a] of tri){const d=(q[2]-r[2])*(p[0]-r[0])+(r[0]-q[0])*(p[2]-r[2]);if(Math.abs(d)<1e-9)continue;const u=((q[2]-r[2])*(x-r[0])+(r[0]-q[0])*(z-r[2]))/d,v=((r[2]-p[2])*(x-r[0])+(p[0]-r[0])*(z-r[2]))/d,w=1-u-v;if(u<0||v<0||w<0)continue;const h=u*p[1]+v*q[1]+w*r[1];if(h>y){y=h;asphalt=a;}}return asphalt?y:null;};
+ let n=0,steps=0,high=0;for(let x=-38;x<-10;x+=.2)for(let z=-25;z<3;z+=.2){const a=top(x,z);if(a===null)continue;for(const [i,j] of [[.1,0],[0,.1]]){const b=top(x+i,z+j);if(b===null)continue;n++;const d=Math.abs(a-b);if(d>.05)steps++;if(d>.2)high++;}}
+ assert.ok(n>10000&&steps<n*.004&&high<=3,`${steps} of ${n} neighbours 10 cm apart differ by more than 5 cm, ${high} by more than 20 cm`);console.log(`The junction at the start: ${steps} of ${n} places with a step over 5 cm, ${high} over 20 cm: OK`);}
 console.log('Start area verified.');
