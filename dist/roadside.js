@@ -135,7 +135,7 @@ export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop
     Q(b,F(a,na,half),F(d,nd,half),L(d,nd,half*.72,top[i+1]),L(a,na,half*.72,top[i]),c);
     Q(b,F(a,na,-half),F(d,nd,-half),L(d,nd,-half*.72,top[i+1]),L(a,na,-half*.72,top[i]),c);
     Q(b,L(a,na,half*.72,top[i]),L(d,nd,half*.72,top[i+1]),L(d,nd,-half*.72,top[i+1]),L(a,na,-half*.72,top[i]),ct);
-    for(const [p,nn,e,j] of [[a,na,-1,0],[d,nd,1,ps.length-1]])if(i+(e>0)===j){const tx=nn[1]*e*.16,tz=-nn[0]*e*.16,E=(s,y)=>[p.x+nn[0]*s+tx,y,p.z+nn[1]*s+tz],B=s=>E(s,F(p,nn,s)[1]);Q(b,B(-half),B(half),L(p,nn,half*.72,top[j]),L(p,nn,-half*.72,top[j]),c);}} // an end, sloping a little: a hedge used to be open there and showed its inside
+    for(const [p,nn,j] of [[a,na,0],[d,nd,ps.length-1]])if(p===ps[j])Q(b,F(p,nn,-half),F(p,nn,half),L(p,nn,half*.72,top[j]),L(p,nn,-half*.72,top[j]),c);} // the ends: a hedge used to be open there and showed its inside
   }else if(k==='wall'||k==='retaining'){
    const c=colour||(t==='stone'?['#8d897d','#9a9688','#7f7b70'][Math.floor(key*3)]:['#b9b8b0','#aaa9a1','#c2c1b9'][Math.floor(key*3)]),cap=t==='stone'?'#a8a497':'#cfcec6',ps=samples(line,3);
    for(let i=0;i<ps.length-1;i++){const a=ps[i],d=ps[i+1],b=bucket(a.x,a.z),[tx,tz]=unit(d.x-a.x,d.z-a.z),hw=.17;

@@ -33,9 +33,9 @@ for(const g of [...S.give_way,...S.stop,...S.traffic_signals])assert.ok(Math.abs
 const globalDocument=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}}),width:0,height:0})};
 function draw(){const log={quads:[],tris:[],boxes:[]};
  const bucket=()=>({}),tri=(b,a,c,d,colour)=>log.tris.push({v:[a,c,d],colour}),quad=(b,a,c,d,e,colour)=>log.quads.push({v:[a,c,d,e],colour}),box=(b,x,y,z,wx,wy,wz,colour)=>log.boxes.push({p:[x,y,z],colour});
- const started=performance.now(),result=addStreetDetails({T,scene:new T.Scene(),data,height,roadTop,bucket,quad,tri,box,ribbon(){},groundPoly(){}});
- return {log,result,ms:performance.now()-started,triangles:log.tris.length+2*log.quads.length+12*log.boxes.length};}
-const runs=[draw(),draw(),draw()],{log,result}=runs[0],ms=Math.min(...runs.map(r=>r.ms));
+ const result=addStreetDetails({T,scene:new T.Scene(),data,height,roadTop,bucket,quad,tri,box,ribbon(){},groundPoly(){}});
+ return {log,result,triangles:log.tris.length+2*log.quads.length+12*log.boxes.length};}
+const runs=[draw(),draw(),draw()],{log,result}=runs[0];let ms=Infinity;
 const WHITE=COLOURS.WHITE;
 
 // --- Zebra crossings: 0.5 m stripes, 0.5 m gaps, every stripe on a drawn road, on the asphalt --------------------------------------
@@ -52,7 +52,8 @@ const stripe=whites.find(q=>Math.abs(Math.hypot(q.v[1][0]-q.v[0][0],q.v[1][2]-q.
 // Signs by the crossing (blue gangfelt) and at give-way points (red vikeplikt): two per crossing, one per give-way point.
 assert.equal(result.signs,zebra.length*2+S.give_way.length,'Signs beside every zebra crossing and give-way point');
 // On the roads as they are drawn (23 December 2026; the one by Munkvoll stood two metres out in the lane): no sign on the carriageway or within 0.25 m of it, except on a raised island, and nearly all still find a place.
-{const surface=createRoadSurface(data.roads,height,data),real=addStreetDetails({T,scene:new T.Scene(),data,height,roadTop:(x,z)=>surface.heightAt(x,z)??height(x,z)+.39,bucket:()=>({}),quad(){},tri(){},box(){},ribbon(){},groundPoly(){},ground:surface.groundTop,surfaceAt:(x,z)=>surface.heightAt(x,z)});
+{const surface=createRoadSurface(data.roads,height,data),game=()=>addStreetDetails({T,scene:new T.Scene(),data,height,roadTop:(x,z)=>surface.heightAt(x,z)??height(x,z)+.39,bucket:()=>({}),quad(){},tri(){},box(){},ribbon(){},groundPoly(){},ground:surface.groundTop,surfaceAt:(x,z)=>surface.heightAt(x,z)}),real=game();
+ for(let i=0;i<4;i++){const t=performance.now();game();ms=Math.min(ms,performance.now()-t);} // the time the budget is about: called as the game calls it, on the finished ground mesh
  const inRing=(r,x,z)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[j],[bx,bz]=r[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;},onIsland=(x,z)=>S.islands.some(i=>inRing(i.p,x,z));
  for(const [x,z] of real.signSpots)for(const [dx,dz] of [[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]])assert.ok(onIsland(x,z)||surface.heightAt(x+dx,z+dz)===null,`The sign at (${x.toFixed(1)},${z.toFixed(1)}) stands beside the road, not on it`);
  assert.ok(real.signSpots.length>=result.signs*.95,`${real.signSpots.length} of ${result.signs} signs have a place`);console.log(`Signs: ${real.signSpots.length} of ${result.signs}, none on a carriageway: OK`);}
