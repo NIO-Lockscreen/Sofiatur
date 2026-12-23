@@ -465,7 +465,7 @@ if(tr)buildGrid();
  const lazy=(w)=>{let v=null;return {get:()=>v||(v=view(w))};};
  // where two roads run together the higher one is what is seen: no line under it
  const seen=d=>d.every(([x,y,z])=>{const h=heightAt(x,z,y);return h!==null&&y-h>.01&&y-h<.09;}),lines=dashes.length+edgeLines.length;for(const list of [dashes,edgeLines]){const keep=list.filter(seen);list.length=0;for(const d of keep)list.push(d);}
- const surface={dashes,edgeLines,linesHidden:lines-dashes.length-edgeLines.length,heightAt,meshAt,lowerAt,terraces,fineCell,fine,finePoint:k=>vT(ids[k]),groundTop,onGround,carPark,mended:mended.length,edgeLine,paint,geometry:geo,turning};
+ const surface={dashes,edgeLines,linesHidden:lines-dashes.length-edgeLines.length,heightAt,asphaltAt,meshAt,lowerAt,terraces,fineCell,fine,finePoint:k=>vT(ids[k]),groundTop,onGround,carPark,mended:mended.length,edgeLine,paint,geometry:geo,turning};
  Object.defineProperties(surface,{quads:lazy('ribbon'),extra:lazy('patch'),verges:lazy('verge')});
  return surface;
 }

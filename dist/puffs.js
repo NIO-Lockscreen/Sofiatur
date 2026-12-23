@@ -19,7 +19,7 @@ export function createPuffs({T,scene,max=96,draw=true}){
    }`});
  const mesh=new T.InstancedMesh(new T.PlaneGeometry(2,2),material,max),at=mesh.instanceMatrix;
  mesh.name='Støvskyer';at.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;mesh.renderOrder=2;scene.add(mesh);
- const COLOURS=[['#e9e2d2','#ded7c7','#f1ece0'],['#ffd23f','#ffe27a','#ffb52e'],['#8fd0ff','#b9e4ff','#a4dafe']].map(l=>l.map(c=>new T.Color(c)));for(let i=0;i<max;i++)mesh.setColorAt(i,COLOURS[0][0]);
+ const COLOURS=[['#e9e2d2','#ded7c7','#f1ece0'],['#ffd23f','#ffe27a','#ffb52e'],['#8fd0ff','#b9e4ff','#a4dafe']].map(l=>l.map(c=>new T.Color(c))),dress=on=>(on?['#f7faff','#e9f0f8','#ffffff']:['#e9e2d2','#ded7c7','#f1ece0']).forEach((c,i)=>COLOURS[DUST][i].set(c));for(let i=0;i<max;i++)mesh.setColorAt(i,COLOURS[0][0]); // in December the wheels throw up snow (winter.js)
  const pool=Array.from({length:max},()=>({life:0,age:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,kind:DUST,c:0}));let next=0,count=0;
  function add(kind,x,y,z,vx,vy,vz,r,life){const o=pool[next];next=(next+1)%max;o.kind=kind;o.x=x;o.y=y;o.z=z;o.vx=vx;o.vy=vy;o.vz=vz;o.r=r;o.life=life;o.age=0;o.c=count++;}
  const spread=k=>((count*k)%1)*2-1; // -1..1, evenly spread over the calls
@@ -33,5 +33,5 @@ export function createPuffs({T,scene,max=96,draw=true}){
    A[i]=r;A[i+1]=o.kind===DUST?.62*Math.min(1,t*8)*(1-t)*(1-t*.4):Math.min(1,(1-t)*4);A[i+2]=o.kind;A[i+4]=o.kind===GLITTER?o.c+t*5:0;A[i+5]=o.c*1.7;A[i+12]=o.x;A[i+13]=o.y;A[i+14]=o.z;mesh.setColorAt(n++,COLOURS[o.kind][o.c%3]);}
   mesh.count=n;mesh.visible=draw&&n>0;if(n){at.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}}
  function clear(){for(const o of pool)o.age=o.life;mesh.count=0;mesh.visible=false;}
- return {mesh,dust,glitter,water,splash,update,clear,pool};
+ return {mesh,dress,dust,glitter,water,splash,update,clear,pool};
 }

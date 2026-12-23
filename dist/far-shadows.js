@@ -40,7 +40,7 @@ export function createFarShadows({T,renderer,direction:d}){
  let rx=d[2],rz=-d[0];const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=d[1]*rz,uy=d[2]*rx-d[0]*rz,uz=-d[1]*rx,texel=2*FAR.half/FAR.size;
  // What casts: a stand-in for each mesh that never moves, with the same geometry.
  function add(mesh){const g=mesh.geometry,o=mesh.isInstancedMesh?new T.InstancedMesh(g,many,0):new T.Mesh(g,plain);if(mesh.isInstancedMesh){o.instanceMatrix=mesh.instanceMatrix;o.count=mesh.count;}
-  o.matrixAutoUpdate=false;o.frustumCulled=false;o.visible=false;scene.add(o);const s=mesh.isInstancedMesh?mesh.boundingSphere:g.boundingSphere;items.push({o,s,n:g.attributes.position.count/3*(o.count??1)});}
+  o.matrixAutoUpdate=false;o.frustumCulled=false;o.visible=false;scene.add(o);const s=mesh.isInstancedMesh?mesh.boundingSphere:g.boundingSphere;items.push({o,s,get n(){return g.attributes.position.count/3*(o.count??1);}});}
  function start(){let {x,y,z}=aim;const a=x*rx+z*rz,b=x*ux+y*uy+z*uz,da=Math.round(a/texel)*texel-a,db=Math.round(b/texel)*texel-b;x+=da*rx+db*ux;y+=db*uy;z+=da*rz+db*uz;at.copy(aim);
   camera.position.set(x+d[0]*FAR.depth/2,y+d[1]*FAR.depth/2,z+d[2]*FAR.depth/2);camera.lookAt(x,y,z);camera.updateMatrixWorld();
   const u=x*rx+z*rz,v=x*ux+y*uy+z*uz;job=items.filter(({s})=>{const c=s.center,r=s.radius+FAR.half;return Math.abs(c.x*rx+c.z*rz-u)<r&&Math.abs(c.x*ux+c.y*uy+c.z*uz-v)<r;});job.first=true;}

@@ -192,7 +192,7 @@ export function cutGround({holes,bucket,terrain,step=8}){
    if(ok&&i1-i0===1&&j1-j0===1&&keys.has(i0+','+j0))found.push([o,i0+','+j0]);}
   // remember the triangles, then compact the bucket without them
   const tris=found.map(([o,k])=>({k,v:[0,1,2].map(v=>[b.p[o+3*v],b.p[o+3*v+1],b.p[o+3*v+2]]),c:[0,1,2].map(v=>[b.c[o+3*v],b.c[o+3*v+1],b.c[o+3*v+2]])}));
-  for(let f=found.length-1;f>=0;f--){const o=found[f][0],last=b.n-9;if(o!==last){for(let u=0;u<9;u++){b.p[o+u]=b.p[last+u];b.c[o+u]=b.c[last+u];}}b.n=last;}
+  for(let f=found.length-1;f>=0;f--){const o=found[f][0],last=b.n-9;if(o!==last){for(let u=0;u<9;u++){b.p[o+u]=b.p[last+u];b.c[o+u]=b.c[last+u];}for(const m of [b.s,b.w])if(m)m[o/9]=m[last/9];}for(const m of [b.s,b.w])if(m)m[last/9]=0;b.n=last;}
   removed+=tris.length;
   for(const T of tris){
    let pieces=[T.v.map(p=>[p[0],p[2]])];

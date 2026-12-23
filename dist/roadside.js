@@ -31,7 +31,7 @@ const SURFACE={paving_stones:'#b3afa4',cobblestone:'#a7a398',sett:'#a7a398',grav
 const WAY_LIFT={driveway:.1,aisle:.1,service:.1,track:.09,footway:.09,path:.08,steps:.1,pedestrian:.1};
 const THICK={fence:.12,hedge:.9,wall:.4,retaining:.4,noise:.14,guardrail:.16}; // what a line of this kind needs beside the road
 
-export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false,groundColour=null,road=()=>null,beds=null,view=null}){
+export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop,onSurface=()=>false,bucket,tri,quad,box,segments,index=()=>{},clear=()=>true,lakeAt=()=>false,density=1,skip=()=>false,groundColour=null,road=()=>null,beds=null,view=null,winter=false}){
  const S=data.roadside,out={barriers:[],ways:[],furniture:[],cars:[],trees:[],chunks:[],counts:{},power:[],kindTris:{},triangles:0};if(!S)return out;
  const segs=segments||streetSegments(data.roads),idx=segmentIndex(segs),count=k=>out.counts[k]=(out.counts[k]||0)+1;
  let nTri=0,lapAt=performance.now(),lapTri=0;out.timing={};const lap=k=>{const now=performance.now();out.timing[k]={ms:Math.round(now-lapAt),tris:nTri-lapTri};lapAt=now;lapTri=nTri;};
@@ -275,7 +275,7 @@ export function addRoadside({T,scene,data,height,ground=height,pave=null,roadTop
  }
  lap('cars and car parks');
  // ---- Trees, last: they keep off everything above (index) ---------------------------------------------------------------------------------------
- const trees=addTrees({T,scene,data,ground,idx,segments:segs,clear,lakeAt,onSurface,offWays,inBuilding,density,view});
- lap('trees');out.timing.treesDetail=trees.timing;out.trees=trees.list;out.wind=trees.wind;out.chunks=trees.chunks;out.counts.trees=trees.list.length;out.treeTriangles=trees.triangles;out.triangles=nTri;
+ const trees=addTrees({T,scene,data,ground,idx,segments:segs,clear,lakeAt,onSurface,offWays,inBuilding,density,view,winter});
+ lap('trees');out.timing.treesDetail=trees.timing;out.trees=trees.list;out.wind=trees.wind;out.dress=trees.dress;out.chunks=trees.chunks;out.counts.trees=trees.list.length;out.treeTriangles=trees.triangles;out.triangles=nTri;
  return out;
 }

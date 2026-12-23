@@ -38,6 +38,10 @@ import {createRoadStars} from './road-stars.js';
 import {createPuffs} from './puffs.js';
 import {createMeadow} from './meadow.js';
 import {createGulls} from './gulls.js';
+import {santaSeason} from './santa-hat.js';
+import {BARE,PLOUGHED,GRAVEL,TRODDEN,bareOf,snowCover,teachSnow,teachTrees,teachNear,createSnowfall} from './winter.js';
+import {layBanks} from './snow-banks.js';
+import {createCarHat} from './car-hat.js';
 import {createWelcomeKids} from './welcome-kids.js';
 import {createBodyMotion} from './body-motion.js';
 import {flatNormals} from './merge.js';
@@ -62,7 +66,7 @@ export function createWorld(canvas, data) {
  mood.configureRenderer(renderer);if(!supported)mood.sky.group.visible=false; // the software rasteriser draws no sky; water is see-through, which it skips, so the lake bed shows
  const staticMaterial=mood.staticMaterial;
  const buckets=new Map();const colorCache=new Map();
- function col(c){if(!colorCache.has(c))colorCache.set(c,new T.Color(c));return colorCache.get(c);}
+ function col(c){if(!colorCache.has(c)){const k=new T.Color(c);k.bare=bareOf(c);colorCache.set(c,k);}return colorCache.get(c);}
  function bucket(x,z){const i=Math.floor(x/160),j=Math.floor(z/160),k=i*4096+j;let b=buckets.get(k);if(!b){b={x:i*160+80,z:j*160+80,p:new Float32Array(2304),c:new Float32Array(2304),n:0};buckets.set(k,b);}return b;}
  // See-through buildings (see-through.js): while a building is drawn (drawing: its id), the triangles that stand up off the ground go to the chunk's
  // building twin, with the id per triangle (d), so the building can fade out when it is in the camera's way.
@@ -73,13 +77,16 @@ export function createWorld(canvas, data) {
  // soft: while the roads are laid, the triangles are marked (b.s) to take light as one even surface (merge.js flatNormals), not each as its own facet: where roads meet, the asphalt
  // is a fan of long thin triangles, and with a normal each it looked like a patchwork (23 December 2026).
  let soft=0;const mark=(b,n)=>{if(!b.s)b.s=new Uint8Array(b.p.length/9);b.s[n]=soft;};
+ // Where no snow lies, or little (winter.js): on roads and what is painted on them, on paths and yards. b.w holds, for those triangles, how much is kept away; it stays beside the chunk
+ // until December needs it. What stands up in a building takes all the snow there is, whatever its colour. bare: the same for the triangles with a colour per corner.
+ let bare=0;const sweep=(b,n,k)=>{if(!b.w||b.w.length<=n){const w=new Uint8Array(b.p.length/9);if(b.w)w.set(b.w);b.w=w;}b.w[n]=k;};
  // Chunks collect straight into growing Float32Arrays: about half the memory of plain arrays and no conversion afterwards.
- function tri(b,a,c,d,colour){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;if(soft)mark(b,n/9);const p=b.p,cc=b.c,q=col(colour);
+ function tri(b,a,c,d,colour){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);const q=col(colour);if(b.d)b.d[n/9]=drawing;else if(q.bare)sweep(b,n/9,q.bare);if(soft)mark(b,n/9);const p=b.p,cc=b.c;
   p[n]=a[0];p[n+1]=a[1];p[n+2]=a[2];p[n+3]=c[0];p[n+4]=c[1];p[n+5]=c[2];p[n+6]=d[0];p[n+7]=d[1];p[n+8]=d[2];
   for(let i=n;i<n+9;i+=3){cc[i]=q.r;cc[i+1]=q.g;cc[i+2]=q.b;}b.n=n+9;}
  function quad(b,a,c,d,e,colour){tri(b,a,c,d,colour);tri(b,a,d,e,colour);}
  // A triangle with a colour per corner: k holds linear r,g,b triples, i/j/l pick the corners' colours (the ground and the road surface are painted this way).
- function triV(b,a,c,d,k,i,j,l){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;if(soft)mark(b,n/9);const p=b.p,cc=b.c;
+ function triV(b,a,c,d,k,i,j,l){b=into(b,a,c,d);let n=b.n;if(n+9>b.p.length)grow(b);if(b.d)b.d[n/9]=drawing;if(bare)sweep(b,n/9,bare);if(soft)mark(b,n/9);const p=b.p,cc=b.c;
   p[n]=a[0];p[n+1]=a[1];p[n+2]=a[2];p[n+3]=c[0];p[n+4]=c[1];p[n+5]=c[2];p[n+6]=d[0];p[n+7]=d[1];p[n+8]=d[2];
   cc[n]=k[3*i];cc[n+1]=k[3*i+1];cc[n+2]=k[3*i+2];cc[n+3]=k[3*j];cc[n+4]=k[3*j+1];cc[n+5]=k[3*j+2];cc[n+6]=k[3*l];cc[n+7]=k[3*l+1];cc[n+8]=k[3*l+2];b.n=n+9;}
  function box(b,cx,cy,cz,wx,wy,wz,colour,angle=0){let pts=[];for(let y of [-.5,.5])for(let z of [-.5,.5])for(let x of [-.5,.5])pts.push([cx+x*wx*Math.cos(angle)+z*wz*Math.sin(angle),cy+y*wy,cz-x*wx*Math.sin(angle)+z*wz*Math.cos(angle)]);for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(b,...f.map(i=>pts[i]),colour);}
@@ -114,10 +121,12 @@ export function createWorld(canvas, data) {
   const u=Math.min(gxn-.001,Math.max(0,(x-terrain.x0)/groundStep)),v=Math.min(gzn-.001,Math.max(0,(z-terrain.z0)/groundStep)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=2*(j*(gxn+1)+i),q=k+2*(gxn+1);
   for(let n=0;n<2;n++)out[n]=(slopes[k+n]*(1-a)+slopes[k+2+n]*a)*(1-b)+(slopes[q+n]*(1-a)+slopes[q+2+n]*a)*b;}
  soft=2;
+ // The bed of a lake keeps its colour in winter: there is water over it,
+ const bed=(x,z,a,b,c)=>{const l=lakeAt(x,z);bare=!l||Math.max(a,b,c)>=waterY(l)+.05?0:Math.min(a,b,c)<waterY(l)-1.4?BARE:TRODDEN;}; // and where it is shallow a rim of ice shows through it
  const tints=fine?new Float32Array(3*fine.count).fill(-1):null,tint=([x,z,,k])=>{if(tints[3*k]<0){const c=ground.between(x,z,Math.hypot(fineSlopes[2*k],fineSlopes[2*k+1]),[0,0,0]);tints[3*k]=c[0];tints[3*k+1]=c[1];tints[3*k+2]=c[2];}return k;};
- for(let j=0;j<gzn;j++)for(let i=0;i<gxn;i++){const x=terrain.x0+i*groundStep,z=terrain.z0+j*groundStep,s=groundStep,k=j*(gxn+1)+i,b=bucket(x,z);if(roadSurface.fineCell(i,j,(p,q,r)=>triV(b,[p[0],p[2],p[1]],[q[0],q[2],q[1]],[r[0],r[2],r[1]],tints,tint(p),tint(q),tint(r))))continue;
-  const A=[x,gh[k],z],B=[x+s,gh[k+1],z],C=[x+s,gh[k+gxn+2],z+s],D=[x,gh[k+gxn+1],z+s];triV(b,A,B,C,gv,k,k+1,k+gxn+2);triV(b,A,C,D,gv,k,k+gxn+2,k+gxn+1);}
- soft=0;
+ for(let j=0;j<gzn;j++)for(let i=0;i<gxn;i++){const x=terrain.x0+i*groundStep,z=terrain.z0+j*groundStep,s=groundStep,k=j*(gxn+1)+i,b=bucket(x,z);if(roadSurface.fineCell(i,j,(p,q,r)=>{bed((p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3,p[2],q[2],r[2]);triV(b,[p[0],p[2],p[1]],[q[0],q[2],q[1]],[r[0],r[2],r[1]],tints,tint(p),tint(q),tint(r));}))continue;
+  const A=[x,gh[k],z],B=[x+s,gh[k+1],z],C=[x+s,gh[k+gxn+2],z+s],D=[x,gh[k+gxn+1],z+s];bed(x+s*.67,z+s*.33,A[1],B[1],C[1]);triV(b,A,B,C,gv,k,k+1,k+gxn+2);bed(x+s*.33,z+s*.67,A[1],C[1],D[1]);triV(b,A,C,D,gv,k,k+gxn+2,k+gxn+1);}
+ soft=0;bare=0;
 
  for(const a of data.areas)if(a.type==='water'&&a.level==null)groundPoly(a.p,WATER.pond,.09);
  // Lake surfaces are flat, a little above the ground where it meets them at the shore, with holes for the islands. They are one see-through mesh
@@ -146,10 +155,10 @@ export function createWorld(canvas, data) {
  const blend=(b,p,q,r,road)=>{const e=(u,v)=>(u[0]-v[0])**2+(u[2]-v[2])**2,l=[e(p,q),e(q,r),e(r,p)],m=Math.max(...l);
   if(m>1.7){const [u,v,w]=m===l[0]?[p,q,r]:m===l[1]?[q,r,p]:[r,p,q],h=[(u[0]+v[0])/2,(u[1]+v[1])/2,(u[2]+v[2])/2];blend(b,u,h,w,road);blend(b,h,v,w,road);return;}
   const c=[...p,...q,...r];paintRoad(0,gravel.has(road),3,c,roadCol,road);triV(b,p,q,r,roadCol,0,1,2);};
- roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
+ roadSurface.paint((cls,road,n,c,flip)=>{const b=bucket(c[0],c[2]);soft=cls===0||cls===1?1:cls===3?2:0;bare=cls?0:gravel.has(road)?GRAVEL:PLOUGHED;va[0]=c[0];va[1]=c[1];va[2]=c[2];vb[0]=c[3];vb[1]=c[4];vb[2]=c[5];vc[0]=c[6];vc[1]=c[7];vc[2]=c[8];if(n>3){vd[0]=c[9];vd[1]=c[10];vd[2]=c[11];}
   if(cls===0&&paintRoad.mixed(n,c,road)){if(n===3)blend(b,va,vb,vc,road);else if(flip){blend(b,vb,vc,vd,road);blend(b,vb,vd,va,road);}else{blend(b,va,vb,vc,road);blend(b,va,vc,vd,road);}return;}
   paintRoad(cls,cls===0&&gravel.has(road),n,c,roadCol,road);
-  if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}});soft=0;
+  if(n===3)triV(b,va,vb,vc,roadCol,0,1,2);else if(flip){triV(b,vb,vc,vd,roadCol,1,2,3);triV(b,vb,vd,va,roadCol,1,3,0);}else{triV(b,va,vb,vc,roadCol,0,1,2);triV(b,va,vc,vd,roadCol,0,2,3);}});soft=0;bare=0;
  // Lane lines sit on the drawn road in pieces of 1.5 m, so they neither float above nor sink into it.
  for(const d of roadSurface.dashes)quad(bucket(d[0][0],d[0][2]),...d,ROAD.dash);for(const d of roadSurface.edgeLines||[])quad(bucket(d[0][0],d[0][2]),...d,'#f1f1e8');
  // The car rides 8 cm above the drawn road (wheel bottoms on the asphalt), on terrain elsewhere.
@@ -204,7 +213,8 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // pylons, and all the trees (trees.js: five instanced species from OSM, NVDB and AR5 forest types). It keeps the trees off everything it draws.
  // The school grounds (schoolyard.js, data.schoolyard): asphalt yard, playgrounds, court, statue, road signs; roadside.js leaves out what it draws instead (skip).
  const schoolyard=createSchoolyard({T,scene,data,ground:roadSurface.groundTop,roadTop,pave:pavedPoly,bucket,tri,quad,box,ribbon,segments:roadSegments,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null});
- const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z),beds:street.beds,view:duckView});
+ const snowy=supported&&santaSeason(); // is it winter (winter.js)? The trees are built for the season; everything else is dressed for it further down
+ const roadside=addRoadside({T,scene,data,height,pave:pavedPoly,ground:roadSurface.groundTop,roadTop,onSurface:(x,z)=>roadSurface.heightAt(x,z)!==null,bucket,tri,quad,box,segments:roadSegments,index,clear,lakeAt,skip:schoolyard.owns,groundColour:ground.sample,road:(x,z)=>roadSurface.heightAt(x,z),beds:street.beds,view:duckView,winter:snowy});
  if(roadSurface.terraces?.any)drawTerraces({T,walls:roadSurface.terraces.walls,bucket,quad}); // the walls that hold up the terraces round the start (terraces.js)
  const chunks=[],buildingMeshes=[];
  // The chunks hold nearly all the world's geometry (2 October 2026: 225 MB as 32-bit floats). Colours go to the GPU as 8-bit and the flat face normals as
@@ -213,16 +223,20 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  function packed(g,even=null){const c=g.attributes.color.array,N=flatNormals(g.attributes.position.array,even,lean,mood.lights.direction),C=new Uint8Array(c.length);
   for(let i=0;i<c.length;i++)C[i]=Math.round(Math.min(1,Math.max(0,c[i]))*255);
   g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));return g;}
- for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g,b.s);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z});
+ for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(b.p.slice(0,b.n),3));g.setAttribute('color',new T.BufferAttribute(b.c.slice(0,b.n),3));b.p=b.c=null;packed(g,b.s);g.computeBoundingSphere();const m=new T.Mesh(g,staticMaterial);m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();scene.add(m);chunks.push({mesh:m,x:b.x,z:b.z,bare:b.w?.slice(0,b.n/9)||null,kinds:b.s||null});
   const t=b.twin;if(!t)continue;const tg=new T.BufferGeometry(),ids=new Uint16Array(t.n/3);for(let i=0;i<ids.length;i++)ids[i]=t.d[Math.floor(i/3)];
   tg.setAttribute('position',new T.BufferAttribute(t.p.slice(0,t.n),3));tg.setAttribute('color',new T.BufferAttribute(t.c.slice(0,t.n),3));tg.setAttribute('buildingId',new T.BufferAttribute(ids,1));t.p=t.c=t.d=null;packed(tg);tg.computeBoundingSphere();
-  const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
+  const tm=new T.Mesh(tg,staticMaterial);tm.name='Bygninger';tm.receiveShadow=true;tm.matrixAutoUpdate=false;tm.updateMatrix();scene.add(tm);chunks.push({mesh:tm,x:t.x,z:t.z,bare:null,kinds:null,building:true});buildingMeshes.push(tm);for(const id of t.ids)seeThrough.attach(id,tm);}
  seeThrough?.index();
 
  chunks.push(...roadside.chunks);
  // Beyond the sun's own shadow box the houses, the woods and the hills take their shadows from a second, coarse map of what stands still (far-shadows.js, 23 December 2026).
  const far=supported?createFarShadows({T,renderer,direction:mood.lights.direction}):null;
  if(far){for(const c of chunks)far.add(c.mesh);for(const m of new Set([staticMaterial,seeThrough.material,...roadside.chunks.map(c=>c.mesh.material)])){const own=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(shader,r)=>{own.call(m,shader,r);far.teach(shader);};m.customProgramCacheKey=()=>key+'+far';}}
+ // The snow (winter.js): the world's materials learn to draw it, but only while there is any.
+ let winter=false;const leaves=new Set(roadside.chunks.map(c=>c.mesh.material));for(const m of [staticMaterial,seeThrough?.material,...leaves])if(m){const own=m.onBeforeCompile,key=m.customProgramCacheKey;m.onBeforeCompile=(shader,r)=>{own.call(m,shader,r);if(winter)(leaves.has(m)?teachTrees:teachSnow)(shader);};m.customProgramCacheKey=()=>key.call(m)+(winter?'+snow':'');}
+ const close=new Map([...leaves].map(m=>{const q=m.clone();q.onBeforeCompile=(shader,r)=>{m.onBeforeCompile(shader,r);teachNear(shader);};q.customProgramCacheKey=()=>m.customProgramCacheKey()+'+near';return [m,q];})); // for the trees the camera is among, in winter
+ for(const c of roadside.chunks)c.own=c.mesh.material;
  function label(text,x,z,colour='#164e48',scale=10){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=colour;ctx.beginPath();ctx.roundRect(4,6,504,108,24);ctx.fill();ctx.strokeStyle='#fff5d9';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#fff9e8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 32px sans-serif';ctx.fillText(text,256,61,465);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const mat=new T.SpriteMaterial({map:tex,depthTest:true});const s=new T.Sprite(mat);s.position.set(x,height(x,z)+7,z);s.scale.set(scale,scale/4,1);s.matrixAutoUpdate=false;s.updateMatrix();scene.add(s);return s;}
  const labels=[];labels.push(label('⌂  Hjemme',0,0,'#654d3e',10));for(const l of lakes)if(l.label)labels.push(label('≈  '+l.name,...l.label,'#2f6f96',12));for(const p of data.pois)if(['supermarket','school','kindergarten','fuel','bakery','sports_centre'].includes(p.type))labels.push(label(p.name,p.x,p.z,p.type==='kindergarten'?'#c98938':p.type==='sports_centre'?'#2f5f8a':'#3b6955',p.name.length>19?17:13));
  const goalPos=data.nodes[data.goal];const goalRing=new T.Mesh(new T.TorusGeometry(4,.18,6,48),new T.MeshBasicMaterial({color:'#ffe17a'}));goalRing.rotation.x=Math.PI/2;goalRing.position.set(goalPos[0],height(...goalPos)+.7,goalPos[1]);scene.add(goalRing);labels.push(label('⚑  Her er barnehagen!',...goalPos,'#c58b29',14));
@@ -263,7 +277,25 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  // What makes the drive feel alive (22 December 2026): stars to sweep up, dust and glitter, tufts and flowers by the road, gulls, and three children waiting at the kindergarten.
  const puffs=createPuffs({T,scene,draw:supported}),stars=createRoadStars({T,scene,line:path=>roadSurface.edgeLine(path,.08),onTake:o=>{puffs.glitter(o.x,o.y,o.z);starTaken?.(o);}});let starTaken=null;
  const still=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches; // no wind in the trees and the grass for those who have asked for less motion
+ // In December a Santa hat on the roof, until the wind takes it (car-hat.js).
+ const houseAt=(x,z)=>(obstacles.get(Math.floor(x/40)+','+Math.floor(z/40))||[]).some(o=>o.house&&x>o.house[0]&&x<o.house[2]&&z>o.house[1]&&z<o.house[3]);
+ const HAT_SEATS={car:{at:[0,1.45,.02],size:.5},taxi:{at:[0,1.84,.58],size:.42},firetruck:{at:[0,2.56,2.72],size:.56}};
+ const carHat=createCarHat({T,scene,still,puff:puffs.dust,house:houseAt,free:(x,z)=>clear(x,z,.4),
+  ground:(x,z)=>{const l=lakeAt(x,z);return Math.max(roadSurface.heightAt(x,z)??roadSurface.groundTop(x,z),l?waterY(l):-1e9);},
+  seatOf:m=>{const s=HAT_SEATS[m];return s&&Object.assign(s,{parent:m==='firetruck'?ride(m).group:chassis});}});
  const meadow=supported?createMeadow({T,scene,free:(x,z)=>roadSurface.heightAt(x,z)===null&&clear(x,z,3),ground:roadSurface.groundTop,colour:ground.sample}):null,gulls=supported?createGulls({T,scene}):null; // the software fallback colours an instanced mesh by its material only
+ const flakes=supported&&!still?createSnowfall({T,scene}):null;
+ // The banks along the roads (snow-banks.js), made the first time there is snow. They are too low to be seen from far off, or to throw a shadow.
+ let banks=null;function plough(){banks=[];const laid=layBanks({data,segments:roadSegments,top:roadSurface.heightAt,asphalt:roadSurface.asphaltAt,ground:roadSurface.groundTop,paths:street.paths,ways:roadside.ways,turning:street.turning,lakeAt});
+  for(const c of laid.chunks){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(c.p,3));g.setAttribute('color',new T.BufferAttribute(c.c,3));packed(g);g.computeBoundingSphere();
+   const m=new T.Mesh(g,staticMaterial);m.name='Brøytekanter';m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();m.userData.at=[c.x,c.z];scene.add(m);banks.push(m);}banks.metres=laid.metres;banks.triangles=laid.triangles;}
+ // Dresses the world for the season, when the game starts and when December begins or ends while it is open.
+ function season(){const on=santaSeason();if(on===winter)return;winter=on;if(!supported)return; // the software fallback has no shader to lay the snow with: it stays green
+  mood.dress(on);scene.environment?.dispose();scene.environment=mood.environment();roadside.dress?.(on);meadow?.dress(on);puffs.dress(on);if(flakes)flakes.mesh.visible=on;
+  if(on)for(const c of chunks)if(c.kinds!==undefined&&!c.mesh.geometry.attributes.snow)c.mesh.geometry.setAttribute('snow',new T.BufferAttribute(snowCover(c.mesh.geometry.attributes.normal.array,c.bare,c.kinds,!c.building),1,true));
+  if(on&&!banks)plough();for(const m of banks||[])m.visible=on;
+  for(const m of [staticMaterial,seeThrough.material,...leaves])m.needsUpdate=true;for(const c of roadside.chunks)c.mesh.material=c.own;}
+ season();
  const lastRoad=data.edges.find(e=>e.to===data.goal),[ga,gb]=lastRoad.path.slice(-2).map(n=>data.nodes[n]),gl=Math.hypot(gb[0]-ga[0],gb[1]-ga[1])||1;
  const kids=createWelcomeKids({T,scene,at:goalPos,dir:[(gb[0]-ga[0])/gl,(gb[1]-ga[1])/gl],ground:roadSurface.groundTop});
  // Soft contact shadow remains visible with economical mobile shadows.
@@ -304,7 +336,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
   frames=slowFrames=fastFrames=frameTime=0;
  }
  function update(dt,pos,tangent,velocity,mode,finished,time,carFacing=tangent){
- adaptResolution();const pace=Math.abs(velocity);
+ adaptResolution();season();const pace=Math.abs(velocity);
  const carrying=model==='trex'&&boy.isOn();if(rides.trex)rides.trex.carrying=carrying; // the easter egg: the T. rex carries Ludvig in its mouth
  trail.update(dt,pos,carFacing);boy.update(dt,pos,carFacing,velocity,time,{held:carrying});duckRunner.update(dt,pos,carFacing,velocity,time);duckling.update(dt,pos,carFacing,velocity,time);bubbles.update(dt,pos,carFacing);trafficLights.update(dt,pos);updateDuck(dt,pos,time);
  if(rainbow)paint.color.setHSL((time*.3)%1,.9,.42);if(rides[model])rides[model].update(dt,pace,time,paint.color);
@@ -319,7 +351,7 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  for(const h of hinges)if(h.position.z<0)h.rotation.y=body.steer*(1-hv);const stopping=mode==='intro'||mode==='introCar'?0:body.brake;rides.firetruck?.brakeLight(model==='firetruck'?stopping:0,1-hv);brakeLight(model==='car'||model==='taxi'?stopping:0,1-hv); // not on the start screen, where the car is parked
  if(!flying)for(let n=body.dust;n>0;n--){const s=(puffCount++%2)*2-1,c=Math.cos(yaw),q=Math.sin(yaw),lx=s*.9,lz=body.landed?(puffCount%4<2?-1.4:1.4):1.55;puffs.dust(pos.x+lx*c+lz*q,pos.y,pos.z-lx*q+lz*c,carFacing.x*velocity*.12+(body.landed?s*c*1.6:0),carFacing.z*velocity*.12-(body.landed?s*q*1.6:0));}
  if(rides[model]?.spraying){sprayDue+=dt*46;car.updateMatrixWorld(true);rides[model].jet.getWorldPosition(holdAt);for(;sprayDue>=1;sprayDue--)puffs.water(holdAt.x,holdAt.y,holdAt.z,carFacing.x*(9+pace),4.6,carFacing.z*(9+pace));} // the fire engine's cannon on the horn
- puffs.update(dt);stars.update(dt,pos,time,!finished&&mode!=='intro'&&mode!=='introCar');meadow?.update(pos,still?0:time);if(!still)roadside.wind?.(time);kids.update(dt,pos,time,finished);
+ carHat.update(dt,{pos,yaw,speed:velocity,model,time});puffs.update(dt);stars.update(dt,pos,time,!finished&&mode!=='intro'&&mode!=='introCar');meadow?.update(pos,still?0:time);if(!still)roadside.wind?.(time);kids.update(dt,pos,time,finished);
  if(carrying){car.updateMatrixWorld(true);boy.hold(rides.trex.grip.getWorldPosition(holdAt),rides.trex.grip.getWorldQuaternion(holdQ),dt,time);}
  sm.position.set(pos.x,height(pos.x,pos.z)+.25,pos.z);sm.rotation.z=-yaw;turnArrow.position.set(pos.x,pos.y+6.2+Math.sin(time*3)*.22,pos.z);turnArrow.scale.setScalar(4.5+Math.sin(time*3)*.16);if(finished)turnArrow.visible=false;
  const follow=follows[mode]||follows.follow;if(pace>2)orbit.settle(dt); // a while after a swipe the camera swings back behind the car
@@ -344,11 +376,13 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  if(seeThrough){const now=seeThrough.update(dt,camera.position,seeAt.set(pos.x,pos.y+1.2,pos.z));
   for(const m of cutMeshes)if(!now.has(m)){m.material=staticMaterial;cutMeshes.delete(m);}for(const m of now)if(!cutMeshes.has(m)){m.material=seeThrough.material;cutMeshes.add(m);}}
  gulls?.update(dt,pos,orbitDirection.x,orbitDirection.z,time,height);
- mood.update(time,camera.position,pos,orbitDirection.x,orbitDirection.z); // the sun's shadow box follows the car, the sky follows the camera
+ mood.update(time,camera.position,pos,orbitDirection.x,orbitDirection.z);if(winter)flakes?.update(time,camera,canvas.height); // the sun's shadow box follows the car, the sky follows the camera
  // Shadow casters: every chunk whose square reaches into the sun's shadow box (look.js), widened by how far a tall building's shadow falls, so a shadow
  // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m (100 m round the start).
  const st=mood.lights.sun.target.position,reach=RENDER.shadowHalf+30;
  for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.half??80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
+ if(winter)for(const c of roadside.chunks)c.mesh.material=Math.abs(c.x-camera.position.x)<c.half+12&&Math.abs(c.z-camera.position.z)<c.half+12?close.get(c.own):c.own;
+ if(winter&&banks)for(const m of banks)m.visible=Math.hypot(m.userData.at[0]-pos.x,m.userData.at[1]-pos.z)<370;
  far?.update(pos.x,pos.y,pos.z,orbitDirection.x,orbitDirection.z);
  for(const l of labels)l.visible=l.position.distanceTo(pos)<165&&l.position.distanceTo(pos)>27;
  goalRing.visible=Math.hypot(pos.x-goalPos[0],pos.z-goalPos[1])<150;goalRing.scale.setScalar(1+.08*Math.sin(time*2));
@@ -365,11 +399,11 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
   for(const c of chunks){c.mesh.visible=true;c.mesh.frustumCulled=false;c.mesh.castShadow=true;}
   puffs.mesh.visible=stars.mesh.visible=true;confettiShow(true); // the confetti's instanced shader too, so there is no hitch at the moment of arrival
   renderer.setViewport(0,0,8,8);renderer.compile(scene,camera);renderer.render(scene,camera);
-  for(const m of buildingMeshes)m.material=seeThrough.material;renderer.compile(scene,camera);renderer.render(scene,camera);for(const m of buildingMeshes)m.material=staticMaterial; // the see-through shader, compiled now
+  const trees=winter?roadside.chunks:[];for(const m of buildingMeshes)m.material=seeThrough.material;for(const c of trees)c.mesh.material=close.get(c.own);renderer.compile(scene,camera);renderer.render(scene,camera);for(const m of buildingMeshes)m.material=staticMaterial;for(const c of trees)c.mesh.material=c.own; // the see-through shader, compiled now
   confettiShow(false);puffs.mesh.visible=false;
   chunks.forEach((c,i)=>{[c.mesh.visible,c.mesh.frustumCulled,c.mesh.castShadow]=keep[i];});}
  // What a tap on the picture hits: 'car', 'duck' (the big one in the lake) or null; x and y in CSS pixels. At least a finger's width (44 px) round the middle of it.
  const tapAt=new T.Vector3();function near(p,radius,x,y){tapAt.copy(p).project(camera);if(tapAt.z>1)return false;const w=canvas.clientWidth||1,h=canvas.clientHeight||1,r=Math.max(44,radius/(p.distanceTo(camera.position)*Math.tan(camera.fov*Math.PI/360))*h/2);return Math.hypot((tapAt.x+1)/2*w-x,(1-tapAt.y)/2*h-y)<r;}
  const tapPoint=new T.Vector3();function pick(x,y){if(near(tapPoint.copy(car.position).setY(car.position.y+1),2.5,x,y))return 'car';if(duck?.shown&&near(tapPoint.copy(duck.model.group.position).setY(duck.model.group.position.y+2.4),4.5,x,y))return 'duck';return null;}
- resize();window.addEventListener('resize',resize);return {pick,layStars(roads,onTake){starTaken=onTake;stars.lay(roads);},refillStars:stars.refill,duckTrick,sparkle(){puffs.glitter(car.position.x,car.position.y+1.7,car.position.z,10);},houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,prepareRide,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;motion.reset();puffs.clear();gulls?.reset();orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
+ resize();window.addEventListener('resize',resize);return {pick,layStars(roads,onTake){starTaken=onTake;stars.lay(roads);},refillStars:stars.refill,duckTrick,sparkle(){puffs.glitter(car.position.x,car.position.y+1.7,car.position.z,10);},houseStats:houses.stats,height,rawHeight,carHeight,roadLine:path=>roadSurface.edgeLine(path,.08),surfaceTop:(x,z,near)=>roadSurface.heightAt(x,z,near),scene,camera,renderer,car,update,resize,setTurnArrow,setCarColour,setCarSkin,setCarModel,prepareRide,setHover,setBalloonGirl,setViewShift,hop,cameraYaw:()=>orbit.yaw,carHat,setTrail:trail.setOn,setBoy:boy.setOn,setDuckRunner:duckRunner.setOn,setDuckling:duckling.setOn,setBubbles:bubbles.setOn,boy,honk,trafficLights,duck:duck&&{centre:duck.centre,get shown(){return duck.shown;}},resetCamera(){initialized=false;motion.reset();carHat.skip();puffs.clear();gulls?.reset();orbit.reset();trail.clear();boy.clear();duckRunner.clear();duckling.clear();bubbles.clear();}};
 }
