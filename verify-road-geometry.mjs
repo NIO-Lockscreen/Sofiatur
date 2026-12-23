@@ -6,9 +6,10 @@ import {addStreetDetails,PATH_COLOURS} from './dist/street-details.js';
 import {fillet,bendRadius,maxGrade,pointKey} from './dist/road-geometry.js';
 import {roadWidth} from './dist/transit-geometry.js';
 import {KIWI_CHARGERS} from './dist/building-details.js';
+import {createLakes} from './dist/lakes.js';
 // The drawn road (road-surface.js) measured as a driver would meet it: level across, smooth along, no gaps at bends or junctions, ground below it.
 const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),terrain=data.terrain;
-function rawHeight(x,z){const a=Math.max(0,Math.min(terrain.nx-1.001,(x-terrain.x0)/terrain.step)),b=Math.max(0,Math.min(terrain.nz-1.001,(z-terrain.z0)/terrain.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=terrain.heights;return (h[j*terrain.nx+i]*(1-u)+h[j*terrain.nx+i+1]*u)*(1-v)+(h[(j+1)*terrain.nx+i]*(1-u)+h[(j+1)*terrain.nx+i+1]*u)*v;}
+const {rawHeight}=createLakes(data); // the ground as the game has it, with the fine ground round the start and the lakes
 const height=(x,z)=>160+(rawHeight(x,z)-160)*1.45,surface=createRoadSurface(data.roads,height,data),geo=surface.geometry,R=geo.roads;
 const KERB_DROP_T=.09;
 const pct=(list,p)=>{const a=list.slice().sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(a.length*p))];};
@@ -92,14 +93,14 @@ const chainAt=(c,s)=>{let lo=0,hi=c.s.length-1;s=Math.max(0,Math.min(c.len,s));w
  console.log(`Bridge deck straight, ${rings.length} rings round: OK`);}
 
 // 10. Junction wedges: within 24 m of a node, beside an arm (up to 5 m beyond its kerb) and between it and its neighbour arm (8 to 100 degrees apart), the ground lies at most 0.3 m above that arm's road.
-{let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};let n=0,bad=0,worst=-9;
+{let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};let n=0,bad=0,worst=-9,banks=0,highest=0; // banks: the laser survey has the ground at least that much higher than the road in the real world (23 December 2026), so it is no artefact
  for(const pt of geo.patches){const arms=pt.arms,m=arms.length;
   for(let i=0;i<m;i++){const A=arms[i],B=arms[(i+1)%m];let th=Math.atan2(B.d[1],B.d[0])-Math.atan2(A.d[1],A.d[0]);if(th<=1e-6)th+=Math.PI*2;if(th<.14||th>1.75)continue;
    for(const [arm,side] of [[A,1],[B,-1]]){if(R[arm.ri].bridge)continue;const nx=-arm.d[1]*side,nz=arm.d[0]*side;
     for(let k=0;k<12;k++){const s=rnd()*24,o=arm.w+.7+.3+rnd()*4.4,x=pt.x+arm.d[0]*s+nx*o,z=pt.z+arm.d[1]*s+nz*o,dx=x-pt.x,dz=z-pt.z;
      if(A.d[0]*dz-A.d[1]*dx<.02*Math.hypot(dx,dz)||dx*B.d[1]-dz*B.d[0]<.02*Math.hypot(dx,dz)||surface.heightAt(x,z)!==null)continue; // outside the wedge, or on a road
-     const level=surface.heightAt(pt.x+arm.d[0]*s,pt.z+arm.d[1]*s);if(level===null)continue;n++;const gap=surface.meshAt(x,z)-level;worst=Math.max(worst,gap);if(gap>.3)bad++;}}}}
- assert.ok(n>10000&&bad/n<=.002,`ground in junction wedges at most 0.3 m above the arms (${bad} of ${n} samples, worst ${worst.toFixed(2)} m)`);console.log(`Wedges: ${n} ground samples between arms within 24 m of a node, ${bad} more than 0.3 m above the arm's road (worst ${worst.toFixed(2)} m): OK`);}
+     const level=surface.heightAt(pt.x+arm.d[0]*s,pt.z+arm.d[1]*s);if(level===null)continue;n++;const gap=surface.meshAt(x,z)-level,real=surface.fine?.weight(x,z)===1?(height(x,z)-height(pt.x+arm.d[0]*s,pt.z+arm.d[1]*s))/1.45:0;if(gap>.3&&gap<=real){banks++;highest=Math.max(highest,gap);continue;}worst=Math.max(worst,gap);if(gap>.3)bad++;}}}}
+ assert.ok(banks<120&&highest<2.6,`${banks} surveyed banks in the wedges, the highest ${highest.toFixed(2)} m`);assert.ok(n>10000&&bad/n<=.002,`ground in junction wedges at most 0.3 m above the arms (${bad} of ${n} samples, worst ${worst.toFixed(2)} m)`);console.log(`Wedges: ${n} ground samples between arms within 24 m of a node, ${bad} more than 0.3 m above the arm's road (worst ${worst.toFixed(2)} m), ${banks} on banks the survey has (up to ${highest.toFixed(2)} m): OK`);}
 
 // 11. Sidewalks and gang- og sykkelvei lie on the visible ground: the ground mesh, or the verge strip over it. street-details.js is given surface.groundTop; the ground is found again here, by brute force.
 {const globalDocument=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}}),width:0,height:0})};

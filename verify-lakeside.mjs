@@ -56,11 +56,12 @@ const tri=(b,a,c,d)=>{if(b.n+9>b.p.length)grow(b);b.p.set([...a,...c,...d],b.n);
  for(const q of data.street.turning_circles){const s=surface.turning.find(v=>v.o===q.o);assert.ok(s,'every turning circle has a plane');assert.ok(Math.hypot(s.B,s.C)<.3,`${q.o} slopes less than 30 %`);}}
 
 // 3. Cuttings: beside a road that lies below the ground, the ground at the 8 m grid's vertices rises no more than 0.9 per metre beyond a 1.5 m
-// shoulder (it rose up to 5 m in one mesh step beside Per Sivles veg and the lane beside it, a near vertical green face).
-{const tr=data.terrain;let worst=-Infinity,checked=0;
+// shoulder; where the ground is surveyed (23 December 2026) it may stand as steep as the survey has it, up to 2.2 per metre, but always below the surveyed ground
+// (it rose up to 5 m in one mesh step beside Per Sivles veg and the lane beside it, a near vertical green face).
+{const tr=data.terrain;let worst=-Infinity,checked=0,steep=0;
  for(const r of surface.geometry.roads){if(r.bridge||!r.pts||!r.pts.some(p=>nearLake(p[0],p[1])))continue;
   for(let k=0;k<r.pts.length;k+=2){const [x,z]=r.pts[k],y=r.y[k];if(!nearLake(x,z))continue;
    for(let gx=Math.ceil((x-r.hw-10-tr.x0)/8)*8+tr.x0;gx<=x+r.hw+10;gx+=8)for(let gz=Math.ceil((z-r.hw-10-tr.z0)/8)*8+tr.z0;gz<=z+r.hw+10;gz+=8){const d=Math.hypot(gx-x,gz-z);if(d>r.hw+10||d<r.hw+1.5)continue;
-    const ok=y+.3+(d-r.hw-1.5)*.9;worst=Math.max(worst,surface.meshAt(gx,gz)-ok);checked++;}}}
- assert.ok(checked>500,`${checked} vertices beside the roads by Lianvannet`);assert.ok(worst<.02,`None stands above a 1:1.1 cut slope (${worst.toFixed(2)} m)`);
- console.log(`Cuttings by Lianvannet: ${checked} ground vertices beside the roads, none above a 1:1.1 slope from a 1.5 m shoulder: OK`);}
+    const plain=y+.3+(d-r.hw-1.5)*.9,ok=surface.fine?.weight(gx,gz)===1?Math.max(plain,Math.min(y+.4+(d-r.hw-.7)*2.2,terrain(gx,gz)-.01)):plain;if(surface.meshAt(gx,gz)>plain+.02)steep++;worst=Math.max(worst,surface.meshAt(gx,gz)-ok);checked++;}}}
+ assert.ok(checked>500,`${checked} vertices beside the roads by Lianvannet`);assert.ok(steep<30,`${steep} on steeper surveyed banks`);assert.ok(worst<.02,`None stands above a 1:1.1 cut slope (${worst.toFixed(2)} m)`);
+ console.log(`Cuttings by Lianvannet: ${checked} ground vertices beside the roads, none above a 1:1.1 slope from a 1.5 m shoulder but ${steep} on steeper banks the survey has: OK`);}

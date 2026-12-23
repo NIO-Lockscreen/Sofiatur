@@ -32,7 +32,7 @@ r1=lambda q:round(float(q),1)
 sm=nd.gaussian_filter(v,1.1);J,I=np.where((sm==nd.maximum_filter(sm,size=3))&(sm>=2.6)&(home<FAR));h=at(nd.maximum_filter(v,size=3),J,I);x,z=I/S-R,J/S-R;o=np.argsort(-h);tree=cKDTree(np.c_[x,z]);dead=np.zeros(len(x),bool);keep=[]
 for a in o:
     if dead[a]:continue
-    keep.append(a);deep=road[J[a],I[a]]>30 and home[J[a],I[a]]>110;rad=(1.2+.12*h[a])*(1.75 if road[J[a],I[a]]>58 else 1.4 if deep else 1)
+    keep.append(a);deep=road[J[a],I[a]]>30 and home[J[a],I[a]]>110;rad=(1.2+.12*h[a])*(2.3 if road[J[a],I[a]]>58 else 1.8 if deep else 1.25 if road[J[a],I[a]]>30 else 1)
     for b in tree.query_ball_point([x[a],z[a]],rad):dead[b]=True
 x,z,h,J,I=(q[keep] for q in (x,z,h,J,I));pj,pi=np.where(v>1.5);d,n=cKDTree(np.c_[x,z]).query(np.c_[pi/S-R,pj/S-R],k=4,distance_upper_bound=7)
 w=d/np.append(.6+.14*h,1)[n];w[v[pj,pi][:,None]<.45*np.append(h,1e9)[n]]=np.inf;k=np.arange(len(w));b=np.argmin(w,1);ok=w[k,b]<1.7;crown=np.sqrt(np.bincount(n[k,b][ok],minlength=len(x))/S/S/np.pi) # every leaf belongs to the nearest top, in crown widths

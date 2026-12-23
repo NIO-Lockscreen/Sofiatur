@@ -4,13 +4,14 @@ import {createRoadSurface} from './dist/road-surface.js';
 import * as T from './dist/vendor/three.js';
 import {addStreetDetails,indexStreetDetails,fitPath,COLOURS,PATH_WIDTH,KERB_BAND,PATH_GAP} from './dist/street-details.js';
 import {roadWidth,streetSegments,segmentIndex,projectPoint} from './dist/transit-geometry.js';
+import {createLakes} from './dist/lakes.js';
 
 // Street details (add-street-details.py -> data.street, drawn by dist/street-details.js): what the map has, that it lies where
 // OSM puts it, that nothing stands on a carriageway, that no tree grows in a path, and that it stays within the budget.
 const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),S=data.street,t=data.terrain;
 assert.ok(S,'dist/map.json has street details (run add-street-details.py)');
 const roads=new Map(data.roads.map(r=>[String(r.id),r])),segments=streetSegments(data.roads),index=segmentIndex(segments);
-const height=(x,z)=>{const a=Math.max(0,Math.min(t.nx-1.001,(x-t.x0)/t.step)),b=Math.max(0,Math.min(t.nz-1.001,(z-t.z0)/t.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=t.heights;return 160+(((h[j*t.nx+i]*(1-u)+h[j*t.nx+i+1]*u)*(1-v)+(h[(j+1)*t.nx+i]*(1-u)+h[(j+1)*t.nx+i+1]*u)*v)-160)*1.45;};
+const {rawHeight}=createLakes(data),height=(x,z)=>160+(rawHeight(x,z)-160)*1.45; // the ground as the game has it
 const roadTop=(x,z)=>height(x,z)+.39; // the drawn road is 39 cm above the ground; this test does not depend on how road-surface.js builds it
 const distToRoads=(x,z)=>{let best={gap:Infinity};for(const [a,b,w] of index.near(x,z,30)){const d=projectPoint([x,z],a,b).distance;if(d-w/2<best.gap)best={gap:d-w/2,d,w};}return best;};
 

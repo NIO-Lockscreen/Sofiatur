@@ -90,9 +90,11 @@ export function addTrees({T,scene,data,ground,idx,segments,clear,lakeAt=()=>fals
  lap('mapped trees');
  // 1b. Round the start every tree and shrub stands where the laser survey has one, as tall and as wide (add-start-details.py, docs/start-area.md, 23 December 2026): "x,z,kind,height,crown radius".
  // The kind is an estimate from the shape of the crown. Nothing is made up inside that circle, so the fill below keeps out of it.
- const known=data.surveyed,made=(x,z)=>!known||x*x+z*z>398*398;
+ const known=data.surveyed,made=(x,z)=>!known||x*x+z*z>398*398,inside=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[j],[bx,bz]=ring[i];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)c=!c;}return c;};
+ // What stands two metres high on a pitch, a playground or a car park is a goal, a swing or a car, not a shrub.
+ const open=known?[...data.areas.filter(a=>['pitch','track','playground','meadow','recreation_ground','parking'].includes(a.type)),...(S.parking||[])].map(a=>a.p).filter(p=>p.some(v=>Math.hypot(...v)<460)):[],onLawn=(x,z)=>open.some(p=>inside(p,x,z));
  if(known){for(const row of known.trees.split(' ')){const q=row.split(','),x=+q[0],z=+q[1],sp=q[2],h=+q[3];if(lakeAt(x,z)||onSurface(x,z)||inBuilding(x,z)||!offWays(x,z,.7)||edgeDist(x,z)<1.3)continue;plant(x,z,sp,h,Math.min(WIDEST[sp]||1.4,Math.max(.65,+q[4]/(CROWN[sp]*h))),'surveyed',.4);}
-  for(const row of known.shrubs.split(' ')){const [x,z,h,r]=row.split(',').map(Number);if(lakeAt(x,z)||onSurface(x,z)||inBuilding(x,z)||!offWays(x,z,.7)||edgeDist(x,z)<1.3)continue;plant(x,z,'x',h,Math.min(1.7,Math.max(.7,r/(CROWN.x*h))),'surveyed shrub',.4);}}
+  for(const row of known.shrubs.split(' ')){const [x,z,h,r]=row.split(',').map(Number);if(onLawn(x,z)||lakeAt(x,z)||onSurface(x,z)||inBuilding(x,z)||!offWays(x,z,.7)||edgeDist(x,z)<1.3)continue;plant(x,z,'x',h,Math.min(1.7,Math.max(.7,r/(CROWN.x*h))),'surveyed shrub',.4);}}
  lap('surveyed trees');
  // 2. Forest and scrub: a raster of classes (AR5, then OSM wood and scrub polygons where AR5 has none), sampled where a road or a house is near.
  const A=S.ar5,cell=A?A.cell:5,x0=A?A.x0:-450,z0=A?A.z0:-1200,nx=A?A.nx:650,nz=A?A.nz:620,cls=new Uint8Array(nx*nz);

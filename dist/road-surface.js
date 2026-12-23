@@ -247,8 +247,9 @@ export function createRoadSurface(roads,height,data,tune={}){
     const e0x=q[k][0]-q[k-1][0],e0z=q[k][1]-q[k-1][1],e1x=q[k+1][0]-q[k][0],e1z=q[k+1][1]-q[k][1],l0=Math.hypot(e0x,e0z)||1,l1=Math.hypot(e1x,e1z)||1,ax=e0z/l0,az=-e0x/l0,bx=e1z/l1,bz=-e1x/l1;let mx=ax+bx,mz=az+bz;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const f=Math.min(2,1/Math.max(.5,mx*ax+mz*az));return [mx*f,mz*f];});
    const eg=[];
    for(let k=0;k<n;k++){const l=Math.hypot(nr[k][0],nr[k][1])||1;eg.push({x:q[k][0]+nr[k][0]*KERB,z:q[k][1]+nr[k][1]*KERB,y:h[k]-KERB_DROP,nx:nr[k][0]/l,nz:nr[k][1]/l});}
+   // (an outline folded back on itself, between two nodes a metre apart, has no kerb: it lay as a white splinter in the asphalt)
    for(let k=0;k+1<n;k++){fan(ri,X,P,Z,q[k][0],h[k],q[k][1],q[k+1][0],h[k+1],q[k+1][1]);
-    quad(stores.patch,1,ri,q[k][0]-nr[k][0]*.3,h[k]-KERB_DROP,q[k][1]-nr[k][1]*.3,eg[k].x,eg[k].y,eg[k].z,eg[k+1].x,eg[k+1].y,eg[k+1].z,q[k+1][0]-nr[k+1][0]*.3,h[k+1]-KERB_DROP,q[k+1][1]-nr[k+1][1]*.3);
+    if(nr[k][0]*nr[k+1][0]+nr[k][1]*nr[k+1][1]>-.3)quad(stores.patch,1,ri,q[k][0]-nr[k][0]*.3,h[k]-KERB_DROP,q[k][1]-nr[k][1]*.3,eg[k].x,eg[k].y,eg[k].z,eg[k+1].x,eg[k+1].y,eg[k+1].z,q[k+1][0]-nr[k+1][0]*.3,h[k+1]-KERB_DROP,q[k+1][1]-nr[k+1][1]*.3);
     // the ground stays below the kerb all along it, not only at its corners: where a road widens they are up to 8 m apart
     for(let j=0,m=Math.max(1,Math.ceil(Math.hypot(eg[k+1].x-eg[k].x,eg[k+1].z-eg[k].z)));j<=m;j++){const f=j/m,y=h[k]+(h[k+1]-h[k])*f-CLEAR,x=eg[k].x+(eg[k+1].x-eg[k].x)*f,z=eg[k].z+(eg[k+1].z-eg[k].z)*f;need(x,z,y);const ix=q[k][0]+(q[k+1][0]-q[k][0])*f,iz=q[k][1]+(q[k+1][1]-q[k][1])*f;need(ix,iz,y);need(X+(ix-X)*.6,Z+(iz-Z)*.6,P+(y+CLEAR-P)*.6-CLEAR);}}
    eg.ri=ri;if(!R[ch.A.ri].bridge&&!R[ch.B.ri].bridge)edges.push(eg);}}
@@ -296,21 +297,27 @@ export function createRoadSurface(roads,height,data,tune={}){
  if(fine)for(const c of new Set(spots.keys())){const i=c%LX-Math.round((fine.x0-tr.x0)/GRID),j=Math.floor(c/LX)-Math.round((fine.z0-tr.z0)/GRID);if(i<0||j<0||i>=fine.n||j>=fine.n)continue;
   const gi=Math.floor((fine.x0+8*i)/8)-(grid||(buildGrid(),grid)).GX,gj=Math.floor((fine.z0+8*j)/8)-grid.GZ;if(gi<0||gj<0||gi>=grid.GW||gj>=grid.GH||grid.first[gj*grid.GW+gi]<0||R[grid.first[gj*grid.GW+gi]].bridge)continue;
   fine.cell(i,j,(a,b,d)=>{const X=fine.px,Z=fine.pz;for(const [x,z] of [[X[a],Z[a]],[(X[a]+X[b])/2,(Z[a]+Z[b])/2],[(X[b]+X[d])/2,(Z[b]+Z[d])/2],[(X[a]+X[d])/2,(Z[a]+Z[d])/2],[(X[a]+X[b]+X[d])/3,(Z[a]+Z[b]+Z[d])/3]]){const y=heightAt(x,z);if(y!==null)need(x,z,y-CLEAR);}});}
+ // And the other way round: the ground lies below every corner of the drawn roads and kerbs, and below their sides every metre and a half.
+ if(fine){if(!grid)buildGrid();const X0=fine.x0,Z0=fine.z0,X1=X0+fine.end,Z1=Z0+fine.end;
+  const under=(x,z,y)=>{if(!locate(x,z)||L[3]*(vT(L[0])+delta[L[0]])+L[4]*(vT(L[1])+delta[L[1]])+L[5]*(vT(L[2])+delta[L[2]])<=y-CLEAR)return;need(x,z,Math.max(y,heightAt(x,z)??y)-CLEAR);};
+  for(let t=0;t<TN;t+=9){if(T9[t]<X0||T9[t]>X1||T9[t+2]<Z0||T9[t+2]>Z1||R[TR[t/9]]?.bridge)continue;
+   for(let k=0;k<3;k++){const a=t+3*k,b=t+3*((k+1)%3),n=Math.max(1,Math.ceil(Math.hypot(T9[b]-T9[a],T9[b+2]-T9[a+2])/1.5));for(let i=0;i<n;i++){const f=i/n;under(T9[a]+(T9[b]-T9[a])*f,T9[a+2]+(T9[b+2]-T9[a+2])*f,T9[a+1]+(T9[b+1]-T9[a+1])*f);}}}}
  // Lower the ground grid: every violated constraint pulls its three vertices down by its excess (one pass is enough, lowering never undoes an earlier constraint).
  if(tr)for(let k=0;k<cl.length;k++){const a=ci[3*k],b=ci[3*k+1],d=ci[3*k+2],wa=cw[3*k],wb=cw[3*k+1],wc=cw[3*k+2],e=wa*(tv[a]+delta[a])+wb*(tv[b]+delta[b])+wc*(tv[d]+delta[d])-cl[k];
   if(e>0){const s=wa*wa+wb*wb+wc*wc;delta[a]-=e*wa/s;delta[b]-=e*wb/s;delta[d]-=e*wc/s;}}
  // Terrace walls (terraces.js): a road close above or below one gives its height there; then the ground behind the wall goes down to its foot.
+ const whole=terraces?.any?delta.slice():delta; // the ground before the hollows behind the walls: what lowerAt goes by
  if(terraces?.any){for(const w of terraces.walls){for(const p of w.pts){for(let t=.5;t<=2.6;t+=.3){const y=heightAt(p.x+p.nx*t,p.z+p.nz*t);if(y!==null){if(Math.abs(y-p.top)<2.5)p.top=y-.03;break;}}
     for(let t=.4;t<=1.6;t+=.3){const y=heightAt(p.x-p.nx*t,p.z-p.nz*t);if(y!==null){if(Math.abs(y-p.foot)<2)p.foot=y-CLEAR;break;}}if(heightAt(p.x,p.z)!==null)p.foot=p.top;}} // no wall stands on a road
-  // At its ends a wall is no higher than the ground close behind it, so that it turns into the slope there.
-  for(const w of terraces.walls)for(const p of [w.pts[0],w.pts[w.pts.length-1]])p.top=Math.max(p.foot,Math.min(p.top,(p.foot+meshAt(p.x+p.nx*1.6,p.z+p.nz*1.6))/2+.15));
+  // At its ends a wall comes down to its least height, so that it runs out into the slope.
+  for(const w of terraces.walls)for(const p of [w.pts[0],w.pts[w.pts.length-1]])p.top=Math.min(p.top,p.foot+terraces.LEAST+.03);
   const bound=new Set();for(const w of terraces.walls)for(const p of w.pts)around(p.x,p.z,4,a=>bound.add(a));
   for(const a of bound){const low=terraces.hollow(xOf(a),zOf(a));if(low!==null)delta[a]=Math.min(delta[a],low-.05-vT(a));}}
  // Ground height as the mesh draws it (triangles of the 8 m grid), and as a smooth field: terrain plus the bilinear lowering.
  function meshAt(x,z){if(!tr||!locate(x,z))return height(x,z);const a=L[0],b=L[1],d=L[2];return L[3]*(vT(a)+delta[a])+L[4]*(vT(b)+delta[b])+L[5]*(vT(d)+delta[d]);}
- function lowerAt(x,z){if(!tr)return 0;if(fine&&fine.inside(x,z)){locate(x,z);return L[3]*delta[L[0]]+L[4]*delta[L[1]]+L[5]*delta[L[2]];}
+ function lowerAt(x,z){if(!tr)return 0;if(fine&&fine.inside(x,z)){locate(x,z);return L[3]*whole[L[0]]+L[4]*whole[L[1]]+L[5]*whole[L[2]];}
   const fx=(x-tr.x0)/GRID,fz=(z-tr.z0)/GRID,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>LX-2||j>LZ-2)return 0;const u=fx-i,v=fz-j,a=j*LX+i;
-  return (delta[a]*(1-u)+delta[a+1]*u)*(1-v)+(delta[a+LX]*(1-u)+delta[a+LX+1]*u)*v;}
+  return (whole[a]*(1-u)+whole[a+1]*u)*(1-v)+(whole[a+LX]*(1-u)+whole[a+LX+1]*u)*v;}
  // The ground's triangles in cell (i,j) of the 8 m grid where they are finer than the grid's own two: fn(a,b,c), corners [x,z,height,number in the fine mesh]. False where they are not.
  const fi=fine?Math.round((fine.x0-tr.x0)/GRID):0,fj=fine?Math.round((fine.z0-tr.z0)/GRID):0;
  function fineCell(i,j,fn){if(!fine||i<fi||j<fj||i>=fi+fine.n||j>=fj+fine.n||fine.plain(i-fi,j-fj))return false;const P=k=>{const a=ids[k];return [fine.px[k],fine.pz[k],vT(a)+delta[a],k];};fine.cell(i-fi,j-fj,(a,b,c)=>fn(P(a),P(b),P(c)));return true;}
@@ -364,18 +371,18 @@ if(tr)buildGrid();
   for(let k=grid.start[c],e=grid.start[c+1];k<e;k++){const t=grid.ids[k],b4=4*t;if(TC[t]!==0||x<box[b4]||x>box[b4+2]||z<box[b4+1]||z>box[b4+3])continue;const o=t*9,px=T9[o],pz=T9[o+2],qx=T9[o+3],qz=T9[o+5],rx=T9[o+6],rz=T9[o+8],d=(qz-rz)*(px-rx)+(rx-qx)*(pz-rz);if(Math.abs(d)<1e-9)continue;
    const u=((qz-rz)*(x-rx)+(rx-qx)*(z-rz))/d,v=((rz-pz)*(x-rx)+(px-rx)*(z-rz))/d,w=1-u-v;if(u<0||v<0||w<0)continue;const h=u*T9[o+1]+v*T9[o+4]+w*T9[o+7];if(Math.abs(h-y)<.5&&(top===null||h>top)){top=h;topRoad=TR[t];}}return top;}
  const mended=[],shared=(x,z)=>{const i=Math.floor(x/8)-grid.GX,j=Math.floor(z/8)-grid.GZ;return i>=0&&i<grid.GW&&j>=0&&j<grid.GH&&grid.multi[j*grid.GW+i]>0;}; // shared: more than one road is drawn in this cell
- function mend(ri,ex,ey,ez,enx,enz){const service=R[ri].road.type==='service';
+ function mend(ri,ex,ey,ez,enx,enz,under=.06){const service=R[ri].road.type==='service';
   for(let k=0;k+1<ex.length;k++){const L=Math.hypot(ex[k+1]-ex[k],ez[k+1]-ez[k]);if(L<.05)continue;
    const others=shared(ex[k],ez[k])||shared(ex[k+1],ez[k+1])||shared((ex[k]+ex[k+1])/2,(ez[k]+ez[k+1])/2),lot=service&&(inLot(ex[k],ez[k])||inLot(ex[k+1],ez[k+1]));if(!others&&!lot)continue;
    const m=Math.max(1,Math.ceil(L/.8)),q=(t,o)=>[ex[k]+(ex[k+1]-ex[k])*t-(enx[k]+(enx[k+1]-enx[k])*t)*o,ey[k]+(ey[k+1]-ey[k])*t,ez[k]+(ez[k+1]-ez[k])*t-(enz[k]+(enz[k+1]-enz[k])*t)*o];
    // For every 0.8 m: the road whose asphalt the kerb lies on (what is on top there shows its colour), or one that begins less than half a metre beyond it; -1: a real kerb.
    const on=[];for(let i=0;i<m;i++){let of=-1,out=.02;for(const o of [.35,.05]){const c=q((i+.5)/m,KERB*o);if(others&&asphaltAt(c[0],c[2],c[1])!==null){of=topRoad;break;}if(lot&&inLot(c[0],c[2])){of=ri;break;}}
     if(of<0&&others){const c=q((i+.5)/m,-.45);if(asphaltAt(c[0],c[2],c[1])!==null){of=topRoad;out=.5;}}on.push(of*2+(out>.1?1:0));}
-   for(let i=0;i<m;){let e=i+1;while(e<m&&on[e]===on[i]&&e-i<4)e++;if(on[i]>=0){const a=i/m,b=e/m,o=on[i]%2?-.5:-.02,I0=q(a,KERB+.06),I1=q(b,KERB+.06),O0=q(a,o),O1=q(b,o),y=p=>Math.max(p[1]+.02,(asphaltAt(p[0],p[2],p[1])??-1e9)+.008); // pieces of 3.2 m at most, so that they follow both surfaces
+   for(let i=0;i<m;){let e=i+1;while(e<m&&on[e]===on[i]&&e-i<4)e++;if(on[i]>=0){const a=i/m,b=e/m,o=on[i]%2?-.5:-.02,I0=q(a,KERB+under),I1=q(b,KERB+under),O0=q(a,o),O1=q(b,o),y=p=>Math.max(p[1]+.02,(asphaltAt(p[0],p[2],p[1])??-1e9)+.008); // pieces of 3.2 m at most, so that they follow both surfaces
      mended.push([on[i]>>1,I0[0],I0[1]+KERB_DROP-.004,I0[2],O0[0],y(O0),O0[2],O1[0],y(O1),O1[2],I1[0],I1[1]+KERB_DROP-.004,I1[2]]);}i=e;}}}
  if(tr){for(const rib of [...ribs.filter(r=>!r.plane),...ribs.filter(r=>r.plane)]){if(rib.bridge)continue;overLids=!!rib.plane;const {st,sc,hw,wp,wm}=rib,n=st.X.length;mine=rib.roads[0];for(const ri of rib.roads)own[ri]=1;
    for(const side of [1,-1]){const ex=[],ey=[],ez=[],nx=[],nz=[];for(let k=0;k<n;k++){const o=(hw+KERB)*side*sc.MF[k];ex.push(st.X[k]+sc.NX[k]*o);ez.push(st.Z[k]+sc.NZ[k]*o);ey.push(rib.plane?rib.plane(ex[k],ez[k])-KERB_DROP:st.Y[k]-KERB_DROP+(side>0?wp[k]:wm[k]));nx.push(sc.NX[k]*side);nz.push(sc.NZ[k]*side);}verge(ex,ey,ez,nx,nz);if(!rib.plane)mend(rib.roads[0],ex,ey,ez,nx,nz);}for(const ri of rib.roads)own[ri]=0;}
-  overLids=true;mine=-1;for(const e of edges){const a=[e.map(p=>p.x),e.map(p=>p.y),e.map(p=>p.z),e.map(p=>p.nx),e.map(p=>p.nz)];verge(...a);mend(e.ri??0,...a);}
+  overLids=true;mine=-1;for(const e of edges){const a=[e.map(p=>p.x),e.map(p=>p.y),e.map(p=>p.z),e.map(p=>p.nx),e.map(p=>p.nz)];verge(...a);mend(e.ri??0,...a,.32);}
   // Where nothing meets a level verge from the other side it would end in the air: a bank from its edge down to what lies there.
   for(const [ax,ay,az,bx,by,bz,nax,naz,nbx,nbz] of rims){const foot=(x,y,z,nx,nz)=>{if(y-footing(x+nx*.3,z+nz*.3)<.12||onRoad(x+nx*.3,z+nz*.3,y))return null;let d=.3;for(;d<4;d+=.3){if(onRoad(x+nx*(d+.3),z+nz*(d+.3),y))break;if(y-.8*d<=footing(x+nx*d,z+nz*d)+.03)break;}return [x+nx*d,footing(x+nx*d,z+nz*d)-.02,z+nz*d];};
    const f=foot(ax,ay,az,nax,naz),g=foot(bx,by,bz,nbx,nbz);if(f||g)quad(stores.verge,3,0,ax,ay,az,...(f||[ax,ay-.02,az]),...(g||[bx,by-.02,bz]),bx,by,bz);}

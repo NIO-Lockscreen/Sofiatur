@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.js';
 import {createLakes,SHORE} from './dist/lakes.js';
 import {createDuck} from './dist/duck.js';
+import {fineGround} from './dist/fine-ground.js';
 // Lianvannet and Kyvannet (30 September 2026): real ground round them, a shore without walls, a road down to the water
 // at Lianvannet and the big duck on it.
 const data=JSON.parse(fs.readFileSync('dist/map.json','utf8')),t=data.terrain;
@@ -19,18 +20,18 @@ console.log(`Terrain west and north of the measured grid from Mapzen (${rows} ro
 
 // 2. The shore: on the outline the ground is at the water level, 3 m out in the lake it is under the water, 3 m inland
 // above it (except where the ground beside the lake lies lower than the water, at the outlet: there it dips gently away);
-// along lines straight out from the shore the ground rises without a wall (no 2 m step steeper than 55 %).
-let checked=0,steepest=0,outlet=0;const {gridHeight}=createLakes(data);
+// along lines straight out from the shore the ground rises without a wall (no 2 m step steeper than 55 %; where the laser survey has the bank, 23 December 2026, no steeper than 90 %: it finds up to 77 % itself).
+let checked=0,steepest=0,measuredBank=0,outlet=0;const {gridHeight}=createLakes(data);
 for(const l of lakes)for(let i=0;i<l.p.length;i++){const a=l.p[i],b=l.p[(i+1)%l.p.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<4)continue;
  const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=(b[1]-a[1])/len,nz=-(b[0]-a[0])/len; // one of the two normals: which side is water?
  const side=s=>lakeAt(mx+nx*3*s,mz+nz*3*s)===l&&!lakeAt(mx-nx*3*s,mz-nz*3*s),sign=side(1)?1:side(-1)?-1:0;if(!sign)continue; // narrow necks and sharp corners aside
  const wx=nx*sign,wz=nz*sign;
  assert.ok(Math.abs(rawHeight(mx,mz)-l.level)<.25,`${l.name}: ground at the water on the shore (${(rawHeight(mx,mz)-l.level).toFixed(2)} m)`);
  assert.ok(rawHeight(mx+wx*3,mz+wz*3)<l.level-.04,`${l.name}: under water 3 m out`);if(gridHeight(mx-wx*3,mz-wz*3)<l.level)outlet++;else assert.ok(rawHeight(mx-wx*3,mz-wz*3)>l.level,`${l.name}: above the water 3 m in`);
- for(let s=0;s<SHORE;s+=2){const h0=rawHeight(mx-wx*s,mz-wz*s),h1=rawHeight(mx-wx*(s+2),mz-wz*(s+2));steepest=Math.max(steepest,Math.abs(h1-h0)/2);}checked++;}
-assert.ok(checked>150,`${checked} shore segments checked`);assert.ok(steepest<.55,`The bank rises without a wall (steepest ${Math.round(steepest*100)} % over 2 m)`);
+ for(let s=0;s<SHORE;s+=2){const h0=rawHeight(mx-wx*s,mz-wz*s),h1=rawHeight(mx-wx*(s+2),mz-wz*(s+2));const k=Math.abs(h1-h0)/2;if(fineGround(data.terrain).weight(mx-wx*s,mz-wz*s)>0)measuredBank=Math.max(measuredBank,k);else steepest=Math.max(steepest,k);}checked++;}
+assert.ok(checked>150,`${checked} shore segments checked`);assert.ok(steepest<.55,`The bank rises without a wall (steepest ${Math.round(steepest*100)} % over 2 m)`);assert.ok(measuredBank<.9,`The surveyed bank of Lianvannet rises without a wall (steepest ${Math.round(measuredBank*100)} %)`);
 assert.ok(outlet<checked*.1,`Ground below the water beside the lake only at the outlet (${outlet} of ${checked} segments)`);
-console.log(`Shore: ${checked} segments meet the water at its level, under water 3 m out, above it 3 m in (${outlet} at the outlet dip away); steepest bank ${Math.round(steepest*100)} %: OK`);
+console.log(`Shore: ${checked} segments meet the water at its level, under water 3 m out, above it 3 m in (${outlet} at the outlet dip away); steepest bank ${Math.round(steepest*100)} % (${Math.round(measuredBank*100)} % where it is surveyed): OK`);
 
 // 3. The road down to the water: the turning circle at the end of Vetle Vislies veg is a place in the map, 10 m or so from
 // Lianvannet and at most 2.5 m above its water; Per Sivles veg leads on from it.

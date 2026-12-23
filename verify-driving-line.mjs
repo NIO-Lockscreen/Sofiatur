@@ -8,6 +8,7 @@ import {createFreeDrive} from './dist/free-drive.js';
 import {createMusic} from './dist/music.js';
 import {createRoadSurface} from './dist/road-surface.js';
 import {roadWidth} from './dist/transit-geometry.js';
+import {createLakes} from './dist/lakes.js';
 // The car's line (dist/driving-line.js): right-hand lane, arcs through junctions, speed from curvature. The whole main trip and the
 // detour to Stavset (home -> Rema 1000 at Stavset senter -> the kindergarten) are driven in the game state machine on the real drawn
 // road, and the recorded path of the car is measured: radius, lateral acceleration, the side of the road, the drawn surface.
@@ -16,7 +17,7 @@ const canvasContext=new Proxy({},{get:()=>()=>{}});
 const element=id=>{if(!els.has(id))els.set(id,{hidden:false,textContent:'',value:'',style:{},children:[],classList:{add(){},remove(){},toggle(){}},setAttribute(){},append(...v){this.children.push(...v)},replaceChildren(){this.children=[]},addEventListener(){},getContext(){return canvasContext},showModal(){},close(){}});return els.get(id);};
 // Same terrain and drawn road as world.js.
 const terrain=data.terrain;
-function rawHeight(x,z){const a=Math.max(0,Math.min(terrain.nx-1.001,(x-terrain.x0)/terrain.step)),b=Math.max(0,Math.min(terrain.nz-1.001,(z-terrain.z0)/terrain.step)),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,h=terrain.heights;return (h[j*terrain.nx+i]*(1-u)+h[j*terrain.nx+i+1]*u)*(1-v)+(h[(j+1)*terrain.nx+i]*(1-u)+h[(j+1)*terrain.nx+i+1]*u)*v;}
+const {rawHeight}=createLakes(data); // the ground as the game has it, with the fine ground round the start and the lakes
 const height=(x,z)=>160+(rawHeight(x,z)-160)*1.45,surface=createRoadSurface(data.roads,height,data),carHeight=(x,z)=>(surface.heightAt(x,z)??height(x,z)+.39)+.08,roadLine=p=>surface.edgeLine(p,.08);
 const env={T,roundaboutChoices,createDrivingLines,createFreeDrive,createMusic,console,performance:{now:()=>now},document:{getElementById:element,createElement:()=>element(Symbol()),body:element('body'),addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},requestAnimationFrame:cb=>callbacks.push(cb),fetch:async()=>({ok:true,json:async()=>data}),
  createWorld:()=>({height,rawHeight,carHeight,roadLine,surfaceTop:surface.heightAt,update(dt,pos,tan,vel){frames.push({x:pos.x,y:pos.y,z:pos.z,tx:tan.x,ty:tan.y,tz:tan.z,v:Math.abs(vel),back:vel<0,e:currentEdge()});},resetCamera(){},setTurnArrow(){}})};

@@ -3,7 +3,7 @@
 # 1. The 40 m terrain west of x = -200 came from Mapzen's 30 m tiles and lay up to 20 m off; Lianvannet, 240 m from the start, stood 8.7 m too low. Those grid
 #    points (z -680 to 840) take Kartverket's ground model, and the lake the level the laser found on the water.
 # 2. terrain.fine: within 456 m of the start, the difference between the 0.5 m ground model and the 40 m grid, on a mesh that is fine only where the ground is: cells of 8 m,
-#    split into 4 m and 2 m wherever two triangles would miss the measured ground by more than a hand's breadth (dist/fine-ground.js reads it; docs/start-area.md).
+#    split into 4 m and 2 m wherever two triangles would miss the measured ground by more than a hand's breadth (dist/fine-ground.js reads it; docs/start-area.md). Far from any road two and a half times that is let pass.
 # Source: hoydedata.no, Kartverket, CC BY 4.0. Only heights are stored.
 from survey_lib import *
 from scipy import ndimage as nd
@@ -26,14 +26,18 @@ def grid(x,z):
 R=464;FULL,END=400,456;ax=np.arange(-R,R+1.);X,Z=np.meshgrid(ax,ax);dtm=region(R+8,.5,'dtm','DTM');raw=dtm.at(X,Z);dtm.A=nd.gaussian_filter(dtm.A,1.2) # softened by 0.6 m: the survey's own noise
 base=grid(X,Z);r=np.hypot(X,Z);w=np.clip((END-r)/(END-FULL),0,1);w=w*w*(3-2*w);want=(dtm.at(X,Z)-base)*w
 house=mask([b['p'] for b in D['buildings']],R);h=want+base # under a house the survey has no ground, only a guess: no detail there
+# how far each point is from a road: what cannot be seen from one may be coarser; and the bottom of the lake is not seen at all
+way=Image.new('L',X.shape[::-1],0);pen=ImageDraw.Draw(way)
+for way_ in D['roads']:pen.line([(v[0]+R,v[1]+R) for v in way_['p']],fill=1,width=3)
+off=nd.distance_transform_edt(np.array(way)==0);deep=nd.binary_erosion(mask([lake['p']],R)&~mask(lake.get('holes',[]),R),iterations=10)
 def miss(i,j,s):
     a,b,c,d=h[j,i],h[j,i+s],h[j+s,i+s],h[j+s,i];k=np.arange(s+1)/s;U,Q=np.meshgrid(k,k);f=np.where(U>=Q,a*(1-U)+b*(U-Q)+c*Q,a*(1-Q)+c*U+d*(Q-U));e=np.abs(f-h[j:j+s+1,i:i+s+1]);e[house[j:j+s+1,i:i+s+1]]=0;return np.sort(e,axis=None)[-max(2,s*s//10)]
 n8=2*R//8;n2=n8*4;size=np.full((n2,n2),4,np.uint8) # leaf size per 2 m cell, in 2 m
 for j in range(n8):
     for i in range(n8):
         x,y=8*i,8*j;d=math.hypot(x+4-R,y+4-R)
-        if d>END-4:continue
-        tol=float(np.interp(d,[60,200,400],[.2,.32,.5]))
+        if d>END-4 or deep[y:y+9,x:x+9].all():continue
+        tol=float(np.interp(d,[60,200,400],[.22,.45,.7]))*float(np.interp(off[y+4,x+4],[15,60],[1,2.5]))
         if miss(x,y,8)<tol:continue
         size[4*j:4*j+4,4*i:4*i+4]=2
         for a in (0,1):
