@@ -346,9 +346,9 @@ const wallBase=new Map(); // Wall base and height per footprint, for details add
  gulls?.update(dt,pos,orbitDirection.x,orbitDirection.z,time,height);
  mood.update(time,camera.position,pos,orbitDirection.x,orbitDirection.z); // the sun's shadow box follows the car, the sky follows the camera
  // Shadow casters: every chunk whose square reaches into the sun's shadow box (look.js), widened by how far a tall building's shadow falls, so a shadow
- // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m.
+ // never appears suddenly inside the box (it did when chunks cast only with their centre within 110 m of the car). Chunks are 160 m, the trees' 320 m (100 m round the start).
  const st=mood.lights.sun.target.position,reach=RENDER.shadowHalf+30;
- for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.trees?160:80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
+ for(const c of chunks){const d=Math.hypot(c.x-pos.x,c.z-pos.z),h=c.half??80;c.mesh.visible=d<680;c.mesh.castShadow=Math.abs(c.x-st.x)<h+reach&&Math.abs(c.z-st.z)<h+reach;}
  far?.update(pos.x,pos.y,pos.z,orbitDirection.x,orbitDirection.z);
  for(const l of labels)l.visible=l.position.distanceTo(pos)<165&&l.position.distanceTo(pos)>27;
  goalRing.visible=Math.hypot(pos.x-goalPos[0],pos.z-goalPos[1])<150;goalRing.scale.setScalar(1+.08*Math.sin(time*2));

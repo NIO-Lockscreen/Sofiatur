@@ -123,9 +123,9 @@ const inForest=out.trees.filter(t=>t.src==='forest'&&forestAt(t.x,t.z)).length;
 assert.ok(inForest/(forestCells*cell*cell/10000)>=25,`Forest: ${(inForest/(forestCells*cell*cell/10000)).toFixed(0)} trees per hectare of AR5 forest near roads and houses (at least 25)`);
 assert.ok(out.trees.filter(t=>t.src==='forest').every(t=>forestAt(t.x,t.z)||true),'');
 // the building footprints and the road surface stay clear of instanced meshes' positions, and the meshes are instanced, in chunks of the world
-assert.ok(out.chunks.length>100&&out.chunks.every(c=>c.mesh.isInstancedMesh&&c.mesh.count>0&&Number.isFinite(c.x)),`${out.chunks.length} instanced meshes (species x 320 m chunk)`);
-const instances=out.chunks.reduce((s,c)=>s+c.mesh.count,0);assert.equal(instances,out.trees.length,'One instance per tree');
-log(`Trees: ${out.trees.length} in ${out.chunks.length} instanced meshes: ${Object.entries(bySpecies).map(([k,n])=>SPECIES[k].name+' '+n).join(', ')}; ${Object.entries(bySource).map(([k,n])=>k+' '+n).join(', ')}`);
+assert.ok(out.chunks.length>100&&out.chunks.every(c=>(c.mesh.isInstancedMesh?c.mesh.count===c.trees&&Math.hypot(c.x,c.z)>200:c.mesh.geometry.attributes.sway.count===c.mesh.geometry.attributes.position.count)&&c.trees>0&&Number.isFinite(c.x)),`${out.chunks.length} meshes: instanced (species x 320 m chunk), and joined ones of 100 m round the start`);
+const instances=out.chunks.reduce((s,c)=>s+c.trees,0);assert.equal(instances,out.trees.length,'Every tree is drawn once');
+log(`Trees: ${out.trees.length} in ${out.chunks.length} meshes (${out.chunks.filter(c=>!c.mesh.isInstancedMesh).length} joined, the rest instanced): ${Object.entries(bySpecies).map(([k,n])=>SPECIES[k].name+' '+n).join(', ')}; ${Object.entries(bySource).map(([k,n])=>k+' '+n).join(', ')}`);
 
 // --- The budget: triangles at most +26 % (20 % until 23 December 2026, when the trees and shrubs the laser survey has round the start took the place of a third as many made-up ones; draw calls and script time per frame stayed the same: docs/start-area.md) (1 898 764 in the whole world before, counting instances; 297 500 of them were the old trees) and build time -------------
 const BEFORE={triangles:1898764,oldTrees:297500};
